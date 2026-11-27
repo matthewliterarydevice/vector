@@ -3,14 +3,140 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 
 const bank = JSON.parse(fs.readFileSync(path.join(__dirname, "questions.json"), "utf8"));
 const PUB = path.join(__dirname, "public");
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
 const REVEAL_MS = 4500;
+const DATA_FILE = path.join(__dirname, "accounts.json");
+const sessions = new Map();
+
+function readAccounts() {
+  if (!fs.existsSync(DATA_FILE)) return { users: {} };
+  try { return JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); }
+  catch { return { users: {} }; }
+}
+
+function writeAccounts(db) {
+  const tmp = DATA_FILE + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+  fs.renameSync(tmp, DATA_FILE);
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `scrypt$${salt}$${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  const parts = String(stored || "").split("$");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  const actual = crypto.scryptSync(password, parts[1], 64);
+  const expected = Buffer.from(parts[2], "hex");
+  return expected.length === actual.length && crypto.timingSafeEqual(actual, expected);
+}
+
+function publicUser(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    stats: user.stats || { games: 0, wins: 0, losses: 0, draws: 0 },
+  };
+}
+
+function parseCookies(req) {
+  return Object.fromEntries(String(req.headers.cookie || "").split(";").filter(Boolean).map(part => {
+    const i = part.indexOf("=");
+    return [part.slice(0, i).trim(), decodeURIComponent(part.slice(i + 1).trim())];
+  }));
+}
+
+function sessionUser(req) {
+  const token = parseCookies(req).vector_session;
+  const id = token && sessions.get(token);
+  return id ? readAccounts().users[id] : null;
+}
+
+function cookieHeaders(extra = {}) {
+  return { "Content-Type": "application/json", "Cache-Control": "no-store", ...extra };
+}
+
+function json(res, status, body) {
+  res.writeHead(status, cookieHeaders());
+  res.end(JSON.stringify(body));
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    req.on("data", chunk => {
+      body += chunk;
+      if (body.length > 16 * 1024) {
+        reject(new Error("Request too large"));
+        req.destroy();
+      }
+    });
+    req.on("end", () => {
+      try { resolve(body ? JSON.parse(body) : {}); } catch { reject(new Error("Invalid JSON")); }
+    });
+  });
+}
 
 const server = http.createServer((req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  if (url.pathname === "/api/register" && req.method === "POST") {
+    readBody(req).then(body => {
+      const username = String(body.username || "").trim().slice(0, 16);
+      const password = String(body.password || "");
+      if (!/^[A-Za-z0-9_-]{3,16}$/.test(username)) return json(res, 400, { error: "Username must be 3-16 letters, numbers, _ or -." });
+      if (password.length < 6) return json(res, 400, { error: "Password must be at least 6 characters." });
+      const db = readAccounts();
+      if (Object.values(db.users).some(user => user.username.toLowerCase() === username.toLowerCase())) {
+        return json(res, 409, { error: "That username is already taken." });
+      }
+      const id = crypto.randomUUID();
+      const user = { id, username, passwordHash: hashPassword(password), stats: { games: 0, wins: 0, losses: 0, draws: 0 } };
+      db.users[id] = user;
+      writeAccounts(db);
+      const token = crypto.randomBytes(32).toString("hex");
+      sessions.set(token, id);
+      res.writeHead(200, cookieHeaders({ "Set-Cookie": `vector_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000` }));
+      res.end(JSON.stringify({ user: publicUser(user) }));
+    }).catch(error => json(res, 400, { error: error.message }));
+    return;
+  }
+
+  if (url.pathname === "/api/login" && req.method === "POST") {
+    readBody(req).then(body => {
+      const username = String(body.username || "").trim();
+      const password = String(body.password || "");
+      const db = readAccounts();
+      const user = Object.values(db.users).find(candidate => candidate.username.toLowerCase() === username.toLowerCase());
+      if (!user || !verifyPassword(password, user.passwordHash)) return json(res, 401, { error: "Invalid username or password." });
+      const token = crypto.randomBytes(32).toString("hex");
+      sessions.set(token, user.id);
+      res.writeHead(200, cookieHeaders({ "Set-Cookie": `vector_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000` }));
+      res.end(JSON.stringify({ user: publicUser(user) }));
+    }).catch(error => json(res, 400, { error: error.message }));
+    return;
+  }
+
+  if (url.pathname === "/api/me" && req.method === "GET") {
+    const user = sessionUser(req);
+    return json(res, user ? 200 : 401, user ? { user: publicUser(user) } : { error: "Not signed in." });
+  }
+
+  if (url.pathname === "/api/logout" && req.method === "POST") {
+    const token = parseCookies(req).vector_session;
+    if (token) sessions.delete(token);
+    res.writeHead(200, cookieHeaders({ "Set-Cookie": "vector_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0" }));
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
   let p = decodeURIComponent(req.url.split("?")[0]);
   if (p === "/") p = "/index.html";
   const file = path.join(PUB, path.normalize(p));
@@ -80,11 +206,30 @@ function endRound(r, winner, ms) {
     r.round++;
     if (r.round >= r.items.length) {
       r.phase = "done";
+      recordMatchResult(r);
       both(r, { type: "end", scores: r.scores });
       rooms.delete(r.code);
       [r.players.host.ws, r.players.guest.ws].forEach(w => { w.room = null; });
     } else startRound(r);
   }, REVEAL_MS);
+}
+
+function recordMatchResult(r) {
+  if (!r.players.guest) return;
+  const db = readAccounts();
+  let changed = false;
+  for (const role of ["host", "guest"]) {
+    const player = r.players[role];
+    const user = player && player.accountId ? db.users[player.accountId] : null;
+    if (!user) continue;
+    user.stats = user.stats || { games: 0, wins: 0, losses: 0, draws: 0 };
+    user.stats.games++;
+    if (r.scores.host === r.scores.guest) user.stats.draws++;
+    else if ((role === "host" && r.scores.host > r.scores.guest) || (role === "guest" && r.scores.guest > r.scores.host)) user.stats.wins++;
+    else user.stats.losses++;
+    changed = true;
+  }
+  if (changed) writeAccounts(db);
 }
 
 function onAnswer(r, role, v) {
@@ -95,8 +240,7 @@ function onAnswer(r, role, v) {
     : typeof v === "number" && isFinite(v) && Math.abs(v - b.answer) <= b.tolerance * Math.abs(b.answer);
   r.locked[role] = true;
   if (ok) return endRound(r, role, Date.now() - r.start); // first correct answer stops the clock
-  send(r.players[role].ws, { type: "locked" });
-  if (r.locked.host && r.locked.guest) endRound(r, null, null); // both wrong
+  endRound(r, other(role), null);
 }
 
 function newCode() {
@@ -107,15 +251,20 @@ function newCode() {
   return c;
 }
 
-wss.on("connection", ws => {
+wss.on("connection", (ws, req) => {
+  const token = parseCookies(req).vector_session;
+  const accountId = token ? sessions.get(token) : null;
+  const db = readAccounts();
+  const account = accountId ? db.users[accountId] : null;
+  ws.account = account ? { id: account.id, username: account.username } : null;
   ws.isAlive = true;
   ws.on("pong", () => { ws.isAlive = true; });
-  send(ws, { type: "hello", units: bank.units, diffs: bank.difficulties });
+  send(ws, { type: "hello", units: bank.units, diffs: bank.difficulties, account: ws.account ? publicUser(account) : null });
 
   ws.on("message", raw => {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
-    const name = String(m.name || "Player").trim().slice(0, 16) || "Player";
+    const name = ws.account ? ws.account.username : String(m.name || "Player").trim().slice(0, 16) || "Player";
 
     if (m.type === "create" && !ws.room) {
       const units = String(m.units || "").split("").filter(k => bank.units[k]).join("");
@@ -123,7 +272,7 @@ wss.on("connection", ws => {
       const diff = bank.difficulties[m.diff] ? m.diff : "a";
       const r = {
         code: newCode(), units, diff, items: pick(units, diff), round: 0, phase: "lobby",
-        scores: { host: 0, guest: 0 }, locked: {}, players: { host: { ws, name }, guest: null },
+        scores: { host: 0, guest: 0 }, locked: {}, players: { host: { ws, name, accountId: ws.account && ws.account.id }, guest: null },
       };
       rooms.set(r.code, r);
       ws.room = r; ws.role = "host";
@@ -134,7 +283,7 @@ wss.on("connection", ws => {
       const r = rooms.get(String(m.code || "").toUpperCase());
       if (!r) return send(ws, { type: "error", message: "No match with that code." });
       if (r.players.guest || r.phase !== "lobby") return send(ws, { type: "error", message: "That match already started." });
-      r.players.guest = { ws, name };
+      r.players.guest = { ws, name, accountId: ws.account && ws.account.id };
       ws.room = r; ws.role = "guest";
       both(r, { type: "start", names: { host: r.players.host.name, guest: name } });
       startRound(r);

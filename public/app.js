@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 let ws, role = null, names = {}, units = {}, diffs = {}, mine = null, t0 = 0, timer = null, ready = false;
+let account = null, authMode = "login";
 
 function show(id) {
   document.body.dataset.s = id;
@@ -10,6 +11,54 @@ function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function fmt(ms) { const s = ms / 1000; return Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0"); }
 function opp() { return role === "host" ? "guest" : "host"; }
 function playerName() { return ($("name").value.trim() || "Player").slice(0, 16); }
+
+async function api(path, options = {}) {
+  const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || "Request failed.");
+  return body;
+}
+
+function showAccount(user) {
+  account = user;
+  const signedIn = Boolean(user);
+  $("authPanel").hidden = signedIn;
+  $("profilePanel").hidden = !signedIn;
+  $("accountBtn").hidden = !signedIn;
+  if (signedIn) {
+    $("profileName").textContent = user.username;
+    $("name").value = user.username;
+    $("name").disabled = true;
+    $("statGames").textContent = user.stats.games;
+    $("statWins").textContent = user.stats.wins;
+    $("statLosses").textContent = user.stats.losses;
+    $("statDraws").textContent = user.stats.draws;
+    $("accountBtn").textContent = user.username;
+  } else {
+    $("name").disabled = false;
+  }
+}
+
+async function refreshAccount() {
+  try { showAccount((await api("/api/me")).user); }
+  catch { showAccount(null); }
+}
+
+async function submitAuth() {
+  const username = $("username").value.trim();
+  const password = $("password").value;
+  $("authMsg").textContent = "";
+  try {
+    const body = await api(authMode === "register" ? "/api/register" : "/api/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    });
+    showAccount(body.user);
+    $("password").value = "";
+    if (ws) ws.close();
+    reconnectAfterAuth();
+  } catch (error) { $("authMsg").textContent = error.message; }
+}
 
 function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
@@ -33,6 +82,7 @@ function handle(m) {
     case "hello":
       units = m.units; diffs = m.diffs; ready = true; buildChips();
       $("conn").textContent = "Connected";
+      if (m.account) showAccount(m.account);
       break;
     case "error": msg(m.message); break;
     case "created":
@@ -72,8 +122,10 @@ function handle(m) {
         if (i === m.answer) b.classList.add("ok"); else if (i === mine) b.classList.add("no");
       });
       const on = names[opp()];
-      let t = m.winner === role ? "Correct and fastest. You take the point."
-        : m.winner ? on + " answered correctly first. No point."
+      let t = m.winner === role
+        ? (m.ms == null ? "Your opponent answered incorrectly. You take the point." : "Correct and fastest. You take the point.")
+        : m.winner
+        ? (m.ms == null ? "Incorrect answer. " + on + " takes the point." : on + " answered correctly first.")
         : "Nobody got it. No point.";
       if (m.t === "f") t += " Correct answer: " + m.answer + " " + m.unit + ".";
       $("note").textContent = t;
@@ -85,6 +137,7 @@ function handle(m) {
       $("res").textContent = my > op ? "Victory" : my < op ? "Defeat" : "Draw";
       $("en1").textContent = names[role] + " (you)"; $("es1").textContent = my;
       $("en2").textContent = names[opp()]; $("es2").textContent = op;
+      refreshAccount();
       break;
     }
     case "left":
@@ -124,4 +177,26 @@ $("fsub").onclick = () => {
 $("fv").onkeydown = e => { if (e.key === "Enter") $("fsub").click(); };
 $("again").onclick = () => { role = null; names = {}; show("lobby"); };
 
+async function reconnectAfterAuth() {
+  await new Promise(resolve => setTimeout(resolve, 50));
+  connect();
+}
+
+$("authToggle").onclick = () => {
+  authMode = authMode === "login" ? "register" : "login";
+  $("authToggle").textContent = authMode === "login" ? "Create account" : "Sign in instead";
+  $("authSubmit").textContent = authMode === "login" ? "Sign in" : "Create account";
+  $("password").autocomplete = authMode === "login" ? "current-password" : "new-password";
+  $("authMsg").textContent = "";
+};
+$("authSubmit").onclick = submitAuth;
+$("logout").onclick = async () => {
+  try { await api("/api/logout", { method: "POST", body: "{}" }); } catch {}
+  showAccount(null);
+  if (ws) ws.close();
+  reconnectAfterAuth();
+};
+$("accountBtn").onclick = () => { show("lobby"); $("profilePanel").scrollIntoView({ behavior: "smooth" }); };
+
+refreshAccount();
 connect();

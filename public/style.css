@@ -69,3 +69,9 @@ input:focus{outline:2px solid var(--acc);outline-offset:1px}
 .qt{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--acc);margin-bottom:8px}
 .frqrow{display:flex;align-items:center;gap:10px}.frqrow input{margin:0}.frqrow span{color:var(--mute);white-space:nowrap}
 #frq .btn{margin-top:12px}
+.top>div{position:relative}.account-btn{margin-left:8px;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font-weight:700;font-size:12px}
+.auth-panel,.profile-panel{border-bottom:1px solid var(--line);margin:-4px 0 16px;padding-bottom:16px}
+.auth-title,.profile-panel>div:first-child{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.text-btn{border:0;background:none;color:var(--acc);font-weight:700;cursor:pointer;padding:4px}
+.profile-name{font-size:20px;font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stats div{display:flex;flex-direction:column;text-align:center;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg)}.stats b{font-size:19px}.stats span{font-size:11px;color:var(--mute)}
