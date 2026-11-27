@@ -1,10 +1,10 @@
 const $ = id => document.getElementById(id);
 let ws, role = null, names = {}, units = {}, modes = {}, mine = null, t0 = 0, timer = null, ready = false;
-let account = null, authMode = "login", queued = false;
+let account = null, authMode = "login", queued = false, countdownTimer = null;
 
 function show(id) {
   document.body.dataset.s = id;
-  for (const s of ["lobby", "wait", "game", "end"]) $(s).hidden = s !== id;
+  for (const s of ["lobby", "wait", "matchup", "game", "end"]) $(s).hidden = s !== id;
 }
 function msg(t) { $("msg").textContent = t || ""; }
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
@@ -97,6 +97,7 @@ function connect() {
   ws.onmessage = e => handle(JSON.parse(e.data));
   ws.onclose = () => {
     ready = false; queued = false; clearInterval(timer);
+    clearInterval(countdownTimer);
     $("queueStatus").textContent = "";
     $("conn").textContent = "Disconnected. Reload the page to reconnect.";
     updateMatchControls();
@@ -138,7 +139,27 @@ function handle(m) {
       $("wset").textContent = units[m.units] + " \u00b7 " + modes[m.mode] +
         " \u00b7 " + m.total + " questions (2 multiple choice, 2 free response)";
       break;
+    case "matchup": {
+      role = m.role;
+      names = m.names;
+      $("matchMode").textContent = `${modes[m.mode].toUpperCase()} MATCH`;
+      $("matchHost").textContent = names.host;
+      $("matchGuest").textContent = names.guest;
+      $("matchHostElo").textContent = m.ratings.host;
+      $("matchGuestElo").textContent = m.ratings.guest;
+      show("matchup");
+      clearInterval(countdownTimer);
+      const updateCountdown = () => {
+        const remaining = Math.max(0, Math.ceil((m.startsAt - Date.now()) / 1000));
+        $("matchCountdown").textContent = remaining || "GO!";
+        if (!remaining) clearInterval(countdownTimer);
+      };
+      updateCountdown();
+      countdownTimer = setInterval(updateCountdown, 100);
+      break;
+    }
     case "start":
+      clearInterval(countdownTimer);
       role = m.role || role || "guest";
       queued = false;
       $("queueStatus").textContent = "";
@@ -196,7 +217,7 @@ function handle(m) {
       break;
     }
     case "left":
-      clearInterval(timer); role = null; show("lobby"); msg("Your opponent left the match.");
+      clearInterval(timer); clearInterval(countdownTimer); role = null; show("lobby"); msg("Your opponent left the match.");
       break;
   }
 }

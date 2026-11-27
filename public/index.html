@@ -48,7 +48,6 @@
   <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Subjects you’re willing to play (each match uses one subject)</p><div class="chips" id="units"></div>
   <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Mode</p><div class="chips" id="modes"></div>
   <p class="ranked-rating-info" id="rankedRatingInfo" aria-live="polite" hidden></p>
-  <p class="mode-note">Casual: Easy &amp; Hard questions. Ranked: Hard &amp; AP Exam questions, with Elo ratings.</p>
   <button class="btn" id="queueBtn" disabled>Find a quick match</button>
   <p class="queue-status" id="queueStatus" aria-live="polite"></p>
   <div class="private-match">
@@ -65,6 +64,17 @@
   <div class="code" id="wcode"></div>
   <p class="note" id="wset"></p>
   <p class="note">Waiting for them to join…</p>
+</section>
+
+<section id="matchup" class="card matchup" hidden>
+  <p class="matchup-mode" id="matchMode"></p>
+  <div class="matchup-players">
+    <div class="matchup-player"><span>Player 1</span><strong id="matchHost"></strong><small>Ranked Elo</small><b id="matchHostElo"></b></div>
+    <span class="versus">VS</span>
+    <div class="matchup-player"><span>Player 2</span><strong id="matchGuest"></strong><small>Ranked Elo</small><b id="matchGuestElo"></b></div>
+  </div>
+  <div class="match-countdown" id="matchCountdown">5</div>
+  <p class="matchup-copy">Match starts in</p>
 </section>
 
 <section id="game" hidden>

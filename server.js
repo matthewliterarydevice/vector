@@ -360,9 +360,21 @@ function makeRoom(units, mode, host, guest = null) {
 
 function startMatch(r) {
   const names = { host: r.players.host.name, guest: r.players.guest.name };
-  send(r.players.host.ws, { type: "start", names, role: "host" });
-  send(r.players.guest.ws, { type: "start", names, role: "guest" });
-  startRound(r);
+  const db = readAccounts();
+  const ratings = {
+    host: db.users[r.players.host.accountId] ? userStats(db.users[r.players.host.accountId]).rating : 1000,
+    guest: db.users[r.players.guest.accountId] ? userStats(db.users[r.players.guest.accountId]).rating : 1000,
+  };
+  const startsAt = Date.now() + 5000;
+  r.phase = "countdown";
+  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, startsAt });
+  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, startsAt });
+  r.timer = setTimeout(() => {
+    if (rooms.get(r.code) !== r || r.phase !== "countdown") return;
+    send(r.players.host.ws, { type: "start", names, role: "host" });
+    send(r.players.guest.ws, { type: "start", names, role: "guest" });
+    startRound(r);
+  }, 5000);
 }
 
 function leaveQueue(ws) {
