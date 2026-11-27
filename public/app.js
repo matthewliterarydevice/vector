@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let ws, role = null, names = {}, units = {}, diffs = {}, mine = null, t0 = 0, timer = null, ready = false;
+let ws, role = null, names = {}, units = {}, modes = {}, mine = null, t0 = 0, timer = null, ready = false;
 let account = null, authMode = "login", queued = false;
 
 function show(id) {
@@ -42,6 +42,8 @@ function showAccount(user) {
     $("statWins").textContent = user.stats.wins;
     $("statLosses").textContent = user.stats.losses;
     $("statDraws").textContent = user.stats.draws;
+    $("statRating").textContent = user.stats.rating;
+    $("rankedRecord").textContent = `${user.stats.rankedWins} wins \u00b7 ${user.stats.rankedLosses} losses`;
     for (const imgId of ["avatarImage", "profileAvatar"]) {
       const img = $(imgId);
       img.hidden = !user.avatar;
@@ -93,14 +95,14 @@ function connect() {
 function buildChips() {
   $("units").innerHTML = Object.entries(units).map(([k, n]) =>
     `<label><input type="checkbox" value="${k}" checked>${n}</label>`).join("");
-  $("diffs").innerHTML = Object.entries(diffs).map(([k, n]) =>
-    `<label><input type="radio" name="diff" value="${k}"${k === "a" ? " checked" : ""}>${n}</label>`).join("");
+  $("modes").innerHTML = Object.entries(modes).map(([k, n]) =>
+    `<label><input type="radio" name="mode" value="${k}"${k === "casual" ? " checked" : ""}>${n}</label>`).join("");
 }
 
 function handle(m) {
   switch (m.type) {
     case "hello":
-      units = m.units; diffs = m.diffs; ready = true; buildChips();
+      units = m.units; modes = m.modes; ready = true; buildChips();
       $("onlineCount").textContent = m.online || 0;
       showAccount(m.account);
       break;
@@ -109,7 +111,7 @@ function handle(m) {
       break;
     case "queued":
       queued = true;
-      $("queueStatus").textContent = "Searching for an opponent…";
+      $("queueStatus").textContent = `Searching for a ${modes[m.mode]} opponent…`;
       updateMatchControls();
       break;
     case "queue_cancelled":
@@ -120,7 +122,7 @@ function handle(m) {
     case "error": msg(m.message); break;
     case "created":
       role = "host"; show("wait"); $("wcode").textContent = m.code;
-      $("wset").textContent = [...m.units].map(k => units[k]).join(", ") + " \u00b7 " + diffs[m.diff] +
+      $("wset").textContent = units[m.units] + " \u00b7 " + modes[m.mode] +
         " \u00b7 " + m.total + " questions (2 multiple choice, 2 free response)";
       break;
     case "start":
@@ -136,9 +138,10 @@ function handle(m) {
       mine = null; $("note").textContent = "";
       $("rd").textContent = m.tiebreaker ? "Tiebreaker" : "Q " + (m.round + 1) + "/" + m.total;
       const subject = m.subject ? " \u00b7 " + m.subject : "";
+      const mode = modes[m.mode] ? modes[m.mode].toUpperCase() + " \u00b7 " : "";
       $("qt").textContent = m.tiebreaker
-        ? "Tiebreaker \u00b7 " + (m.t === "m" ? "Multiple choice" : "Free response") + subject
-        : (m.t === "m" ? "Multiple choice" : "Free response") + subject + " \u00b7 " + (m.round + 1) + " of " + m.total;
+        ? mode + "Tiebreaker \u00b7 " + (m.t === "m" ? "Multiple choice" : "Free response") + subject
+        : mode + (m.t === "m" ? "Multiple choice" : "Free response") + subject + " \u00b7 " + (m.round + 1) + " of " + m.total;
       $("q").textContent = m.text;
       const box = $("chs"); box.textContent = ""; box.hidden = m.t !== "m"; $("frq").hidden = m.t === "m";
       if (m.t === "m") m.choices.forEach((t, i) => {
@@ -199,7 +202,7 @@ $("create").onclick = () => {
   msg();
   const u = [...document.querySelectorAll("#units input:checked")].map(x => x.value).join("");
   if (!u) return msg("Pick at least one unit.");
-  send({ type: "create", name: playerName(), units: u, diff: document.querySelector("#diffs input:checked").value });
+  send({ type: "create", name: playerName(), units: u, mode: document.querySelector("#modes input:checked").value });
 };
 $("queueBtn").onclick = () => {
   if (!ready || !account) return;
@@ -210,7 +213,7 @@ $("queueBtn").onclick = () => {
   }
   const u = [...document.querySelectorAll("#units input:checked")].map(x => x.value).join("");
   if (!u) return msg("Pick at least one unit.");
-  send({ type: "queue", units: u, diff: document.querySelector("#diffs input:checked").value });
+  send({ type: "queue", units: u, mode: document.querySelector("#modes input:checked").value });
 };
 $("join").onclick = () => {
   if (!ready) return msg("Not connected yet.");

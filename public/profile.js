@@ -23,6 +23,19 @@ function historyRow(match) {
     year: "numeric", month: "short", day: "numeric",
   });
   details.append(date);
+  const meta = document.createElement("span");
+  meta.className = "history-meta";
+  const mode = document.createElement("span");
+  mode.className = `history-mode ${match.mode || "legacy"}`;
+  mode.textContent = match.mode ? match.mode : "Legacy";
+  meta.append(mode);
+  if (match.mode === "ranked" && Number.isFinite(match.ratingChange)) {
+    const change = document.createElement("span");
+    change.className = "rating-change";
+    change.textContent = `Rating ${match.ratingChange >= 0 ? "+" : ""}${match.ratingChange}`;
+    meta.append(change);
+  }
+  details.append(meta);
 
   const score = document.createElement("strong");
   score.className = "history-score";
@@ -55,6 +68,10 @@ async function loadProfile() {
     $("losses").textContent = stats.losses;
     $("draws").textContent = stats.draws;
     $("winRate").textContent = stats.games ? `${Math.round(stats.wins / stats.games * 100)}%` : "0%";
+    $("rating").textContent = stats.rating;
+    $("rankedWins").textContent = stats.rankedWins;
+    $("rankedLosses").textContent = stats.rankedLosses;
+    $("rankedGames").textContent = stats.rankedGames;
 
     const history = Array.isArray(user.history) ? user.history : [];
     $("historyCount").textContent = `${history.length} ${history.length === 1 ? "match" : "matches"}`;

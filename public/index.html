@@ -30,6 +30,7 @@
           <a class="dropdown-item" id="profileLink">View profile</a>
           <button class="dropdown-item" id="editAvatar" type="button">Edit profile picture</button>
           <div class="stats"><div><b id="statGames">0</b><span>Games</span></div><div><b id="statWins">0</b><span>Wins</span></div><div><b id="statLosses">0</b><span>Losses</span></div><div><b id="statDraws">0</b><span>Draws</span></div></div>
+          <div class="ranked-summary"><span>Ranked rating</span><strong id="statRating">1000</strong><small id="rankedRecord">0 wins · 0 losses</small></div>
           <button class="dropdown-item signout" id="logout" type="button">Sign out</button>
         </div>
       </div>
@@ -45,7 +46,8 @@
 <section id="lobby" class="card">
   <div class="online-count"><span class="online-dot"></span><strong id="onlineCount">0</strong> players online</div>
   <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Subjects you’re willing to play (each match uses one subject)</p><div class="chips" id="units"></div>
-  <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Difficulty</p><div class="chips" id="diffs"></div>
+  <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Mode</p><div class="chips" id="modes"></div>
+  <p class="mode-note">Casual: Easy &amp; Hard questions. Ranked: Hard &amp; AP Exam questions, with Elo ratings.</p>
   <button class="btn" id="queueBtn" disabled>Find a quick match</button>
   <p class="queue-status" id="queueStatus" aria-live="polite"></p>
   <div class="private-match">

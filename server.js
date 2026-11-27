@@ -12,6 +12,9 @@ const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascrip
 const REVEAL_MS = 4500;
 const DATA_FILE = path.join(__dirname, "accounts.json");
 const sessions = new Map();
+const MODES = { casual: "Casual", ranked: "Ranked" };
+const MODE_LEVELS = { casual: ["e", "h"], ranked: ["h", "a"] };
+const DEFAULT_STATS = { games: 0, wins: 0, losses: 0, draws: 0, rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000 };
 
 function readAccounts() {
   if (!fs.existsSync(DATA_FILE)) return { users: {} };
@@ -31,6 +34,10 @@ function hashPassword(password) {
   return `scrypt$${salt}$${hash}`;
 }
 
+function userStats(user) {
+  return { ...DEFAULT_STATS, ...user.stats };
+}
+
 function verifyPassword(password, stored) {
   const parts = String(stored || "").split("$");
   if (parts.length !== 3 || parts[0] !== "scrypt") return false;
@@ -44,7 +51,7 @@ function publicUser(user) {
     id: user.id,
     username: user.username,
     avatar: user.avatar || null,
-    stats: user.stats || { games: 0, wins: 0, losses: 0, draws: 0 },
+    stats: userStats(user),
   };
 }
 
@@ -99,7 +106,7 @@ const server = http.createServer((req, res) => {
         return json(res, 409, { error: "That username is already taken." });
       }
       const id = crypto.randomUUID();
-      const user = { id, username, passwordHash: hashPassword(password), stats: { games: 0, wins: 0, losses: 0, draws: 0 } };
+      const user = { id, username, passwordHash: hashPassword(password), stats: { ...DEFAULT_STATS } };
       db.users[id] = user;
       writeAccounts(db);
       const token = crypto.randomBytes(32).toString("hex");
@@ -210,22 +217,21 @@ function shuffle(a) {
   return a;
 }
 
-// 2 multiple choice + 2 free response, filtered by units and difficulty.
-// If the filter leaves too few, fall back to nearby difficulty, then any unit.
-function pick(units, diff) {
-  const tiers = { e: ["e", "h", "a"], h: ["h", "a", "e"], a: ["a", "h", "e"] }[diff] || ["a", "h", "e"];
-  const sel = (list, n) => {
-    const all = list.map((_, k) => k), out = [];
-    for (const t of tiers) {
-      const pool = shuffle(all.filter(k => units.includes(list[k].unit) && list[k].diff === t));
-      for (const k of pool) if (out.length < n) out.push(k);
-    }
-    for (const k of shuffle(all.filter(k => !out.includes(k)))) if (out.length < n) out.push(k);
+// Two multiple choice and two free response questions from one subject and mode.
+function pick(units, mode) {
+  const levels = MODE_LEVELS[mode];
+  if (!levels) throw new Error(`Unknown game mode: ${mode}`);
+  const sel = list => {
+    const pool = shuffle(list.map((question, index) => ({ question, index }))
+      .filter(({ question }) => units.includes(question.unit) && levels.includes(question.diff)));
+    if (!pool.length) throw new Error(`No ${mode} questions available for subject ${units}.`);
+    const out = pool.slice(0, 2).map(item => item.index);
+    while (out.length < 2) out.push(pool[Math.floor(Math.random() * pool.length)].index);
     return out;
   };
   return [
-    ...sel(bank.mc, 2).map(i => ({ t: "m", i })),
-    ...sel(bank.frq, 2).map(i => ({ t: "f", i })),
+    ...sel(bank.mc).map(i => ({ t: "m", i })),
+    ...sel(bank.frq).map(i => ({ t: "f", i })),
   ];
 }
 
@@ -237,7 +243,7 @@ function startRound(r) {
   r.start = Date.now();
   const b = entry(r.items[r.round]), t = r.items[r.round].t;
   both(r, {
-    type: "question", round: r.round, total: r.mainTotal, t, text: b.q,
+    type: "question", round: r.round, total: r.mainTotal, t, text: b.q, mode: r.mode,
     tiebreaker: r.round >= r.mainTotal, subject: bank.units[r.units],
     ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
   });
@@ -253,7 +259,7 @@ function endRound(r, winner, ms) {
   r.timer = setTimeout(() => {
     r.round++;
     if (r.round === r.mainTotal && r.scores.host === r.scores.guest) {
-      const candidates = pick(r.units, r.diff);
+      const candidates = pick(r.units, r.mode);
       r.items.push(candidates[Math.floor(Math.random() * candidates.length)]);
       return startRound(r);
     }
@@ -270,31 +276,56 @@ function endRound(r, winner, ms) {
 function recordMatchResult(r) {
   if (!r.players.guest) return;
   const db = readAccounts();
-  let changed = false;
+  const users = {};
+  const outcomes = {};
+  const ratingChanges = { host: null, guest: null };
   for (const role of ["host", "guest"]) {
     const player = r.players[role];
-    const user = player && player.accountId ? db.users[player.accountId] : null;
-    if (!user) continue;
-    user.stats = user.stats || { games: 0, wins: 0, losses: 0, draws: 0 };
-    const opponent = r.players[other(role)];
+    users[role] = player && player.accountId ? db.users[player.accountId] : null;
+    if (users[role]) users[role].stats = userStats(users[role]);
     const won = (role === "host" && r.scores.host > r.scores.guest) || (role === "guest" && r.scores.guest > r.scores.host);
     const lost = (role === "host" && r.scores.host < r.scores.guest) || (role === "guest" && r.scores.guest < r.scores.host);
+    outcomes[role] = won ? "win" : lost ? "loss" : "draw";
+  }
+
+  if (r.mode === "ranked" && users.host && users.guest) {
+    const hostRating = users.host.stats.rating;
+    const guestRating = users.guest.stats.rating;
+    const hostScore = outcomes.host === "win" ? 1 : outcomes.host === "draw" ? 0.5 : 0;
+    const expectedHost = 1 / (1 + 10 ** ((guestRating - hostRating) / 400));
+    ratingChanges.host = Math.round(32 * (hostScore - expectedHost));
+    ratingChanges.guest = -ratingChanges.host;
+  }
+
+  for (const role of ["host", "guest"]) {
+    const user = users[role];
+    if (!user) continue;
+    const opponent = r.players[other(role)];
+    const result = outcomes[role];
     user.stats.games++;
-    if (r.scores.host === r.scores.guest) user.stats.draws++;
-    else if (won) user.stats.wins++;
+    if (result === "draw") user.stats.draws++;
+    else if (result === "win") user.stats.wins++;
     else user.stats.losses++;
+    if (r.mode === "ranked") {
+      user.stats.rankedGames++;
+      if (result === "draw") user.stats.rankedDraws++;
+      else if (result === "win") user.stats.rankedWins++;
+      else user.stats.rankedLosses++;
+      if (ratingChanges[role] != null) user.stats.rating += ratingChanges[role];
+    }
     user.history = Array.isArray(user.history) ? user.history : [];
     user.history.unshift({
       playedAt: new Date().toISOString(),
+      mode: r.mode,
       opponent: opponent.name,
       opponentUsername: opponent.accountId && db.users[opponent.accountId] ? db.users[opponent.accountId].username : null,
       score: r.scores[role],
       opponentScore: r.scores[other(role)],
-      result: won ? "win" : lost ? "loss" : "draw",
+      result,
+      ratingChange: ratingChanges[role],
     });
-    changed = true;
   }
-  if (changed) writeAccounts(db);
+  if (users.host || users.guest) writeAccounts(db);
 }
 
 function onAnswer(r, role, v) {
@@ -316,9 +347,9 @@ function newCode() {
   return c;
 }
 
-function makeRoom(units, diff, host, guest = null) {
+function makeRoom(units, mode, host, guest = null) {
   const r = {
-    code: newCode(), units, diff, items: pick(units, diff), mainTotal: 4, round: 0, phase: guest ? "q" : "lobby",
+    code: newCode(), units, mode, items: pick(units, mode), mainTotal: 4, round: 0, phase: guest ? "q" : "lobby",
     scores: { host: 0, guest: 0 }, locked: {}, players: { host, guest },
   };
   rooms.set(r.code, r);
@@ -350,12 +381,13 @@ function matchQueuedPlayers() {
       const host = matchmakingQueue[i];
       const guest = matchmakingQueue[j];
       if (host.ws.account.id === guest.ws.account.id) continue;
+      if (host.mode !== guest.mode) continue;
       const sharedUnits = [...host.units].filter(unit => guest.units.includes(unit));
       if (!sharedUnits.length) continue;
 
       matchmakingQueue.splice(j, 1);
       matchmakingQueue.splice(i, 1);
-      const r = makeRoom(chooseSubject(sharedUnits), host.diff,
+      const r = makeRoom(chooseSubject(sharedUnits), host.mode,
         { ws: host.ws, name: host.ws.account.username, accountId: host.ws.account.id },
         { ws: guest.ws, name: guest.ws.account.username, accountId: guest.ws.account.id });
       startMatch(r);
@@ -373,7 +405,7 @@ wss.on("connection", (ws, req) => {
   ws.account = account ? { id: account.id, username: account.username } : null;
   ws.isAlive = true;
   ws.on("pong", () => { ws.isAlive = true; });
-  send(ws, { type: "hello", units: bank.units, diffs: bank.difficulties, account: ws.account ? publicUser(account) : null, online: onlineCount() });
+  send(ws, { type: "hello", units: bank.units, modes: MODES, account: ws.account ? publicUser(account) : null, online: onlineCount() });
   broadcastPresence();
 
   ws.on("message", raw => {
@@ -391,10 +423,10 @@ wss.on("connection", (ws, req) => {
       if (ws.queued) return send(ws, { type: "queued" });
       const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
-      const diff = bank.difficulties[m.diff] ? m.diff : "a";
-      matchmakingQueue.push({ ws, units, diff });
+      const mode = MODES[m.mode] ? m.mode : "casual";
+      matchmakingQueue.push({ ws, units, mode });
       ws.queued = true;
-      if (!matchQueuedPlayers()) send(ws, { type: "queued" });
+      if (!matchQueuedPlayers()) send(ws, { type: "queued", mode });
       return;
     }
 
@@ -403,10 +435,10 @@ wss.on("connection", (ws, req) => {
       if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before creating a private match." });
       const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
-      const diff = bank.difficulties[m.diff] ? m.diff : "a";
+      const mode = MODES[m.mode] ? m.mode : "casual";
       const unit = chooseSubject(units);
-      const r = makeRoom(unit, diff, { ws, name, accountId: ws.account.id });
-      send(ws, { type: "created", code: r.code, units: unit, diff, total: r.mainTotal });
+      const r = makeRoom(unit, mode, { ws, name, accountId: ws.account.id });
+      send(ws, { type: "created", code: r.code, units: unit, mode, total: r.mainTotal });
     }
 
     else if (m.type === "join" && !ws.room) {
@@ -415,6 +447,7 @@ wss.on("connection", (ws, req) => {
       const r = rooms.get(String(m.code || "").toUpperCase());
       if (!r) return send(ws, { type: "error", message: "No match with that code." });
       if (r.players.guest || r.phase !== "lobby") return send(ws, { type: "error", message: "That match already started." });
+      if (r.players.host.accountId === ws.account.id) return send(ws, { type: "error", message: "Join with a different account." });
       r.players.guest = { ws, name, accountId: ws.account && ws.account.id };
       ws.room = r; ws.role = "guest";
       startMatch(r);
