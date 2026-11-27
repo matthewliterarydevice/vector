@@ -1,0 +1,71 @@
+:root{--bg:#f6f7fb;--card:#fff;--ink:#14182b;--mute:#667;--line:#dde1ee;--acc:#4f46e5;--accink:#fff;--ok:#16a34a;--bad:#dc2626;--okbg:#dcfce7;--badbg:#fee2e2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1222;--card:#1a1e36;--ink:#eef0ff;--mute:#9aa0c4;--line:#2d3358;--acc:#818cf8;--accink:#0f1222;--okbg:#12361f;--badbg:#3d1717}}
+:root[data-theme="dark"]{--bg:#0f1222;--card:#1a1e36;--ink:#eef0ff;--mute:#9aa0c4;--line:#2d3358;--acc:#818cf8;--accink:#0f1222;--okbg:#12361f;--badbg:#3d1717}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+main{max-width:620px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:26px;margin:8px 0 4px}
+.sub{color:var(--mute);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin:6px 0 12px}
+button{font:inherit;cursor:pointer}
+.btn{width:100%;padding:12px;border:0;border-radius:10px;background:var(--acc);color:var(--accink);font-weight:600;margin-top:4px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.code{font-size:44px;letter-spacing:.2em;font-weight:800;text-align:center;margin:10px 0;font-family:ui-monospace,Menlo,monospace}
+.msg{color:var(--bad);min-height:1.4em;margin:6px 0 0;font-size:14px}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.pl{flex:1;text-align:center;padding:8px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.pl b{display:block;font-size:24px}.pl span{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.rd{text-align:center;color:var(--mute);font-size:13px;min-width:56px}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-bottom:14px}
+.bar i{display:block;height:100%;width:100%;background:var(--acc)}
+.q{font-size:19px;font-weight:600;margin:0 0 14px}
+.ch{display:block;width:100%;text-align:left;padding:12px 14px;margin:8px 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.ch.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.ch.ok{background:var(--okbg);border-color:var(--ok)}
+.ch.no{background:var(--badbg);border-color:var(--bad)}
+.note{text-align:center;color:var(--mute);min-height:1.4em;margin-top:10px}
+.big{font-size:30px;font-weight:800;text-align:center;margin:6px 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.chips label{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:99px;font-size:14px;background:var(--bg);cursor:pointer}.chips input{width:auto;margin:0}
+[hidden]{display:none!important}
+
+:root{--bg:#f4f6fa;--card:#fff;--ink:#0b1b33;--mute:#5b6b82;--line:#d9e0ec;--acc:#1d4ed8;--accink:#fff;--ok:#15803d;--bad:#b91c1c;--okbg:#e6f6ec;--badbg:#fdecec;--tint:#e8efff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#08111f;--card:#0f1c31;--ink:#e8eefb;--mute:#8fa1bd;--line:#223452;--acc:#5b9bff;--accink:#06101f;--ok:#4ade80;--bad:#f87171;--okbg:#0f2a1c;--badbg:#321416;--tint:#13264a}}
+:root[data-theme="dark"]{--bg:#08111f;--card:#0f1c31;--ink:#e8eefb;--mute:#8fa1bd;--line:#223452;--acc:#5b9bff;--accink:#06101f;--ok:#4ade80;--bad:#f87171;--okbg:#0f2a1c;--badbg:#321416;--tint:#13264a}
+body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.top{background:var(--card);border-bottom:1px solid var(--line)}
+.top>div{max-width:620px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.brand{font-weight:800;letter-spacing:.16em;font-size:16px}
+.tag{margin-left:auto;font-size:11px;font-weight:600;color:var(--mute);letter-spacing:.1em;text-transform:uppercase}
+main{padding-top:28px}
+h1{font-size:32px;font-weight:800;letter-spacing:-.025em;line-height:1.15;margin:0 0 8px}
+.sub{max-width:52ch;line-height:1.55;margin-bottom:22px}
+body[data-s]:not([data-s="lobby"]) .hero{display:none}
+body[data-s]:not([data-s="lobby"]) main{padding-top:20px}
+.card{border-radius:14px;padding:22px;box-shadow:0 1px 2px rgba(11,27,51,.06),0 10px 28px rgba(11,27,51,.06)}
+label{font-size:13px;font-weight:600;color:var(--mute);letter-spacing:.02em}
+input:focus{outline:2px solid var(--acc);outline-offset:1px}
+.btn{padding:13px;letter-spacing:.01em}
+.btn:hover:not(:disabled){filter:brightness(1.1)}
+.btn.ghost:hover{border-color:var(--acc)}
+.chips label{font-weight:500;color:var(--ink)}
+.chips label:has(input:checked){background:var(--tint);border-color:var(--acc)}
+.chips input{accent-color:var(--acc)}
+.code{background:var(--tint);color:var(--acc);border-radius:12px;padding:14px 0}
+.pl b{font-variant-numeric:tabular-nums;font-weight:800}
+.pl span{font-weight:500}
+.bar{height:6px}
+.q{font-size:20px;line-height:1.4}
+#chs{counter-reset:c}
+.ch{display:flex;align-items:center;font-weight:500}
+.ch::before{counter-increment:c;content:counter(c,upper-alpha);flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;background:var(--tint);color:var(--acc);font-weight:700;font-size:13px;margin-right:12px}
+.ch:hover:not(:disabled){border-color:var(--acc)}
+.big{font-size:36px;font-weight:800;letter-spacing:-.02em}
+.foot{max-width:620px;margin:0 auto;padding:0 16px 28px;color:var(--mute);font-size:12px}
+.clock{font-variant-numeric:tabular-nums;font-size:28px;font-weight:800;text-align:center;margin:0 0 12px;letter-spacing:.02em}
+.qt{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--acc);margin-bottom:8px}
+.frqrow{display:flex;align-items:center;gap:10px}.frqrow input{margin:0}.frqrow span{color:var(--mute);white-space:nowrap}
+#frq .btn{margin-top:12px}

@@ -1,0 +1,9 @@
+{
+  "name": "vector-physics-duel",
+  "version": "1.0.0",
+  "description": "AP Physics 1 head-to-head quiz with a WebSocket game server",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}

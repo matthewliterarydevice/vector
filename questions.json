@@ -1,0 +1,629 @@
+{
+  "units": {
+    "K": "Kinematics",
+    "F": "Forces & gravity",
+    "E": "Energy & work",
+    "P": "Momentum",
+    "R": "Rotation & circular motion",
+    "O": "Oscillations",
+    "C": "Circuits",
+    "W": "Waves & fluids"
+  },
+  "difficulties": {
+    "e": "Easy",
+    "h": "Hard",
+    "a": "AP exam"
+  },
+  "mc": [
+    {
+      "unit": "K",
+      "diff": "e",
+      "q": "A ball is thrown straight up. At the top of its path, its acceleration is (ignore air resistance):",
+      "choices": [
+        "Zero",
+        "9.8 m/s² downward",
+        "9.8 m/s² upward",
+        "Depends on its mass"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "K",
+      "diff": "e",
+      "q": "A car accelerates from rest at 3 m/s² for 4 s. How far does it travel?",
+      "choices": [
+        "12 m",
+        "24 m",
+        "36 m",
+        "48 m"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "F",
+      "diff": "e",
+      "q": "A net force of 10 N acts on a 2 kg object. Its acceleration is:",
+      "choices": [
+        "0.2 m/s²",
+        "5 m/s²",
+        "12 m/s²",
+        "20 m/s²"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "F",
+      "diff": "h",
+      "q": "A 60 kg person stands in an elevator accelerating upward at 2 m/s². The normal force (g = 9.8 m/s²) is about:",
+      "choices": [
+        "588 N",
+        "708 N",
+        "120 N",
+        "468 N"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "F",
+      "diff": "e",
+      "q": "A truck hits a small car. During the collision, the force the truck exerts on the car is ___ the force the car exerts on the truck.",
+      "choices": [
+        "greater than",
+        "less than",
+        "equal to",
+        "unrelated to"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "E",
+      "diff": "e",
+      "q": "How much work does gravity do on a 2 kg object falling 5 m? (g = 10 m/s²)",
+      "choices": [
+        "10 J",
+        "50 J",
+        "100 J",
+        "200 J"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "E",
+      "diff": "e",
+      "q": "What is the kinetic energy of a 4 kg object moving at 3 m/s?",
+      "choices": [
+        "6 J",
+        "12 J",
+        "18 J",
+        "36 J"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "E",
+      "diff": "e",
+      "q": "If an object’s speed doubles, its kinetic energy:",
+      "choices": [
+        "doubles",
+        "quadruples",
+        "increases 8×",
+        "stays the same"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "E",
+      "diff": "e",
+      "q": "A spring (k = 200 N/m) is compressed 0.1 m. Its elastic potential energy is:",
+      "choices": [
+        "1 J",
+        "2 J",
+        "10 J",
+        "20 J"
+      ],
+      "answer": 0
+    },
+    {
+      "unit": "P",
+      "diff": "h",
+      "q": "A 2 kg cart moving at 3 m/s sticks to a 1 kg cart at rest. The final speed is:",
+      "choices": [
+        "1 m/s",
+        "2 m/s",
+        "3 m/s",
+        "6 m/s"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "P",
+      "diff": "e",
+      "q": "Impulse on an object equals its change in:",
+      "choices": [
+        "kinetic energy",
+        "momentum",
+        "potential energy",
+        "acceleration"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "R",
+      "diff": "e",
+      "q": "An object moves in uniform circular motion. The net force on it points:",
+      "choices": [
+        "along its velocity",
+        "away from the center",
+        "toward the center",
+        "nowhere (it is zero)"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "R",
+      "diff": "e",
+      "q": "A 20 N force acts perpendicular to a wrench 0.5 m from the pivot. The torque is:",
+      "choices": [
+        "10 N·m",
+        "20 N·m",
+        "40 N·m",
+        "0.025 N·m"
+      ],
+      "answer": 0
+    },
+    {
+      "unit": "O",
+      "diff": "e",
+      "q": "The period of a simple pendulum (small angles) depends on:",
+      "choices": [
+        "the mass of the bob",
+        "the length of the string",
+        "the amplitude",
+        "all of these equally"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "O",
+      "diff": "h",
+      "q": "If the mass on a spring is quadrupled, the period:",
+      "choices": [
+        "halves",
+        "doubles",
+        "quadruples",
+        "is unchanged"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "C",
+      "diff": "h",
+      "q": "A 6 Ω and a 3 Ω resistor are connected in parallel. The equivalent resistance is:",
+      "choices": [
+        "9 Ω",
+        "4.5 Ω",
+        "2 Ω",
+        "18 Ω"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "C",
+      "diff": "h",
+      "q": "A 12 V battery is connected across a 4 Ω resistor. The power dissipated is:",
+      "choices": [
+        "3 W",
+        "12 W",
+        "36 W",
+        "48 W"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "C",
+      "diff": "e",
+      "q": "Two identical bulbs are in series with a battery. If one is removed, the other:",
+      "choices": [
+        "gets brighter",
+        "stays the same",
+        "goes out",
+        "gets dimmer but stays on"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "W",
+      "diff": "e",
+      "q": "A wave has frequency 5 Hz and wavelength 2 m. Its speed is:",
+      "choices": [
+        "0.4 m/s",
+        "2.5 m/s",
+        "7 m/s",
+        "10 m/s"
+      ],
+      "answer": 3
+    },
+    {
+      "unit": "F",
+      "diff": "h",
+      "q": "If the distance between two masses doubles, the gravitational force between them becomes:",
+      "choices": [
+        "½ as large",
+        "¼ as large",
+        "2× as large",
+        "4× as large"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "W",
+      "diff": "h",
+      "q": "If the depth in a fluid doubles, the gauge pressure:",
+      "choices": [
+        "is unchanged",
+        "doubles",
+        "quadruples",
+        "halves"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "K",
+      "diff": "e",
+      "q": "Two objects of different mass are dropped from the same height (no air resistance). They hit the ground:",
+      "choices": [
+        "heavier first",
+        "lighter first",
+        "at the same time",
+        "depends on shape only"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "F",
+      "diff": "e",
+      "q": "A box slides at constant velocity across a rough floor under a horizontal push. Friction is ___ the push.",
+      "choices": [
+        "greater than",
+        "less than",
+        "equal in magnitude to",
+        "zero compared with"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "K",
+      "diff": "h",
+      "q": "Projectiles launched at 30° and 60° with the same speed (same height, no air resistance) have:",
+      "choices": [
+        "equal ranges",
+        "a longer range at 30°",
+        "a longer range at 60°",
+        "ranges that can’t be compared"
+      ],
+      "answer": 0
+    },
+    {
+      "unit": "K",
+      "diff": "a",
+      "q": "A cart’s velocity goes in a straight line from +4 m/s at t = 0 to −2 m/s at t = 3 s. Its displacement over the 3 s is:",
+      "choices": [
+        "+3 m",
+        "+9 m",
+        "−3 m",
+        "+6 m"
+      ],
+      "answer": 0
+    },
+    {
+      "unit": "K",
+      "diff": "a",
+      "q": "A ball is thrown horizontally at 10 m/s from a 20 m cliff (g = 10 m/s²). How far from the base does it land?",
+      "choices": [
+        "10 m",
+        "20 m",
+        "40 m",
+        "200 m"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "F",
+      "diff": "a",
+      "q": "Masses of 2 kg and 3 kg hang from a light string over a frictionless pulley. Their acceleration (g = 10 m/s²) is:",
+      "choices": [
+        "1 m/s²",
+        "2 m/s²",
+        "5 m/s²",
+        "10 m/s²"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "F",
+      "diff": "a",
+      "q": "A 5 kg block sits on a frictionless 30° incline (g = 10 m/s²). The net force along the incline is:",
+      "choices": [
+        "50 N",
+        "43 N",
+        "25 N",
+        "0 N"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "E",
+      "diff": "a",
+      "q": "A motor lifts a 2 kg load 3 m at constant speed in 2 s (g = 10 m/s²). The power it delivers to the load is:",
+      "choices": [
+        "15 W",
+        "30 W",
+        "60 W",
+        "120 W"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "E",
+      "diff": "a",
+      "q": "A 1 kg block sliding at 4 m/s stops after 2 m on a rough floor. The friction force is:",
+      "choices": [
+        "2 N",
+        "4 N",
+        "8 N",
+        "16 N"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "P",
+      "diff": "a",
+      "q": "A 0.5 kg ball hits a wall at +6 m/s and rebounds at −4 m/s. The magnitude of the impulse is:",
+      "choices": [
+        "1 N·s",
+        "2.5 N·s",
+        "5 N·s",
+        "10 N·s"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "P",
+      "diff": "a",
+      "q": "In a perfectly inelastic collision in an isolated system, which quantity is conserved?",
+      "choices": [
+        "Kinetic energy only",
+        "Momentum only",
+        "Both momentum and kinetic energy",
+        "Neither"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "R",
+      "diff": "a",
+      "q": "The same torque acts on a disk, then on a disk with twice the moment of inertia. The angular acceleration:",
+      "choices": [
+        "doubles",
+        "halves",
+        "is unchanged",
+        "quarters"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "R",
+      "diff": "a",
+      "q": "A car rounds a flat curve at constant speed. If its speed doubles, the minimum friction coefficient needed to stay on the road:",
+      "choices": [
+        "doubles",
+        "quadruples",
+        "halves",
+        "is unchanged"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "O",
+      "diff": "a",
+      "q": "A mass on a spring has amplitude A. At x = A/2, its speed is what fraction of its maximum speed?",
+      "choices": [
+        "1/2",
+        "√3/2",
+        "1/4",
+        "1/√2"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "O",
+      "diff": "a",
+      "q": "A simple pendulum is moved from Earth to the Moon, where g is 1/6 as large. Its period:",
+      "choices": [
+        "decreases",
+        "is unchanged",
+        "increases by a factor of √6",
+        "increases by a factor of 6"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "C",
+      "diff": "a",
+      "q": "A 10 Ω and a 20 Ω resistor are in series across 30 V. The voltage across the 20 Ω resistor is:",
+      "choices": [
+        "10 V",
+        "15 V",
+        "20 V",
+        "30 V"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "C",
+      "diff": "a",
+      "q": "A 12 V battery with 1 Ω internal resistance drives a 5 Ω resistor. The terminal voltage is:",
+      "choices": [
+        "12 V",
+        "10 V",
+        "2 V",
+        "11 V"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "W",
+      "diff": "a",
+      "q": "The tension in a vibrating string is quadrupled. Its fundamental frequency:",
+      "choices": [
+        "doubles",
+        "quadruples",
+        "halves",
+        "is unchanged"
+      ],
+      "answer": 0
+    },
+    {
+      "unit": "W",
+      "diff": "a",
+      "q": "Water flows through a pipe that narrows to half its cross-sectional area. The water’s speed in the narrow section:",
+      "choices": [
+        "halves",
+        "doubles",
+        "quadruples",
+        "is unchanged"
+      ],
+      "answer": 1
+    }
+  ],
+  "frq": [
+    {
+      "unit": "K",
+      "diff": "e",
+      "q": "A car starts from rest and accelerates uniformly at 2.5 m/s² for 8 s. How far does it travel?",
+      "answer": 80,
+      "unitLabel": "m",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "K",
+      "diff": "a",
+      "q": "A ball is launched horizontally at 12 m/s from a cliff 45 m high (g = 10 m/s²). How far from the base of the cliff does it land?",
+      "answer": 36,
+      "unitLabel": "m",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "F",
+      "diff": "h",
+      "q": "A 4 kg block is pulled along a horizontal floor by a 30 N horizontal force. The coefficient of kinetic friction is 0.5 (g = 10 m/s²). What is the block’s acceleration?",
+      "answer": 2.5,
+      "unitLabel": "m/s²",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "F",
+      "diff": "a",
+      "q": "A 3 kg block and a 2 kg block sit on a frictionless table, joined by a light string. A 10 N horizontal force pulls the 3 kg block directly away from the 2 kg block. What is the tension in the string?",
+      "answer": 4,
+      "unitLabel": "N",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "E",
+      "diff": "h",
+      "q": "A 2 kg block slides from rest down a frictionless ramp starting 1.8 m above the bottom (g = 10 m/s²). What is its speed at the bottom?",
+      "answer": 6,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "E",
+      "diff": "a",
+      "q": "A 0.5 kg ball dropped from 2 m rebounds to 1.25 m after hitting the floor (g = 10 m/s²). How much mechanical energy is lost in the bounce?",
+      "answer": 3.75,
+      "unitLabel": "J",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "P",
+      "diff": "h",
+      "q": "A 3 kg cart moving at 4 m/s collides with a 1 kg cart at rest and they stick together. What is their final speed?",
+      "answer": 3,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "P",
+      "diff": "a",
+      "q": "A 1 kg ball moving at 5 m/s hits a stationary 4 kg ball head-on and rebounds at 3 m/s. What is the 4 kg ball’s speed afterward?",
+      "answer": 2,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "R",
+      "diff": "h",
+      "q": "A 2 N force acts perpendicular to a rod, 1.5 m from the pivot. The rod’s moment of inertia is 0.75 kg·m². What is its angular acceleration?",
+      "answer": 4,
+      "unitLabel": "rad/s²",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "R",
+      "diff": "a",
+      "q": "A 1200 kg car travels at 15 m/s around a flat circular curve of radius 50 m. What friction force is required?",
+      "answer": 5400,
+      "unitLabel": "N",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "O",
+      "diff": "h",
+      "q": "A 2 kg mass hangs on a spring with k = 200 N/m. What is the period of oscillation? (Use π = 3.14.)",
+      "answer": 0.628,
+      "unitLabel": "s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "O",
+      "diff": "a",
+      "q": "A 0.4 kg mass on a spring (k = 160 N/m) oscillates with amplitude 0.1 m. What is its maximum speed?",
+      "answer": 2,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "C",
+      "diff": "h",
+      "q": "Resistors of 4 Ω, 6 Ω and 12 Ω are connected in parallel across a 12 V battery. What is the total current from the battery?",
+      "answer": 6,
+      "unitLabel": "A",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "C",
+      "diff": "a",
+      "q": "A 9 V battery with 1 Ω internal resistance is connected in series to a 2 Ω and a 6 Ω resistor. What is the current?",
+      "answer": 1,
+      "unitLabel": "A",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "W",
+      "diff": "h",
+      "q": "A 1.2 m string fixed at both ends vibrates in its second harmonic. The wave speed on the string is 48 m/s. What is the frequency?",
+      "answer": 40,
+      "unitLabel": "Hz",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "W",
+      "diff": "a",
+      "q": "Water flows at 2 m/s through a pipe section of area 0.03 m², then into a section of area 0.01 m². What is its speed in the narrow section?",
+      "answer": 6,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    }
+  ]
+}
