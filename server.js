@@ -312,6 +312,7 @@ wss.on("connection", (ws, req) => {
     const name = ws.account ? ws.account.username : String(m.name || "Player").trim().slice(0, 16) || "Player";
 
     if (m.type === "create" && !ws.room) {
+      if (!ws.account) return send(ws, { type: "error", message: "Sign in to create a match." });
       const units = String(m.units || "").split("").filter(k => bank.units[k]).join("");
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
       const diff = bank.difficulties[m.diff] ? m.diff : "a";
@@ -325,6 +326,7 @@ wss.on("connection", (ws, req) => {
     }
 
     else if (m.type === "join" && !ws.room) {
+      if (!ws.account) return send(ws, { type: "error", message: "Sign in to join a match." });
       const r = rooms.get(String(m.code || "").toUpperCase());
       if (!r) return send(ws, { type: "error", message: "No match with that code." });
       if (r.players.guest || r.phase !== "lobby") return send(ws, { type: "error", message: "That match already started." });

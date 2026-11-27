@@ -43,12 +43,11 @@
 </div>
 
 <section id="lobby" class="card">
-  <label>Your name<input id="name" maxlength="16" placeholder="e.g. Newton"></label>
   <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Units (the match creator picks)</p><div class="chips" id="units"></div>
   <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Difficulty</p><div class="chips" id="diffs"></div>
-  <button class="btn" id="create">Create a match</button>
+  <button class="btn" id="create" disabled>Create a match</button>
   <p style="text-align:center;color:var(--mute);margin:12px 0 4px">or join a friend’s</p>
-  <div class="row"><input id="joinCode" maxlength="4" placeholder="CODE" style="text-transform:uppercase;margin:0"><button class="btn ghost" id="join" style="margin:0">Join</button></div>
+  <div class="row"><input id="joinCode" maxlength="4" placeholder="CODE" style="text-transform:uppercase;margin:0"><button class="btn ghost" id="join" style="margin:0" disabled>Join</button></div>
   <p class="msg" id="msg"></p>
   <p style="color:var(--mute);font-size:13px;margin:8px 0 0" id="conn">Connecting…</p>
 </section>

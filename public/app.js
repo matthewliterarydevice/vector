@@ -10,7 +10,14 @@ function msg(t) { $("msg").textContent = t || ""; }
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function fmt(ms) { const s = ms / 1000; return Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0"); }
 function opp() { return role === "host" ? "guest" : "host"; }
-function playerName() { return ($("name").value.trim() || "Player").slice(0, 16); }
+function playerName() { return account.username; }
+
+function updateMatchControls() {
+  const canPlay = ready && Boolean(account);
+  $("create").disabled = !canPlay;
+  $("join").disabled = !canPlay;
+  $("conn").textContent = !ready ? "Connecting…" : canPlay ? "Connected" : "Sign in to create or join a match.";
+}
 
 async function api(path, options = {}) {
   const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
@@ -29,8 +36,6 @@ function showAccount(user) {
     $("profileLink").href = `/profile/${encodeURIComponent(user.username)}`;
     $("profileFallback").textContent = user.username.slice(0, 1).toUpperCase();
     $("avatarFallback").textContent = user.username.slice(0, 1).toUpperCase();
-    $("name").value = user.username;
-    $("name").disabled = true;
     $("statGames").textContent = user.stats.games;
     $("statWins").textContent = user.stats.wins;
     $("statLosses").textContent = user.stats.losses;
@@ -43,11 +48,11 @@ function showAccount(user) {
     $("profileFallback").hidden = Boolean(user.avatar);
     $("avatarFallback").hidden = Boolean(user.avatar);
   } else {
-    $("name").disabled = false;
     $("avatarImage").hidden = true;
     $("avatarFallback").hidden = false;
     $("avatarFallback").textContent = "?";
   }
+  updateMatchControls();
 }
 
 async function refreshAccount() {
@@ -92,8 +97,7 @@ function handle(m) {
   switch (m.type) {
     case "hello":
       units = m.units; diffs = m.diffs; ready = true; buildChips();
-      $("conn").textContent = "Connected";
-      if (m.account) showAccount(m.account);
+      showAccount(m.account);
       break;
     case "error": msg(m.message); break;
     case "created":
