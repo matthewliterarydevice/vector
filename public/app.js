@@ -22,20 +22,30 @@ async function api(path, options = {}) {
 function showAccount(user) {
   account = user;
   const signedIn = Boolean(user);
-  $("authPanel").hidden = signedIn;
-  $("profilePanel").hidden = !signedIn;
-  $("accountBtn").hidden = !signedIn;
+  $("signedOutView").hidden = signedIn;
+  $("signedInView").hidden = !signedIn;
   if (signedIn) {
     $("profileName").textContent = user.username;
+    $("profileFallback").textContent = user.username.slice(0, 1).toUpperCase();
+    $("avatarFallback").textContent = user.username.slice(0, 1).toUpperCase();
     $("name").value = user.username;
     $("name").disabled = true;
     $("statGames").textContent = user.stats.games;
     $("statWins").textContent = user.stats.wins;
     $("statLosses").textContent = user.stats.losses;
     $("statDraws").textContent = user.stats.draws;
-    $("accountBtn").textContent = user.username;
+    for (const imgId of ["avatarImage", "profileAvatar"]) {
+      const img = $(imgId);
+      img.hidden = !user.avatar;
+      if (user.avatar) img.src = user.avatar;
+    }
+    $("profileFallback").hidden = Boolean(user.avatar);
+    $("avatarFallback").hidden = Boolean(user.avatar);
   } else {
     $("name").disabled = false;
+    $("avatarImage").hidden = true;
+    $("avatarFallback").hidden = false;
+    $("avatarFallback").textContent = "?";
   }
 }
 
@@ -182,13 +192,16 @@ async function reconnectAfterAuth() {
   connect();
 }
 
-$("authToggle").onclick = () => {
-  authMode = authMode === "login" ? "register" : "login";
-  $("authToggle").textContent = authMode === "login" ? "Create account" : "Sign in instead";
-  $("authSubmit").textContent = authMode === "login" ? "Sign in" : "Create account";
+function setAuthMode(mode) {
+  authMode = mode;
+  $("loginTab").classList.toggle("active", mode === "login");
+  $("registerTab").classList.toggle("active", mode === "register");
+  $("authSubmit").textContent = mode === "login" ? "Sign in" : "Create account";
   $("password").autocomplete = authMode === "login" ? "current-password" : "new-password";
   $("authMsg").textContent = "";
-};
+}
+$("loginTab").onclick = () => setAuthMode("login");
+$("registerTab").onclick = () => setAuthMode("register");
 $("authSubmit").onclick = submitAuth;
 $("logout").onclick = async () => {
   try { await api("/api/logout", { method: "POST", body: "{}" }); } catch {}
@@ -196,7 +209,37 @@ $("logout").onclick = async () => {
   if (ws) ws.close();
   reconnectAfterAuth();
 };
-$("accountBtn").onclick = () => { show("lobby"); $("profilePanel").scrollIntoView({ behavior: "smooth" }); };
+$("accountBtn").onclick = () => {
+  const open = $("accountDropdown").hidden;
+  $("accountDropdown").hidden = !open;
+  $("accountBtn").setAttribute("aria-expanded", String(open));
+};
+document.addEventListener("click", event => {
+  if (!event.target.closest(".account-menu")) {
+    $("accountDropdown").hidden = true;
+    $("accountBtn").setAttribute("aria-expanded", "false");
+  }
+});
+$("editAvatar").onclick = () => $("avatarFile").click();
+$("avatarFile").onchange = () => {
+  const file = $("avatarFile").files[0];
+  if (!file) return;
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+    alert("Choose a PNG, JPEG, or WebP image.");
+    return;
+  }
+  if (file.size > 1.5 * 1024 * 1024) {
+    alert("Choose an image smaller than 1.5 MB.");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      showAccount((await api("/api/profile/avatar", { method: "PUT", body: JSON.stringify({ avatar: reader.result }) })).user);
+    } catch (error) { alert(error.message); }
+  };
+  reader.readAsDataURL(file);
+};
 
 refreshAccount();
 connect();

@@ -43,6 +43,7 @@ function publicUser(user) {
   return {
     id: user.id,
     username: user.username,
+    avatar: user.avatar || null,
     stats: user.stats || { games: 0, wins: 0, losses: 0, draws: 0 },
   };
 }
@@ -74,7 +75,7 @@ function readBody(req) {
     let body = "";
     req.on("data", chunk => {
       body += chunk;
-      if (body.length > 16 * 1024) {
+      if (body.length > 2 * 1024 * 1024) {
         reject(new Error("Request too large"));
         req.destroy();
       }
@@ -127,6 +128,22 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/api/me" && req.method === "GET") {
     const user = sessionUser(req);
     return json(res, user ? 200 : 401, user ? { user: publicUser(user) } : { error: "Not signed in." });
+  }
+
+  if (url.pathname === "/api/profile/avatar" && req.method === "PUT") {
+    readBody(req).then(body => {
+      const user = sessionUser(req);
+      if (!user) return json(res, 401, { error: "Sign in to edit your profile." });
+      const avatar = typeof body.avatar === "string" ? body.avatar : null;
+      if (avatar && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(avatar)) {
+        return json(res, 400, { error: "Choose a PNG, JPEG, or WebP image." });
+      }
+      const db = readAccounts();
+      db.users[user.id].avatar = avatar;
+      writeAccounts(db);
+      json(res, 200, { user: publicUser(db.users[user.id]) });
+    }).catch(error => json(res, 400, { error: error.message }));
+    return;
   }
 
   if (url.pathname === "/api/logout" && req.method === "POST") {
