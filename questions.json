@@ -18,6 +18,306 @@
     {
       "unit": "K",
       "diff": "e",
+      "q": "A runner completes one full lap around a 400 m circular track in 50 s. What is her average velocity for the lap?",
+      "choices": [
+        "0 m/s",
+        "4 m/s",
+        "8 m/s",
+        "20 m/s"
+      ],
+      "answer": 0
+    },
+    {
+      "unit": "K",
+      "diff": "h",
+      "q": "Ball A is dropped from rest at height h at the exact moment Ball B is thrown upward from the ground with speed v₀. They collide mid-air after time t. What is t?",
+      "choices": [
+        "h / (2v₀)",
+        "h / v₀",
+        "2h / v₀",
+        "√(2h / g)"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "K",
+      "diff": "a",
+      "q": "A particle moves along the x-axis with velocity v(t) = 3t² − 12t + 9 (in m/s). What is the total distance traveled by the particle between t = 0 s and t = 4 s?",
+      "choices": [
+        "4 m",
+        "8 m",
+        "12 m",
+        "16 m"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "K",
+      "diff": "a",
+      "q": "A projectile is launched from the base of a hill inclined at angle β = 30° above the horizontal. If the projectile is launched at angle α = 60° above the horizontal with speed v₀, how far up the incline does it land?",
+      "choices": [
+        "v₀² / (2g)",
+        "2v₀² / (3g)",
+        "√3 v₀² / (2g)",
+        "v₀² / g"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "F",
+      "diff": "h",
+      "q": "A block of mass m rests on a wedge of angle θ. The wedge is accelerated horizontally to the right with acceleration a such that the block does not slide up or down the frictionless incline. What is a?",
+      "choices": [
+        "g sin θ",
+        "g cos θ",
+        "g tan θ",
+        "g cot θ"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "F",
+      "diff": "a",
+      "q": "Block A (mass m) sits on top of Block B (mass 2m) on a frictionless table. The coefficient of static friction between A and B is μ. What is the maximum horizontal force F that can be applied to Block B without Block A slipping?",
+      "choices": [
+        "μmg",
+        "2μmg",
+        "3μmg",
+        "3μmg / 2"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "F",
+      "diff": "a",
+      "q": "A double Atwood machine has a 4 kg mass on one side of the main pulley, and a massless pulley on the other side carrying a 2 kg mass and a 1 kg mass. What is the downward acceleration of the 4 kg mass? (Use g)",
+      "choices": [
+        "g / 5",
+        "g / 7",
+        "g / 11",
+        "3g / 11"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "E",
+      "diff": "h",
+      "q": "A small block slides from rest down a frictionless loop-the-loop track of radius R. What is the minimum release height h above the bottom of the loop required for the block to stay in contact with the track at the very top?",
+      "choices": [
+        "2R",
+        "2.5R",
+        "3R",
+        "3.5R"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "E",
+      "diff": "a",
+      "q": "A uniform chain of total mass M and length L lies on a frictionless table with a length L/4 hanging over the edge. How much work is required to slowly pull the hanging portion back onto the table?",
+      "choices": [
+        "MgL / 4",
+        "MgL / 8",
+        "MgL / 16",
+        "MgL / 32"
+      ],
+      "answer": 3
+    },
+    {
+      "unit": "E",
+      "diff": "a",
+      "q": "A particle of mass m moves in a 1D potential energy field U(x) = U₀[(a/x)² − 2(a/x)], where U₀ and a are positive constants. What is the equilibrium position x₀, and is it stable?",
+      "choices": [
+        "x₀ = a, stable",
+        "x₀ = a, unstable",
+        "x₀ = 2a, stable",
+        "x₀ = a/2, stable"
+      ],
+      "answer": 0
+    },
+    {
+      "unit": "P",
+      "diff": "h",
+      "q": "A 2 kg puck moving at 5 m/s collides elastically with a stationary 2 kg puck at a glancing angle. After the collision, the first puck moves at 30° from its original path. At what angle from the original path does the second puck move?",
+      "choices": [
+        "30°",
+        "45°",
+        "60°",
+        "90°"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "P",
+      "diff": "a",
+      "q": "A uniform plank of mass M and length L rests on a frictionless frozen lake. A person of mass m walks from one end of the plank to the other. How far does the plank move relative to the ice?",
+      "choices": [
+        "mL / M",
+        "ML / (m + M)",
+        "mL / (m + M)",
+        "L / 2"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "P",
+      "diff": "a",
+      "q": "A wedge of mass M with a smooth curved ramp of height h sits at rest on a frictionless horizontal surface. A small block of mass m is released from rest at the top of the ramp. What is the speed of the wedge when the block reaches the flat bottom?",
+      "choices": [
+        "√(2gh)",
+        "m √[2gh / (M(M + m))]",
+        "√[2mgh / (M + m)]",
+        "M √[2gh / (m(M + m))]"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "R",
+      "diff": "h",
+      "q": "A solid sphere, a solid cylinder, and a thin hoop—all with the same mass and radius—are released simultaneously from rest at the top of an incline and roll without slipping. In what order do they reach the bottom?",
+      "choices": [
+        "Hoop, cylinder, sphere",
+        "Sphere, cylinder, hoop",
+        "All arrive at the same time",
+        "Cylinder, sphere, hoop"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "R",
+      "diff": "a",
+      "q": "A uniform rod of mass M and length L is pivoted at one end and held horizontally. When released from rest, what is the initial linear acceleration of the free tip of the rod?",
+      "choices": [
+        "g",
+        "1.5g",
+        "2g",
+        "0.75g"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "R",
+      "diff": "a",
+      "q": "A point mass m moving at speed v₀ strikes and sticks to the bottom tip of a stationary uniform rod of mass M and length L, which is pivoted frictionlessly at its top end. What is the angular speed ω of the system immediately after impact?",
+      "choices": [
+        "mv₀ / [(m + M)L]",
+        "3mv₀ / [(3m + M)L]",
+        "3mv₀ / [(m + 3M)L]",
+        "2mv₀ / [(2m + M)L]"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "O",
+      "diff": "h",
+      "q": "Two identical springs, each with spring constant k, are connected in parallel to a mass m. What is the oscillation frequency of this system?",
+      "choices": [
+        "(1/2π)√(k / 2m)",
+        "(1/2π)√(2k / m)",
+        "(1/2π)√(k / m)",
+        "(1/π)√(k / m)"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "O",
+      "diff": "a",
+      "q": "A uniform hoop of radius R hangs on a horizontal nail and oscillates in its own plane with small amplitude. What is the period of this physical pendulum?",
+      "choices": [
+        "2π√(R / g)",
+        "2π√(2R / g)",
+        "2π√(R / 2g)",
+        "2π√(3R / 2g)"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "O",
+      "diff": "a",
+      "q": "A solid cylinder of mass M and radius R is attached to a horizontal spring of constant k at its center of mass and rolls without slipping on a flat surface. What is its angular frequency ω of small oscillations?",
+      "choices": [
+        "√(k / M)",
+        "√(2k / 3M)",
+        "√(3k / 2M)",
+        "√(2k / M)"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "C",
+      "diff": "h",
+      "q": "A copper wire is stretched uniformly until its length doubles while its volume remains constant. By what factor does its electrical resistance change?",
+      "choices": [
+        "2×",
+        "4×",
+        "8×",
+        "0.5×"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "C",
+      "diff": "a",
+      "q": "Twelve identical resistors, each of resistance R, are connected to form the edges of a cube. What is the equivalent resistance between two diagonally opposite corners of the cube?",
+      "choices": [
+        "5R / 6",
+        "3R / 4",
+        "7R / 12",
+        "R / 2"
+      ],
+      "answer": 0
+    },
+    {
+      "unit": "C",
+      "diff": "a",
+      "q": "A battery of emf ε and internal resistance r is connected across a variable load resistor R_L. At what value of R_L is the power dissipated in the load resistor maximized?",
+      "choices": [
+        "R_L = 0",
+        "R_L = r / 2",
+        "R_L = r",
+        "R_L = 2r"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "W",
+      "diff": "h",
+      "q": "A block of wood floats in water with 75% of its volume submerged. When placed in an unknown oil, 90% of its volume is submerged. What is the density of the oil? (ρ_water = 1000 kg/m³)",
+      "choices": [
+        "675 kg/m³",
+        "833 kg/m³",
+        "900 kg/m³",
+        "1200 kg/m³"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "W",
+      "diff": "a",
+      "q": "A large open tank is filled with water to height H. A small hole is punched in the side wall at a depth y below the water surface. At what depth y will the emerging water stream hit the ground at the maximum horizontal distance from the tank?",
+      "choices": [
+        "H / 4",
+        "H / 2",
+        "2H / 3",
+        "3H / 4"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "W",
+      "diff": "a",
+      "q": "An organ pipe closed at one end has the same fundamental frequency as an organ pipe open at both ends. What is the ratio of the length of the closed pipe to the length of the open pipe?",
+      "choices": [
+        "1 : 4",
+        "1 : 2",
+        "2 : 1",
+        "4 : 1"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "K",
+      "diff": "e",
       "q": "A ball is thrown straight up. At the top of its path, its acceleration is (ignore air resistance):",
       "choices": [
         "Zero",
@@ -497,6 +797,134 @@
     }
   ],
   "frq": [
+    {
+      "unit": "K",
+      "diff": "h",
+      "q": "A stone is dropped into a deep well and the splash is heard 3.2 s later. If the speed of sound is 340 m/s and g = 10 m/s², how deep is the well?",
+      "answer": 46.9,
+      "unitLabel": "m",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "K",
+      "diff": "a",
+      "q": "A particle moves along the x-axis with acceleration a(t) = 6t − 2 (in m/s²). At t = 0, its position is x = 4 m and its velocity is v = −3 m/s. What is its position x at t = 3 s?",
+      "answer": 13,
+      "unitLabel": "m",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "F",
+      "diff": "a",
+      "q": "A 2 kg block rests on top of a 5 kg block on a frictionless horizontal table. The coefficient of static friction between the two blocks is 0.4, and kinetic friction is 0.3 (g = 10 m/s²). If a horizontal force of 35 N is applied to the bottom 5 kg block, what is the acceleration of the 5 kg block?",
+      "answer": 5.8,
+      "unitLabel": "m/s²",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "F",
+      "diff": "a",
+      "q": "A conical pendulum consists of a 0.5 kg bob attached to a 1.0 m string swinging in a horizontal circle such that the string makes a 37° angle with the vertical (cos 37° = 0.8, sin 37° = 0.6, g = 10 m/s²). What is the speed of the bob?",
+      "answer": 2.12,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "E",
+      "diff": "a",
+      "q": "A 2 kg block is pushed against a horizontal spring (k = 800 N/m), compressing it by 0.25 m, and then released. It slides 1.5 m across a rough horizontal floor (μ_k = 0.25) before reaching the base of a frictionless 30° incline (g = 10 m/s²). How far up the incline (distance along the ramp) does the block travel before stopping?",
+      "answer": 1.75,
+      "unitLabel": "m",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "E",
+      "diff": "a",
+      "q": "A particle moves along the x-axis subject to a conservative force F(x) = −4x + 12 (in N, with x in meters). If its kinetic energy is 10 J at x = 1 m, what is its maximum kinetic energy as it oscillates?",
+      "answer": 18,
+      "unitLabel": "J",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "P",
+      "diff": "a",
+      "q": "A 0.02 kg bullet moving horizontally at 400 m/s strikes and embeds itself in a 1.98 kg wooden block suspended by 2.0 m long strings (a ballistic pendulum). To what maximum vertical height does the block rise? (g = 10 m/s²)",
+      "answer": 0.8,
+      "unitLabel": "m",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "P",
+      "diff": "a",
+      "q": "A 4 kg ball moving east at 6 m/s collides elastically head-on with a 2 kg ball moving west at 3 m/s. What is the speed of the 2 kg ball immediately after the collision?",
+      "answer": 9,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "R",
+      "diff": "a",
+      "q": "A solid cylinder of mass 4 kg and radius 0.5 m rolls without slipping down a 30° incline (g = 10 m/s²). What is the magnitude of the static friction force acting on the cylinder?",
+      "answer": 6.67,
+      "unitLabel": "N",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "R",
+      "diff": "a",
+      "q": "A uniform thin rod of mass 3 kg and length 2 m is pivoted frictionlessly at one end and released from rest from a horizontal position (g = 10 m/s²). What is the angular speed of the rod when it passes through the vertical position?",
+      "answer": 3.87,
+      "unitLabel": "rad/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "O",
+      "diff": "a",
+      "q": "A 2 kg block rests on a horizontal plate oscillating vertically in simple harmonic motion with a frequency of 2 Hz (use π² = 10). What is the maximum amplitude of oscillation before the block loses contact with the plate? (g = 10 m/s²)",
+      "answer": 0.0625,
+      "unitLabel": "m",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "O",
+      "diff": "a",
+      "q": "A uniform meter stick (length 1.0 m) is pivoted at the 20 cm mark and swings as a physical pendulum with small oscillations (g = 10 m/s², π = 3.14). What is its period of oscillation?",
+      "answer": 1.54,
+      "unitLabel": "s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "C",
+      "diff": "a",
+      "q": "Two batteries are connected in parallel with the same polarity: Battery 1 has ε₁ = 12 V and internal resistance r₁ = 2 Ω; Battery 2 has ε₂ = 6 V and internal resistance r₂ = 1 Ω. They drive a 4 Ω external resistor. What is the current through the 4 Ω resistor?",
+      "answer": 1.71,
+      "unitLabel": "A",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "C",
+      "diff": "a",
+      "q": "An uncharged 5 μF capacitor is connected in series with a 200 kΩ resistor and a 12 V ideal battery. How much charge (in μC) is on the capacitor 1.0 s after the switch is closed? (Use e⁻¹ = 0.368)",
+      "answer": 37.9,
+      "unitLabel": "μC",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "W",
+      "diff": "a",
+      "q": "A U-tube open at both ends contains mercury (ρ = 13,600 kg/m³). Water (ρ = 1,000 kg/m³) is poured into the right arm until the water column is 27.2 cm high. How much does the mercury level rise in the left arm from its initial equilibrium position?",
+      "answer": 1.0,
+      "unitLabel": "cm",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "W",
+      "diff": "a",
+      "q": "A 1.5 m wire of mass 0.03 kg is tied at both ends and stretched with a tension of 200 N. What is the frequency of its third harmonic?",
+      "answer": 100,
+      "unitLabel": "Hz",
+      "tolerance": 0.02
+    },
     {
       "unit": "K",
       "diff": "e",
