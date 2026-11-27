@@ -794,9 +794,329 @@
         "is unchanged"
       ],
       "answer": 1
+    },
+    {
+      "unit": "K",
+      "diff": "a",
+      "q": "A particle moves along the x-axis with velocity v(t) = v₀ e^(−bt), where v₀ and b are positive constants. At t = 0, the particle is at x = 0. What is the maximum position x the particle ever reaches as t → ∞?",
+      "choices": [
+        "v₀b",
+        "v₀ / b",
+        "v₀ / b²",
+        "∞"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "K",
+      "diff": "a",
+      "q": "Two projectiles are launched simultaneously from the same point on level ground with the same speed v₀ at angles θ₁ and θ₂ above the horizontal (θ₁ ≠ θ₂). What is the direction of the relative velocity vector of Projectile 1 with respect to Projectile 2 while both are in the air?",
+      "choices": [
+        "Straight downward",
+        "Constant in both magnitude and direction",
+        "Changing continuously with time",
+        "Horizontal"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "F",
+      "diff": "a",
+      "q": "A small bead of mass m is threaded onto a smooth circular hoop of radius R that lies in a vertical plane. The hoop rotates about its vertical diameter with constant angular speed ω > √(g/R). At what angle θ from the bottom of the hoop can the bead remain stationary relative to the rotating hoop?",
+      "choices": [
+        "cos θ = g / (ω²R)",
+        "sin θ = g / (ω²R)",
+        "tan θ = ω²R / g",
+        "cos θ = ω²R / g"
+      ],
+      "answer": 0
+    },
+    {
+      "unit": "F",
+      "diff": "a",
+      "q": "A uniform rope of total mass M and length L is suspended vertically from the ceiling. What is the tension in the rope at a distance y above the free bottom end?",
+      "choices": [
+        "Mg(y / L)",
+        "Mg(1 − y / L)",
+        "Mg / 2",
+        "Mg(y / L)²"
+      ],
+      "answer": 0
+    },
+    {
+      "unit": "F",
+      "diff": "a",
+      "q": "A skydiver of mass m falls through the air experiencing a quadratic drag force F_d = cv². What is the skydiver's acceleration at the exact instant their speed reaches half of their terminal velocity v_T?",
+      "choices": [
+        "g / 2",
+        "g / 4",
+        "3g / 4",
+        "√3 g / 2"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "E",
+      "diff": "a",
+      "q": "A small block sits at rest at the very top of a fixed, frictionless hemispherical dome of radius R. Given an infinitesimal nudge, it slides down the dome. At what angle θ measured from the vertical does the block lose contact with the dome?",
+      "choices": [
+        "cos⁻¹(1/2)",
+        "cos⁻¹(2/3)",
+        "cos⁻¹(3/4)",
+        "sin⁻¹(2/3)"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "E",
+      "diff": "a",
+      "q": "A satellite of mass m is in a circular orbit of radius R around a planet of mass M. How much minimum work must an external engine do on the satellite to completely escape the planet's gravitational field from this orbit?",
+      "choices": [
+        "GMm / (2R)",
+        "GMm / R",
+        "2GMm / R",
+        "3GMm / (2R)"
+      ],
+      "answer": 0
+    },
+    {
+      "unit": "P",
+      "diff": "a",
+      "q": "A uniform chain of mass M and length L is held vertically so its bottom end just touches a scale. The chain is released from rest. When a length x of the chain has landed on the scale, what is the reading on the scale?",
+      "choices": [
+        "Mg(x / L)",
+        "2Mg(x / L)",
+        "3Mg(x / L)",
+        "4Mg(x / L)"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "P",
+      "diff": "a",
+      "q": "A rocket of initial mass M₀ ejects exhaust gas backward at a constant relative speed u. In deep space (no gravity), when the rocket's mass has dropped to M₀ / e², what is its speed?",
+      "choices": [
+        "u",
+        "2u",
+        "u / 2",
+        "e²u"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "R",
+      "diff": "a",
+      "q": "A uniform disk of mass M and radius R rolls without slipping at speed v on a horizontal floor toward a step of height h < R. If it hits the step inelastically without bouncing and pivots smoothly over the corner, what is the minimum speed v required to climb the step?",
+      "choices": [
+        "√(2gh)",
+        "√(4gh / 3)",
+        "√[12gh / (3 − 2h/R)²]",
+        "√[4gh / (3(1 − 2h/3R)²)]"
+      ],
+      "answer": 3
+    },
+    {
+      "unit": "R",
+      "diff": "a",
+      "q": "A uniform rod of mass M and length L rests flat on a frictionless horizontal table. An impulse J is applied perpendicular to the rod at one of its ends. Immediately after the impulse, what is the instantaneous velocity of the opposite end of the rod?",
+      "choices": [
+        "J / M",
+        "−J / M",
+        "−2J / M",
+        "4J / M"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "R",
+      "diff": "a",
+      "q": "A yo-yo of mass M, outer radius R, and inner axle radius r has moment of inertia I = ½MR². It rests on a rough horizontal surface with the string pulled horizontally to the right from the bottom of the axle. If it rolls without slipping, which way does the yo-yo move?",
+      "choices": [
+        "To the right",
+        "To the left",
+        "It spins in place without translating",
+        "Depends on the ratio r/R"
+      ],
+      "answer": 0
+    },
+    {
+      "unit": "O",
+      "diff": "a",
+      "q": "A uniform rod of length L is pivoted at a distance d from its center of mass and oscillates with small amplitude as a physical pendulum. For what value of d is the period of oscillation a minimum?",
+      "choices": [
+        "d = L / 2",
+        "d = L / 4",
+        "d = L / √12",
+        "d = L / √6"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "O",
+      "diff": "a",
+      "q": "Two blocks of masses m and 2m are connected by a massless spring of spring constant k on a frictionless horizontal surface. They are pulled apart and released from rest. What is the angular frequency ω of their relative oscillation?",
+      "choices": [
+        "√(k / 3m)",
+        "√(3k / 2m)",
+        "√(2k / 3m)",
+        "√(2k / m)"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "C",
+      "diff": "a",
+      "q": "An infinite ladder network is constructed of identical resistors, each of resistance R. Each section consists of one series resistor R on the top branch and one parallel resistor R going to the bottom return wire. What is the equivalent resistance across the input terminals?",
+      "choices": [
+        "R",
+        "2R",
+        "R(1 + √5) / 2",
+        "R(1 + √3) / 2"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "C",
+      "diff": "a",
+      "q": "A capacitor of capacitance C is charged to voltage V₀ and then connected to an uncharged capacitor of capacitance 2C through a resistor R. How much total thermal energy is dissipated in the resistor by the time equilibrium is reached?",
+      "choices": [
+        "0",
+        "CV₀² / 6",
+        "CV₀² / 3",
+        "CV₀² / 2"
+      ],
+      "answer": 2
+    },
+    {
+      "unit": "W",
+      "diff": "a",
+      "q": "A cylindrical tank of cross-sectional area A₁ is filled with water to height H. A small hole of area A₂ (with A₂ ≪ A₁) is opened at the bottom. How long does it take for the tank to completely empty?",
+      "choices": [
+        "(A₁ / A₂) √(H / g)",
+        "(A₁ / A₂) √(2H / g)",
+        "(2A₁ / A₂) √(H / g)",
+        "(A₁ / 2A₂) √(2H / g)"
+      ],
+      "answer": 1
+    },
+    {
+      "unit": "W",
+      "diff": "a",
+      "q": "A uniform rope of mass M and length L hangs vertically from the ceiling. A transverse wave pulse is created at the bottom end. How long does it take for the pulse to travel all the way to the top of the rope?",
+      "choices": [
+        "√(L / g)",
+        "√(2L / g)",
+        "2√(L / g)",
+        "√(L / 2g)"
+      ],
+      "answer": 2
     }
   ],
   "frq": [
+    {
+      "unit": "K",
+      "diff": "a",
+      "q": "A particle starts from rest at x = 0 and moves along the x-axis with an acceleration that varies with position as a(x) = 8 − 2x (in m/s², with x in meters). What is the maximum speed reached by the particle?",
+      "answer": 8,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "F",
+      "diff": "a",
+      "q": "A 5 kg block sits on a 37° incline (sin 37° = 0.6, cos 37° = 0.8, g = 10 m/s²). The coefficient of static friction between the block and the incline is 0.5. What is the minimum horizontal force F (directed purely horizontally into the incline) required to prevent the block from sliding down?",
+      "answer": 10,
+      "unitLabel": "N",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "F",
+      "diff": "a",
+      "q": "A triangular wedge of mass 4 kg and angle 30° rests on a frictionless horizontal floor. A 2 kg block is placed on the frictionless inclined face of the wedge and released from rest (g = 10 m/s²). What is the horizontal acceleration of the wedge?",
+      "answer": 1.81,
+      "unitLabel": "m/s²",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "E",
+      "diff": "a",
+      "q": "A 1.0 kg bead is threaded onto a fixed vertical circular wire hoop of radius 0.5 m. A massless spring of unstretched length 0.5 m and spring constant k = 80 N/m has one end fixed at the very bottom of the hoop and the other attached to the bead. The bead is released from rest at the top of the hoop and slides frictionlessly to the bottom (g = 10 m/s²). What is the speed of the bead at the bottom?",
+      "answer": 5.48,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "P",
+      "diff": "a",
+      "q": "A 2 kg puck sliding at 10 m/s on frictionless ice strikes a stationary 2 kg puck off-center. After the collision, the first puck moves at 6 m/s at an angle of 53° (cos 53° = 0.6, sin 53° = 0.8) from its original direction. What is the speed of the second puck after the collision?",
+      "answer": 8,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "P",
+      "diff": "a",
+      "q": "A 10 kg cannon sits on a frictionless horizontal track and fires a 2 kg shell at an angle of 60° above the horizontal with a muzzle speed of 30 m/s relative to the ground. What is the recoil speed of the cannon?",
+      "answer": 3,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "R",
+      "diff": "a",
+      "q": "A uniform solid sphere of mass 2 kg and radius 0.2 m is given a pure backspin of ω₀ = 50 rad/s and placed gently onto a rough horizontal floor (μ_k = 0.2, g = 10 m/s²) with zero initial linear velocity. What is its final translational speed once it begins rolling without slipping?",
+      "answer": 2.86,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "R",
+      "diff": "a",
+      "q": "A uniform rod of mass 6 kg and length 1.0 m lies at rest on a frictionless horizontal table. A 1 kg putty ball moving at 12 m/s perpendicular to the rod strikes and sticks to one end of the rod. What is the angular speed of the combined system immediately after the collision?",
+      "answer": 8.0,
+      "unitLabel": "rad/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "O",
+      "diff": "a",
+      "q": "A U-tube of uniform cross-sectional area contains a liquid of total length 0.8 m. The liquid is displaced slightly from equilibrium so that one column rises while the other falls, and then released. Ignoring viscosity, what is the period of small oscillations? (g = 10 m/s², π = 3.14)",
+      "answer": 1.26,
+      "unitLabel": "s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "C",
+      "diff": "a",
+      "q": "In a bridge circuit, a 12 V ideal battery is connected across nodes A and B. Between A and C is a 2 Ω resistor; between C and B is a 4 Ω resistor; between A and D is a 4 Ω resistor; between D and B is a 2 Ω resistor; and between C and D is a 2 Ω bridge resistor. What is the total current drawn from the 12 V battery?",
+      "answer": 4.5,
+      "unitLabel": "A",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "C",
+      "diff": "a",
+      "q": "A 10 V ideal battery is connected in series with a 5 Ω resistor, a 15 Ω resistor, and an uncharged 20 μF capacitor. After the capacitor is fully charged, a switch disconnects the battery and leaves the capacitor discharging solely through the 15 Ω resistor. How much total energy (in μJ) is dissipated in the 15 Ω resistor during the discharge phase?",
+      "answer": 1000,
+      "unitLabel": "μJ",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "W",
+      "diff": "a",
+      "q": "A solid cube of wood of side length 0.2 m and density 600 kg/m³ floats at the interface between a layer of oil (density 800 kg/m³) on top and water (density 1000 kg/m³) below. How many centimeters of the cube's height are submerged in the water layer?",
+      "answer": 0,
+      "unitLabel": "cm",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "W",
+      "diff": "a",
+      "q": "A Venturi meter has a main pipe diameter of 10 cm and a narrow throat diameter of 5 cm. Water (ρ = 1000 kg/m³) flows steadily through the pipe, and a pressure gauge measures a pressure drop of 15,000 Pa between the main pipe and the throat. What is the flow speed of the water in the main 10 cm section?",
+      "answer": 1.41,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
     {
       "unit": "K",
       "diff": "h",
