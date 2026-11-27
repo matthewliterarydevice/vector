@@ -21,6 +21,17 @@ function updateMatchControls() {
   $("conn").textContent = !ready ? "Connecting…" : canPlay ? "Connected" : "Sign in to create or join a match.";
 }
 
+function updateSelectedModeInfo() {
+  const selectedMode = document.querySelector("#modes input:checked")?.value;
+  const ratingInfo = $("rankedRatingInfo");
+  ratingInfo.hidden = selectedMode !== "ranked";
+  if (selectedMode === "ranked") {
+    ratingInfo.textContent = account
+      ? `Your Ranked rating: ${account.stats.rating} Elo`
+      : "Sign in to see your Ranked rating.";
+  }
+}
+
 async function api(path, options = {}) {
   const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
   const body = await response.json();
@@ -56,6 +67,7 @@ function showAccount(user) {
     $("avatarFallback").hidden = false;
     $("avatarFallback").textContent = "?";
   }
+  updateSelectedModeInfo();
   updateMatchControls();
 }
 
@@ -94,9 +106,10 @@ function connect() {
 
 function buildChips() {
   $("units").innerHTML = Object.entries(units).map(([k, n]) =>
-    `<label><input type="checkbox" value="${k}" checked>${n}</label>`).join("");
+    `<label><input type="checkbox" value="${k}">${n}</label>`).join("");
   $("modes").innerHTML = Object.entries(modes).map(([k, n]) =>
     `<label><input type="radio" name="mode" value="${k}"${k === "casual" ? " checked" : ""}>${n}</label>`).join("");
+  updateSelectedModeInfo();
 }
 
 function handle(m) {
@@ -204,6 +217,7 @@ $("create").onclick = () => {
   if (!u) return msg("Pick at least one unit.");
   send({ type: "create", name: playerName(), units: u, mode: document.querySelector("#modes input:checked").value });
 };
+$("modes").onchange = updateSelectedModeInfo;
 $("queueBtn").onclick = () => {
   if (!ready || !account) return;
   msg();
