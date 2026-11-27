@@ -113,8 +113,10 @@ function handle(m) {
       break;
     case "question": {
       mine = null; $("note").textContent = "";
-      $("rd").textContent = "Q " + (m.round + 1) + "/" + m.total;
-      $("qt").textContent = (m.t === "m" ? "Multiple choice" : "Free response") + " \u00b7 " + (m.round + 1) + " of " + m.total;
+      $("rd").textContent = m.tiebreaker ? "Tiebreaker" : "Q " + (m.round + 1) + "/" + m.total;
+      $("qt").textContent = m.tiebreaker
+        ? "Tiebreaker \u00b7 " + (m.t === "m" ? "Multiple choice" : "Free response")
+        : (m.t === "m" ? "Multiple choice" : "Free response") + " \u00b7 " + (m.round + 1) + " of " + m.total;
       $("q").textContent = m.text;
       const box = $("chs"); box.textContent = ""; box.hidden = m.t !== "m"; $("frq").hidden = m.t === "m";
       if (m.t === "m") m.choices.forEach((t, i) => {

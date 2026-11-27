@@ -223,7 +223,8 @@ function startRound(r) {
   r.start = Date.now();
   const b = entry(r.items[r.round]), t = r.items[r.round].t;
   both(r, {
-    type: "question", round: r.round, total: r.items.length, t, text: b.q,
+    type: "question", round: r.round, total: r.mainTotal, t, text: b.q,
+    tiebreaker: r.round >= r.mainTotal,
     ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
   });
 }
@@ -237,6 +238,11 @@ function endRound(r, winner, ms) {
   });
   r.timer = setTimeout(() => {
     r.round++;
+    if (r.round === r.mainTotal && r.scores.host === r.scores.guest) {
+      const candidates = pick(r.units, r.diff);
+      r.items.push(candidates[Math.floor(Math.random() * candidates.length)]);
+      return startRound(r);
+    }
     if (r.round >= r.items.length) {
       r.phase = "done";
       recordMatchResult(r);
@@ -317,12 +323,12 @@ wss.on("connection", (ws, req) => {
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
       const diff = bank.difficulties[m.diff] ? m.diff : "a";
       const r = {
-        code: newCode(), units, diff, items: pick(units, diff), round: 0, phase: "lobby",
+        code: newCode(), units, diff, items: pick(units, diff), mainTotal: 4, round: 0, phase: "lobby",
         scores: { host: 0, guest: 0 }, locked: {}, players: { host: { ws, name, accountId: ws.account && ws.account.id }, guest: null },
       };
       rooms.set(r.code, r);
       ws.room = r; ws.role = "host";
-      send(ws, { type: "created", code: r.code, units, diff, total: r.items.length });
+      send(ws, { type: "created", code: r.code, units, diff, total: r.mainTotal });
     }
 
     else if (m.type === "join" && !ws.room) {
