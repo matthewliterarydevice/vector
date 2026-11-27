@@ -183,10 +183,24 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server });
 const rooms = new Map();
+const matchmakingQueue = [];
 
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const both = (r, o) => { send(r.players.host.ws, o); send(r.players.guest && r.players.guest.ws, o); };
 const other = role => (role === "host" ? "guest" : "host");
+
+function onlineCount() {
+  const players = new Set();
+  wss.clients.forEach(ws => {
+    if (ws.readyState === 1 && ws.account) players.add(ws.account.id);
+  });
+  return players.size;
+}
+
+function broadcastPresence() {
+  const message = { type: "presence", online: onlineCount() };
+  wss.clients.forEach(ws => send(ws, message));
+}
 
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
@@ -224,7 +238,7 @@ function startRound(r) {
   const b = entry(r.items[r.round]), t = r.items[r.round].t;
   both(r, {
     type: "question", round: r.round, total: r.mainTotal, t, text: b.q,
-    tiebreaker: r.round >= r.mainTotal,
+    tiebreaker: r.round >= r.mainTotal, subject: bank.units[r.units],
     ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
   });
 }
@@ -302,6 +316,55 @@ function newCode() {
   return c;
 }
 
+function makeRoom(units, diff, host, guest = null) {
+  const r = {
+    code: newCode(), units, diff, items: pick(units, diff), mainTotal: 4, round: 0, phase: guest ? "q" : "lobby",
+    scores: { host: 0, guest: 0 }, locked: {}, players: { host, guest },
+  };
+  rooms.set(r.code, r);
+  host.ws.room = r; host.ws.role = "host"; host.ws.queued = false;
+  if (guest) { guest.ws.room = r; guest.ws.role = "guest"; guest.ws.queued = false; }
+  return r;
+}
+
+function startMatch(r) {
+  const names = { host: r.players.host.name, guest: r.players.guest.name };
+  send(r.players.host.ws, { type: "start", names, role: "host" });
+  send(r.players.guest.ws, { type: "start", names, role: "guest" });
+  startRound(r);
+}
+
+function leaveQueue(ws) {
+  const index = matchmakingQueue.findIndex(entry => entry.ws === ws);
+  if (index !== -1) matchmakingQueue.splice(index, 1);
+  ws.queued = false;
+}
+
+function chooseSubject(units) {
+  return units[Math.floor(Math.random() * units.length)];
+}
+
+function matchQueuedPlayers() {
+  for (let i = 0; i < matchmakingQueue.length; i++) {
+    for (let j = i + 1; j < matchmakingQueue.length; j++) {
+      const host = matchmakingQueue[i];
+      const guest = matchmakingQueue[j];
+      if (host.ws.account.id === guest.ws.account.id) continue;
+      const sharedUnits = [...host.units].filter(unit => guest.units.includes(unit));
+      if (!sharedUnits.length) continue;
+
+      matchmakingQueue.splice(j, 1);
+      matchmakingQueue.splice(i, 1);
+      const r = makeRoom(chooseSubject(sharedUnits), host.diff,
+        { ws: host.ws, name: host.ws.account.username, accountId: host.ws.account.id },
+        { ws: guest.ws, name: guest.ws.account.username, accountId: guest.ws.account.id });
+      startMatch(r);
+      return true;
+    }
+  }
+  return false;
+}
+
 wss.on("connection", (ws, req) => {
   const token = parseCookies(req).vector_session;
   const accountId = token ? sessions.get(token) : null;
@@ -310,42 +373,59 @@ wss.on("connection", (ws, req) => {
   ws.account = account ? { id: account.id, username: account.username } : null;
   ws.isAlive = true;
   ws.on("pong", () => { ws.isAlive = true; });
-  send(ws, { type: "hello", units: bank.units, diffs: bank.difficulties, account: ws.account ? publicUser(account) : null });
+  send(ws, { type: "hello", units: bank.units, diffs: bank.difficulties, account: ws.account ? publicUser(account) : null, online: onlineCount() });
+  broadcastPresence();
 
   ws.on("message", raw => {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     const name = ws.account ? ws.account.username : String(m.name || "Player").trim().slice(0, 16) || "Player";
 
-    if (m.type === "create" && !ws.room) {
-      if (!ws.account) return send(ws, { type: "error", message: "Sign in to create a match." });
-      const units = String(m.units || "").split("").filter(k => bank.units[k]).join("");
+    if (m.type === "unqueue") {
+      leaveQueue(ws);
+      return send(ws, { type: "queue_cancelled" });
+    }
+
+    if (m.type === "queue" && !ws.room) {
+      if (!ws.account) return send(ws, { type: "error", message: "Sign in to find a quick match." });
+      if (ws.queued) return send(ws, { type: "queued" });
+      const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
       const diff = bank.difficulties[m.diff] ? m.diff : "a";
-      const r = {
-        code: newCode(), units, diff, items: pick(units, diff), mainTotal: 4, round: 0, phase: "lobby",
-        scores: { host: 0, guest: 0 }, locked: {}, players: { host: { ws, name, accountId: ws.account && ws.account.id }, guest: null },
-      };
-      rooms.set(r.code, r);
-      ws.room = r; ws.role = "host";
-      send(ws, { type: "created", code: r.code, units, diff, total: r.mainTotal });
+      matchmakingQueue.push({ ws, units, diff });
+      ws.queued = true;
+      if (!matchQueuedPlayers()) send(ws, { type: "queued" });
+      return;
+    }
+
+    if (m.type === "create" && !ws.room) {
+      if (!ws.account) return send(ws, { type: "error", message: "Sign in to create a match." });
+      if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before creating a private match." });
+      const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
+      if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
+      const diff = bank.difficulties[m.diff] ? m.diff : "a";
+      const unit = chooseSubject(units);
+      const r = makeRoom(unit, diff, { ws, name, accountId: ws.account.id });
+      send(ws, { type: "created", code: r.code, units: unit, diff, total: r.mainTotal });
     }
 
     else if (m.type === "join" && !ws.room) {
       if (!ws.account) return send(ws, { type: "error", message: "Sign in to join a match." });
+      if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before joining a private match." });
       const r = rooms.get(String(m.code || "").toUpperCase());
       if (!r) return send(ws, { type: "error", message: "No match with that code." });
       if (r.players.guest || r.phase !== "lobby") return send(ws, { type: "error", message: "That match already started." });
       r.players.guest = { ws, name, accountId: ws.account && ws.account.id };
       ws.room = r; ws.role = "guest";
-      both(r, { type: "start", names: { host: r.players.host.name, guest: name } });
-      startRound(r);
+      startMatch(r);
     }
 
     else if (m.type === "answer" && ws.room) onAnswer(ws.room, ws.role, m.value);
   });
 
   ws.on("close", () => {
+    leaveQueue(ws);
+    broadcastPresence();
     const r = ws.room;
     if (!r) return;
     clearTimeout(r.timer);

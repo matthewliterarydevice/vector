@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 let ws, role = null, names = {}, units = {}, diffs = {}, mine = null, t0 = 0, timer = null, ready = false;
-let account = null, authMode = "login";
+let account = null, authMode = "login", queued = false;
 
 function show(id) {
   document.body.dataset.s = id;
@@ -14,8 +14,10 @@ function playerName() { return account.username; }
 
 function updateMatchControls() {
   const canPlay = ready && Boolean(account);
-  $("create").disabled = !canPlay;
-  $("join").disabled = !canPlay;
+  $("create").disabled = !canPlay || queued;
+  $("join").disabled = !canPlay || queued;
+  $("queueBtn").disabled = !canPlay;
+  $("queueBtn").textContent = queued ? "Cancel quick-match search" : "Find a quick match";
   $("conn").textContent = !ready ? "Connecting…" : canPlay ? "Connected" : "Sign in to create or join a match.";
 }
 
@@ -80,8 +82,10 @@ function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
   ws.onmessage = e => handle(JSON.parse(e.data));
   ws.onclose = () => {
-    ready = false; clearInterval(timer);
+    ready = false; queued = false; clearInterval(timer);
+    $("queueStatus").textContent = "";
     $("conn").textContent = "Disconnected. Reload the page to reconnect.";
+    updateMatchControls();
     if (document.body.dataset.s !== "end") { show("lobby"); msg("Connection lost."); }
   };
 }
@@ -97,7 +101,21 @@ function handle(m) {
   switch (m.type) {
     case "hello":
       units = m.units; diffs = m.diffs; ready = true; buildChips();
+      $("onlineCount").textContent = m.online || 0;
       showAccount(m.account);
+      break;
+    case "presence":
+      $("onlineCount").textContent = m.online;
+      break;
+    case "queued":
+      queued = true;
+      $("queueStatus").textContent = "Searching for an opponent…";
+      updateMatchControls();
+      break;
+    case "queue_cancelled":
+      queued = false;
+      $("queueStatus").textContent = "";
+      updateMatchControls();
       break;
     case "error": msg(m.message); break;
     case "created":
@@ -106,7 +124,10 @@ function handle(m) {
         " \u00b7 " + m.total + " questions (2 multiple choice, 2 free response)";
       break;
     case "start":
-      if (!role) role = "guest";
+      role = m.role || role || "guest";
+      queued = false;
+      $("queueStatus").textContent = "";
+      updateMatchControls();
       names = m.names; show("game");
       $("n1").textContent = names[role] + " (you)"; $("n2").textContent = names[opp()];
       $("s1").textContent = 0; $("s2").textContent = 0;
@@ -114,9 +135,10 @@ function handle(m) {
     case "question": {
       mine = null; $("note").textContent = "";
       $("rd").textContent = m.tiebreaker ? "Tiebreaker" : "Q " + (m.round + 1) + "/" + m.total;
+      const subject = m.subject ? " \u00b7 " + m.subject : "";
       $("qt").textContent = m.tiebreaker
-        ? "Tiebreaker \u00b7 " + (m.t === "m" ? "Multiple choice" : "Free response")
-        : (m.t === "m" ? "Multiple choice" : "Free response") + " \u00b7 " + (m.round + 1) + " of " + m.total;
+        ? "Tiebreaker \u00b7 " + (m.t === "m" ? "Multiple choice" : "Free response") + subject
+        : (m.t === "m" ? "Multiple choice" : "Free response") + subject + " \u00b7 " + (m.round + 1) + " of " + m.total;
       $("q").textContent = m.text;
       const box = $("chs"); box.textContent = ""; box.hidden = m.t !== "m"; $("frq").hidden = m.t === "m";
       if (m.t === "m") m.choices.forEach((t, i) => {
@@ -178,6 +200,17 @@ $("create").onclick = () => {
   const u = [...document.querySelectorAll("#units input:checked")].map(x => x.value).join("");
   if (!u) return msg("Pick at least one unit.");
   send({ type: "create", name: playerName(), units: u, diff: document.querySelector("#diffs input:checked").value });
+};
+$("queueBtn").onclick = () => {
+  if (!ready || !account) return;
+  msg();
+  if (queued) {
+    send({ type: "unqueue" });
+    return;
+  }
+  const u = [...document.querySelectorAll("#units input:checked")].map(x => x.value).join("");
+  if (!u) return msg("Pick at least one unit.");
+  send({ type: "queue", units: u, diff: document.querySelector("#diffs input:checked").value });
 };
 $("join").onclick = () => {
   if (!ready) return msg("Not connected yet.");
