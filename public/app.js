@@ -26,6 +26,7 @@ function showAccount(user) {
   $("signedInView").hidden = !signedIn;
   if (signedIn) {
     $("profileName").textContent = user.username;
+    $("profileLink").href = `/profile/${encodeURIComponent(user.username)}`;
     $("profileFallback").textContent = user.username.slice(0, 1).toUpperCase();
     $("avatarFallback").textContent = user.username.slice(0, 1).toUpperCase();
     $("name").value = user.username;

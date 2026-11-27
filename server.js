@@ -130,6 +130,21 @@ const server = http.createServer((req, res) => {
     return json(res, user ? 200 : 401, user ? { user: publicUser(user) } : { error: "Not signed in." });
   }
 
+  if (url.pathname.startsWith("/api/profiles/") && req.method === "GET") {
+    let username;
+    try { username = decodeURIComponent(url.pathname.slice("/api/profiles/".length)); }
+    catch { return json(res, 400, { error: "Invalid profile name." }); }
+    const db = readAccounts();
+    const user = Object.values(db.users).find(candidate => candidate.username.toLowerCase() === username.toLowerCase());
+    if (!user) return json(res, 404, { error: "Profile not found." });
+    return json(res, 200, {
+      user: {
+        ...publicUser(user),
+        history: Array.isArray(user.history) ? user.history : [],
+      },
+    });
+  }
+
   if (url.pathname === "/api/profile/avatar" && req.method === "PUT") {
     readBody(req).then(body => {
       const user = sessionUser(req);
@@ -156,6 +171,7 @@ const server = http.createServer((req, res) => {
 
   let p = decodeURIComponent(req.url.split("?")[0]);
   if (p === "/") p = "/index.html";
+  if (/^\/profile\/[A-Za-z0-9_-]{3,16}\/?$/.test(p)) p = "/profile.html";
   const file = path.join(PUB, path.normalize(p));
   if (!file.startsWith(PUB)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
@@ -240,10 +256,22 @@ function recordMatchResult(r) {
     const user = player && player.accountId ? db.users[player.accountId] : null;
     if (!user) continue;
     user.stats = user.stats || { games: 0, wins: 0, losses: 0, draws: 0 };
+    const opponent = r.players[other(role)];
+    const won = (role === "host" && r.scores.host > r.scores.guest) || (role === "guest" && r.scores.guest > r.scores.host);
+    const lost = (role === "host" && r.scores.host < r.scores.guest) || (role === "guest" && r.scores.guest < r.scores.host);
     user.stats.games++;
     if (r.scores.host === r.scores.guest) user.stats.draws++;
-    else if ((role === "host" && r.scores.host > r.scores.guest) || (role === "guest" && r.scores.guest > r.scores.host)) user.stats.wins++;
+    else if (won) user.stats.wins++;
     else user.stats.losses++;
+    user.history = Array.isArray(user.history) ? user.history : [];
+    user.history.unshift({
+      playedAt: new Date().toISOString(),
+      opponent: opponent.name,
+      opponentUsername: opponent.accountId && db.users[opponent.accountId] ? db.users[opponent.accountId].username : null,
+      score: r.scores[role],
+      opponentScore: r.scores[other(role)],
+      result: won ? "win" : lost ? "loss" : "draw",
+    });
     changed = true;
   }
   if (changed) writeAccounts(db);
