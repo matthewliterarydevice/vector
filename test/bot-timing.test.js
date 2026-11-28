@@ -4,8 +4,9 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("../bot-timing");
 
-test("FRQ bots wait substantially longer than multiple-choice bots", () => {
-  for (const difficulty of Object.values(BOT_DIFFICULTIES)) {
+test("FRQ bots wait the configured fixed time for each difficulty", () => {
+  const expectedFrqDelays = { easy: 120000, medium: 60000, hard: 30000 };
+  for (const [level, difficulty] of Object.entries(BOT_DIFFICULTIES)) {
     const selectedRanges = [];
     const randomInt = (min, max) => {
       selectedRanges.push({ min, max });
@@ -13,9 +14,12 @@ test("FRQ bots wait substantially longer than multiple-choice bots", () => {
     };
 
     assert.equal(getBotAnswerDelay(difficulty, "m", randomInt), difficulty.delays.m.min);
-    assert.equal(getBotAnswerDelay(difficulty, "f", randomInt), difficulty.delays.f.min);
+    assert.equal(getBotAnswerDelay(difficulty, "f", randomInt), expectedFrqDelays[level]);
     assert.deepEqual(selectedRanges, [difficulty.delays.m, difficulty.delays.f]);
-    assert.ok(difficulty.delays.f.min >= 10000);
+    assert.deepEqual(difficulty.delays.f, {
+      min: expectedFrqDelays[level],
+      max: expectedFrqDelays[level],
+    });
     assert.ok(difficulty.delays.f.min > difficulty.delays.m.max);
   }
 });

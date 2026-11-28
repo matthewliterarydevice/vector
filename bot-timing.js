@@ -4,7 +4,7 @@ const BOT_DIFFICULTIES = {
     accuracy: 0.45,
     delays: {
       m: { min: 6000, max: 10000 },
-      f: { min: 18000, max: 30000 },
+      f: { min: 120000, max: 120000 },
     },
   },
   medium: {
@@ -12,7 +12,7 @@ const BOT_DIFFICULTIES = {
     accuracy: 0.7,
     delays: {
       m: { min: 3500, max: 6500 },
-      f: { min: 14000, max: 24000 },
+      f: { min: 60000, max: 60000 },
     },
   },
   hard: {
@@ -20,7 +20,7 @@ const BOT_DIFFICULTIES = {
     accuracy: 0.9,
     delays: {
       m: { min: 1500, max: 3500 },
-      f: { min: 10000, max: 18000 },
+      f: { min: 30000, max: 30000 },
     },
   },
 };

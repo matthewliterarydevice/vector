@@ -441,12 +441,8 @@ function handle(m) {
       };
       reviewQuestions.push(currentReviewQuestion);
       $("rd").textContent = m.tiebreaker ? "Tiebreaker" : "Q " + (m.round + 1) + "/" + m.total;
-      const subject = m.subject ? " \u00b7 " + m.subject : "";
-      const difficulty = m.difficulty ? " \u00b7 " + m.difficulty : "";
-      const mode = modes[m.mode] ? modes[m.mode].toUpperCase() + " \u00b7 " : "";
-      $("qt").textContent = m.tiebreaker
-        ? mode + "Tiebreaker \u00b7 " + (m.t === "m" ? "Multiple choice" : "Free response") + difficulty + subject
-        : mode + (m.t === "m" ? "Multiple choice" : "Free response") + difficulty + subject + " \u00b7 " + (m.round + 1) + " of " + m.total;
+      const questionType = m.t === "m" ? "MC" : "FRQ";
+      $("qt").textContent = [m.subject, questionType, m.difficulty].filter(Boolean).join(" - ");
       $("q").textContent = m.text;
       const box = $("chs"); box.textContent = ""; box.hidden = m.t !== "m"; $("frq").hidden = m.t === "m";
       if (m.t === "m") m.choices.forEach((t, i) => {
