@@ -12,6 +12,20 @@ function fmt(ms) { const s = ms / 1000; return Math.floor(s / 60) + ":" + (s % 6
 function opp() { return role === "host" ? "guest" : "host"; }
 function playerName() { return account.username; }
 
+function setMatchupAvatar(side, src, name) {
+  const image = $(`match${side}Avatar`);
+  const fallback = $(`match${side}Fallback`);
+  fallback.textContent = name.slice(0, 1).toUpperCase();
+  image.onerror = () => {
+    image.hidden = true;
+    fallback.hidden = false;
+  };
+  image.hidden = !src;
+  fallback.hidden = Boolean(src);
+  if (src) image.src = src;
+  else image.removeAttribute("src");
+}
+
 function updateMatchControls() {
   const canPlay = ready && Boolean(account);
   $("create").disabled = !canPlay || queued;
@@ -145,6 +159,8 @@ function handle(m) {
       $("matchMode").textContent = `${modes[m.mode].toUpperCase()} MATCH`;
       $("matchHost").textContent = names.host;
       $("matchGuest").textContent = names.guest;
+      setMatchupAvatar("Host", m.avatars?.host, names.host);
+      setMatchupAvatar("Guest", m.avatars?.guest, names.guest);
       $("matchHostElo").textContent = m.ratings.host;
       $("matchGuestElo").textContent = m.ratings.guest;
       show("matchup");

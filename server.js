@@ -217,14 +217,237 @@ function shuffle(a) {
   return a;
 }
 
+function randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function randChoice(values) {
+  return values[randInt(0, values.length - 1)];
+}
+
+function formatNumber(value) {
+  return String(Number(value.toFixed(3)));
+}
+
+function makeMC(index, text, answer, distractors, unit) {
+  const suffix = unit ? ` ${unit}` : "";
+  const correct = formatNumber(answer) + suffix;
+  const choices = [...new Set([correct, ...distractors.map(value => formatNumber(value) + suffix)])];
+  for (const factor of [0.5, 2, 1.5, 0.75, 3]) {
+    if (choices.length === 4) break;
+    const alternative = formatNumber(answer === 0 ? choices.length : answer * factor) + suffix;
+    if (!choices.includes(alternative)) choices.push(alternative);
+  }
+  shuffle(choices);
+  const original = bank.mc[index];
+  return { ...original, q: text, choices, answer: choices.indexOf(correct) };
+}
+
+function makeChoiceMC(index, text, correct, distractors) {
+  const choices = shuffle([correct, ...distractors]);
+  return { ...bank.mc[index], q: text, choices, answer: choices.indexOf(correct) };
+}
+
+function makeFRQ(index, text, answer) {
+  return { ...bank.frq[index], q: text, answer: Number(answer.toFixed(4)) };
+}
+
+const mcVariants = {
+  0: () => {
+    const distance = randInt(200, 800), time = randInt(25, 90), speed = distance / time;
+    return makeMC(0, `A runner completes one full lap around a ${distance} m circular track in ${time} s. What is her average velocity for the lap?`, 0, [speed, -speed, speed * 2], "m/s");
+  },
+  22: () => {
+    const waterDensity = 1000, woodFraction = randChoice([60, 65, 70, 75, 80]), oilFraction = randChoice([85, 90, 95]);
+    const density = waterDensity * woodFraction / oilFraction;
+    return makeMC(22, `A block of wood floats in water with ${woodFraction}% of its volume submerged. In an unknown oil, ${oilFraction}% is submerged. What is the oil's density? (ρ_water = ${waterDensity} kg/m³)`, density, [waterDensity * woodFraction / 100, waterDensity * oilFraction / 100, waterDensity * oilFraction / woodFraction], "kg/m³");
+  },
+  26: () => {
+    const a = randInt(2, 6), t = randInt(2, 8), distance = a * t * t / 2;
+    return makeMC(26, `A car accelerates from rest at ${a} m/s² for ${t} s. How far does it travel?`, distance, [a * t, a * t * t, distance / 2], "m");
+  },
+  27: () => {
+    const mass = randInt(2, 8), acceleration = randInt(2, 9), force = mass * acceleration;
+    return makeMC(27, `A net force of ${force} N acts on a ${mass} kg object. What is its acceleration?`, acceleration, [force, force * mass, acceleration / 2], "m/s²");
+  },
+  28: () => {
+    const mass = randInt(45, 90), a = randInt(1, 4), g = 10, normal = mass * (g + a);
+    return makeMC(28, `A ${mass} kg person stands in an elevator accelerating upward at ${a} m/s². What is the normal force? (g = ${g} m/s²)`, normal, [mass * g, mass * a, mass * (g - a)], "N");
+  },
+  30: () => {
+    const mass = randInt(1, 8), height = randInt(2, 9), g = 10, work = mass * g * height;
+    return makeMC(30, `How much work does gravity do on a ${mass} kg object falling ${height} m? (g = ${g} m/s²)`, work, [mass * g, mass * height, work / 2], "J");
+  },
+  31: () => {
+    const mass = randInt(2, 8), speed = randInt(3, 9), energy = mass * speed * speed / 2;
+    return makeMC(31, `What is the kinetic energy of a ${mass} kg object moving at ${speed} m/s?`, energy, [mass * speed, mass * speed * speed, mass * speed / 2], "J");
+  },
+  33: () => {
+    const k = randInt(1, 8) * 100, x = randInt(1, 5) / 10, energy = k * x * x / 2;
+    return makeMC(33, `A spring (k = ${k} N/m) is compressed ${formatNumber(x)} m. What is its elastic potential energy?`, energy, [k * x, k * x * x, k * x / 2], "J");
+  },
+  34: () => {
+    const m1 = randInt(2, 8), m2 = randInt(1, 6), speed = randInt(2, 9), finalSpeed = m1 * speed / (m1 + m2);
+    return makeMC(34, `A ${m1} kg cart moving at ${speed} m/s sticks to a ${m2} kg cart at rest. What is their final speed?`, finalSpeed, [speed, m1 * speed / m2, m2 * speed / (m1 + m2)], "m/s");
+  },
+  37: () => {
+    const force = randInt(10, 60), radius = randInt(2, 15) / 10, torque = force * radius;
+    return makeMC(37, `A ${force} N force acts perpendicular to a wrench ${formatNumber(radius)} m from the pivot. What torque does it produce?`, torque, [force / radius, force * 2 * radius, radius], "N·m");
+  },
+  40: () => {
+    const r1 = randInt(3, 12), r2 = randInt(2, 10), equivalent = r1 * r2 / (r1 + r2);
+    return makeMC(40, `A ${r1} Ω and a ${r2} Ω resistor are connected in parallel. What is their equivalent resistance?`, equivalent, [r1 + r2, Math.min(r1, r2), (r1 + r2) / 2], "Ω");
+  },
+  41: () => {
+    const voltage = randChoice([6, 9, 12, 15, 18, 24]), resistance = randChoice([2, 3, 4, 6, 8]), power = voltage * voltage / resistance;
+    return makeMC(41, `A ${voltage} V battery is connected across a ${resistance} Ω resistor. What power is dissipated?`, power, [voltage / resistance, voltage * resistance, power / 2], "W");
+  },
+  43: () => {
+    const frequency = randInt(2, 12), wavelength = randInt(1, 8), speed = frequency * wavelength;
+    return makeMC(43, `A wave has frequency ${frequency} Hz and wavelength ${wavelength} m. What is its speed?`, speed, [frequency + wavelength, frequency / wavelength, speed / 2], "m/s");
+  },
+  49: () => {
+    const initial = randInt(4, 12), final = randInt(1, initial - 1), time = randInt(2, 8), displacement = (initial - final) * time / 2;
+    return makeMC(49, `A cart's velocity changes uniformly from +${initial} m/s to −${final} m/s over ${time} s. What is its displacement?`, displacement, [(initial - final) * time, (initial + final) * time / 2, initial * time], "m");
+  },
+  50: () => {
+    const flightTime = randInt(2, 5), height = 5 * flightTime * flightTime, vx = randInt(3, 15), distance = vx * flightTime, g = 10;
+    return makeMC(50, `A ball is thrown horizontally at ${vx} m/s from a ${height} m cliff (g = ${g} m/s²). How far from the base does it land?`, distance, [distance / 2, vx * flightTime * flightTime, height / flightTime], "m");
+  },
+  51: () => {
+    const m1 = randInt(1, 5), m2 = randInt(m1 + 1, m1 + 6), g = 10, acceleration = g * (m2 - m1) / (m1 + m2);
+    return makeMC(51, `Masses of ${m1} kg and ${m2} kg hang from a light string over a frictionless pulley. What is their acceleration? (g = ${g} m/s²)`, acceleration, [g, g * (m2 - m1) / m1, g * m2 / (m1 + m2)], "m/s²");
+  },
+  52: () => {
+    const mass = randInt(2, 10), g = 10, force = mass * g / 2;
+    return makeMC(52, `A ${mass} kg block sits on a frictionless 30° incline (g = ${g} m/s²). What is the net force along the incline?`, force, [mass * g, mass * g / 4, 0], "N");
+  },
+  53: () => {
+    const mass = randInt(1, 8), height = randInt(1, 6), time = randInt(2, 9), g = 10, power = mass * g * height / time;
+    return makeMC(53, `A motor lifts a ${mass} kg load ${height} m at constant speed in ${time} s (g = ${g} m/s²). What power does it deliver?`, power, [mass * g * height, power / 2, mass * g / time], "W");
+  },
+  54: () => {
+    const mass = randInt(1, 8), speed = randInt(2, 9), distance = randInt(2, 10), friction = mass * speed * speed / (2 * distance);
+    return makeMC(54, `A ${mass} kg block sliding at ${speed} m/s stops after ${distance} m on a rough floor. What is the friction force's magnitude?`, friction, [mass * speed / distance, mass * speed * speed / distance, friction / 2], "N");
+  },
+  55: () => {
+    const mass = randInt(1, 5), speedIn = randInt(3, 12), speedOut = randInt(2, 8), impulse = mass * (speedIn + speedOut);
+    return makeMC(55, `A ${mass} kg ball hits a wall at +${speedIn} m/s and rebounds at −${speedOut} m/s. What is the impulse magnitude?`, impulse, [mass * (speedIn - speedOut), mass * speedIn, mass * speedOut], "N·s");
+  },
+  59: () => {
+    const positionFraction = randChoice([1, 3, 4, 2]) / 6, speedFraction = Math.sqrt(1 - positionFraction * positionFraction);
+    return makeMC(59, `A mass on a spring has amplitude A. At x = ${formatNumber(positionFraction)}A, what fraction of its maximum speed does it have?`, speedFraction, [positionFraction, 1 - positionFraction, Math.SQRT1_2]);
+  },
+  60: () => {
+    const gravityFraction = randInt(3, 9), correct = `√${gravityFraction} times as long`;
+    return makeChoiceMC(60, `A simple pendulum is moved to a moon where g is 1/${gravityFraction} as large. How does its period change?`, correct, [`${gravityFraction} times as long`, `1/√${gravityFraction} as long`, "Unchanged"]);
+  },
+  61: () => {
+    const r1 = randInt(2, 12), r2 = randInt(r1 + 1, r1 + 12), voltage = randInt(12, 36), drop = voltage * r2 / (r1 + r2);
+    return makeMC(61, `A ${r1} Ω and a ${r2} Ω resistor are in series across ${voltage} V. What is the voltage across the ${r2} Ω resistor?`, drop, [voltage * r1 / (r1 + r2), voltage, voltage / 2], "V");
+  },
+  62: () => {
+    const emf = randInt(6, 24), internal = randInt(1, 4), resistance = randInt(3, 12), terminal = emf * resistance / (internal + resistance);
+    return makeMC(62, `A ${emf} V battery with ${internal} Ω internal resistance drives a ${resistance} Ω resistor. What is its terminal voltage?`, terminal, [emf, emf * internal / (internal + resistance), emf / 2], "V");
+  },
+  78: () => {
+    const ratio = randInt(2, 5), correct = `√((${ratio} + 1)k / (${ratio}m))`;
+    return makeChoiceMC(78, `Two blocks of masses m and ${ratio}m are connected by a spring of constant k on a frictionless surface. What is the angular frequency of their relative oscillation?`, correct, [`√(k / ${ratio}m)`, `√((${ratio} + 1)k / m)`, `√(${ratio}k / (${ratio} + 1)m)`]);
+  },
+};
+
+const frqVariants = {
+  29: () => {
+    const a = randInt(2, 5), t = randInt(2, 8);
+    return makeFRQ(29, `A car starts from rest and accelerates uniformly at ${a} m/s² for ${t} s. How far does it travel?`, a * t * t / 2);
+  },
+  30: () => {
+    const flightTime = randInt(2, 5), height = 5 * flightTime * flightTime, vx = randInt(3, 15);
+    return makeFRQ(30, `A ball is launched horizontally at ${vx} m/s from a cliff ${height} m high (g = 10 m/s²). How far from the base does it land?`, vx * flightTime);
+  },
+  31: () => {
+    const mass = randInt(3, 8), mu = randChoice([0.1, 0.2, 0.3, 0.4]), acceleration = randInt(2, 6), force = mass * (acceleration + mu * 10);
+    return makeFRQ(31, `A ${mass} kg block is pulled along a horizontal floor by a ${formatNumber(force)} N horizontal force. The coefficient of kinetic friction is ${formatNumber(mu)} (g = 10 m/s²). What is the block's acceleration?`, acceleration);
+  },
+  32: () => {
+    const m1 = randInt(2, 8), m2 = randInt(1, 6), acceleration = randInt(1, 5), force = (m1 + m2) * acceleration;
+    return makeFRQ(32, `A ${m1} kg block and a ${m2} kg block sit on a frictionless table, joined by a light string. A ${force} N horizontal force pulls the ${m1} kg block away from the ${m2} kg block. What is the tension in the string?`, m2 * acceleration);
+  },
+  33: () => {
+    const height = randInt(1, 8);
+    return makeFRQ(33, `A block slides from rest down a frictionless ramp starting ${height} m above the bottom (g = 10 m/s²). What is its speed at the bottom?`, Math.sqrt(20 * height));
+  },
+  34: () => {
+    const mass = randInt(1, 5), initialHeight = randInt(3, 10), finalHeight = randInt(1, initialHeight - 1);
+    return makeFRQ(34, `A ${mass} kg ball dropped from ${initialHeight} m rebounds to ${finalHeight} m after hitting the floor (g = 10 m/s²). How much mechanical energy is lost?`, mass * 10 * (initialHeight - finalHeight));
+  },
+  35: () => {
+    const m1 = randInt(2, 8), m2 = randInt(1, 6), speed = randInt(2, 10);
+    return makeFRQ(35, `A ${m1} kg cart moving at ${speed} m/s collides with a ${m2} kg cart at rest and they stick together. What is their final speed?`, m1 * speed / (m1 + m2));
+  },
+  36: () => {
+    const m1 = randInt(1, 5), m2 = randInt(2, 8), speedIn = randInt(4, 12), rebound = randInt(1, 4);
+    return makeFRQ(36, `A ${m1} kg ball moving at ${speedIn} m/s hits a stationary ${m2} kg ball head-on and rebounds at ${rebound} m/s. What is the second ball's speed afterward?`, m1 * (speedIn + rebound) / m2);
+  },
+  37: () => {
+    const force = randInt(2, 12), radius = randInt(2, 15) / 10, inertia = randInt(2, 12) / 4;
+    return makeFRQ(37, `A ${force} N force acts perpendicular to a rod, ${formatNumber(radius)} m from the pivot. The rod's moment of inertia is ${formatNumber(inertia)} kg·m². What is its angular acceleration?`, force * radius / inertia);
+  },
+  38: () => {
+    const mass = randInt(600, 1600), speed = randInt(10, 25), radius = randInt(25, 100), force = mass * speed * speed / radius;
+    return makeFRQ(38, `A ${mass} kg car travels at ${speed} m/s around a flat circular curve of radius ${radius} m. What friction force is required?`, force);
+  },
+  39: () => {
+    const mass = randInt(1, 8), k = randInt(1, 8) * 50;
+    return makeFRQ(39, `A ${mass} kg mass hangs on a spring with k = ${k} N/m. What is the period of oscillation? (Use π = 3.14.)`, 2 * 3.14 * Math.sqrt(mass / k));
+  },
+  40: () => {
+    const mass = randInt(2, 8) / 10, k = randInt(8, 30) * 10, amplitude = randInt(5, 20) / 100;
+    return makeFRQ(40, `A ${formatNumber(mass)} kg mass on a spring (k = ${k} N/m) oscillates with amplitude ${formatNumber(amplitude)} m. What is its maximum speed?`, amplitude * Math.sqrt(k / mass));
+  },
+  41: () => {
+    const voltage = randInt(6, 24), resistors = [randInt(2, 6), randInt(4, 10), randInt(8, 16)];
+    const current = voltage * resistors.reduce((sum, resistance) => sum + 1 / resistance, 0);
+    return makeFRQ(41, `Resistors of ${resistors[0]} Ω, ${resistors[1]} Ω and ${resistors[2]} Ω are connected in parallel across a ${voltage} V battery. What is the total current from the battery?`, current);
+  },
+  42: () => {
+    const voltage = randInt(6, 24), internal = randInt(1, 4), r1 = randInt(2, 8), r2 = randInt(2, 8);
+    return makeFRQ(42, `A ${voltage} V battery with ${internal} Ω internal resistance is connected in series to ${r1} Ω and ${r2} Ω resistors. What is the current?`, voltage / (internal + r1 + r2));
+  },
+  43: () => {
+    const length = randInt(6, 20) / 10, harmonic = randInt(2, 4), speed = randInt(20, 80);
+    return makeFRQ(43, `A ${formatNumber(length)} m string fixed at both ends vibrates in its ${harmonic}${harmonic === 2 ? "nd" : harmonic === 3 ? "rd" : "th"} harmonic. The wave speed is ${speed} m/s. What is the frequency?`, harmonic * speed / (2 * length));
+  },
+  44: () => {
+    const area1 = randInt(3, 9) / 100, area2 = randInt(1, 2) / 100, speed1 = randInt(1, 8), speed2 = speed1 * area1 / area2;
+    return makeFRQ(44, `Water flows at ${speed1} m/s through a pipe section of area ${formatNumber(area1)} m², then into a section of area ${formatNumber(area2)} m². What is its speed in the narrow section?`, speed2);
+  },
+};
+
+function instantiateQuestion(it) {
+  const source = it.t === "m" ? bank.mc[it.i] : bank.frq[it.i];
+  let question;
+  if (it.t === "m") {
+    question = mcVariants[it.i]?.();
+    if (!question) {
+      const correct = source.choices[source.answer];
+      const choices = shuffle([...source.choices]);
+      question = { ...source, choices, answer: choices.indexOf(correct) };
+    }
+  } else question = frqVariants[it.i]?.() || source;
+  return { ...it, question };
+}
+
 // Two multiple choice and two free response questions from one subject and mode.
 function pick(units, mode) {
   const levels = MODE_LEVELS[mode];
   if (!levels) throw new Error(`Unknown game mode: ${mode}`);
   const sel = list => {
-    const pool = shuffle(list.map((question, index) => ({ question, index }))
+    let pool = shuffle(list.map((question, index) => ({ question, index }))
       .filter(({ question }) => units.includes(question.unit) && levels.includes(question.diff)));
     if (!pool.length) throw new Error(`No ${mode} questions available for subject ${units}.`);
+    const dynamicPool = pool.filter(({ index }) => (list === bank.mc ? mcVariants : frqVariants)[index]);
+    if (dynamicPool.length) pool = dynamicPool;
     const out = pool.slice(0, 2).map(item => item.index);
     while (out.length < 2) out.push(pool[Math.floor(Math.random() * pool.length)].index);
     return out;
@@ -235,7 +458,7 @@ function pick(units, mode) {
   ];
 }
 
-const entry = it => (it.t === "m" ? bank.mc[it.i] : bank.frq[it.i]);
+const entry = it => it.question || (it.t === "m" ? bank.mc[it.i] : bank.frq[it.i]);
 
 function startRound(r) {
   r.phase = "q";
@@ -260,7 +483,7 @@ function endRound(r, winner, ms) {
     r.round++;
     if (r.round === r.mainTotal && r.scores.host === r.scores.guest) {
       const candidates = pick(r.units, r.mode);
-      r.items.push(candidates[Math.floor(Math.random() * candidates.length)]);
+      r.items.push(instantiateQuestion(candidates[Math.floor(Math.random() * candidates.length)]));
       return startRound(r);
     }
     if (r.round >= r.items.length) {
@@ -349,7 +572,7 @@ function newCode() {
 
 function makeRoom(units, mode, host, guest = null) {
   const r = {
-    code: newCode(), units, mode, items: pick(units, mode), mainTotal: 4, round: 0, phase: guest ? "q" : "lobby",
+    code: newCode(), units, mode, items: pick(units, mode).map(instantiateQuestion), mainTotal: 4, round: 0, phase: guest ? "q" : "lobby",
     scores: { host: 0, guest: 0 }, locked: {}, players: { host, guest },
   };
   rooms.set(r.code, r);
@@ -365,10 +588,14 @@ function startMatch(r) {
     host: db.users[r.players.host.accountId] ? userStats(db.users[r.players.host.accountId]).rating : 1000,
     guest: db.users[r.players.guest.accountId] ? userStats(db.users[r.players.guest.accountId]).rating : 1000,
   };
+  const avatars = {
+    host: db.users[r.players.host.accountId]?.avatar || null,
+    guest: db.users[r.players.guest.accountId]?.avatar || null,
+  };
   const startsAt = Date.now() + 5000;
   r.phase = "countdown";
-  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, startsAt });
-  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, startsAt });
+  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, startsAt });
+  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, startsAt });
   r.timer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "countdown") return;
     send(r.players.host.ws, { type: "start", names, role: "host" });
