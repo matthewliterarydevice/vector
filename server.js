@@ -697,7 +697,7 @@ function startRound(r) {
   const b = entry(r.items[r.round]), t = r.items[r.round].t;
   both(r, {
     type: "question", round: r.round, total: r.mainTotal, t, text: b.q, mode: r.mode,
-    tiebreaker: r.round >= r.mainTotal, subject: bank.units[r.units],
+    tiebreaker: r.round >= r.mainTotal, subject: bank.units[r.units], difficulty: bank.difficulties[b.diff],
     ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
   });
   if (r.bot) scheduleBotAnswer(r);
