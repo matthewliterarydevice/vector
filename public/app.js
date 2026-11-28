@@ -8,6 +8,12 @@ let reviewQuestions = [], currentReviewQuestion = null;
 let soundEnabled = true;
 try { soundEnabled = localStorage.getItem("vector_sound") !== "off"; } catch {}
 
+async function getAuthToken() {
+  const { data, error } = await authClient.getSession();
+  if (error) throw new Error(error.message || "Could not retrieve the sign-in session.");
+  return data?.session?.token ?? null;
+}
+
 function updateSoundToggle() {
   $("soundToggle").textContent = `Sound: ${soundEnabled ? "On" : "Off"}`;
   $("soundToggle").setAttribute("aria-pressed", String(soundEnabled));
@@ -104,7 +110,7 @@ function updateSelectedModeInfo() {
 async function api(path, options = {}) {
   const headers = new Headers({ "Content-Type": "application/json", ...(options.headers || {}) });
   if (authEnabled && authClient && authSessionActive) {
-    const token = await authClient.getJWTToken();
+    const token = await getAuthToken();
     if (!token) {
       authSessionActive = false;
       throw new Error("Neon Auth did not provide a session token. Please sign in again.");
@@ -271,7 +277,7 @@ async function connect() {
   const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host;
   let protocols;
   if (authEnabled && authClient && authSessionActive) {
-    const token = await authClient.getJWTToken();
+    const token = await getAuthToken();
     if (!token) {
       authSessionActive = false;
       throw new Error("Neon Auth did not provide a session token. Please sign in again.");
