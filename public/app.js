@@ -104,9 +104,12 @@ function updateSelectedModeInfo() {
 async function api(path, options = {}) {
   const headers = new Headers({ "Content-Type": "application/json", ...(options.headers || {}) });
   if (authEnabled && authClient && authSessionActive) {
-    const { data, error } = await authClient.token();
-    if (data?.token) headers.set("Authorization", `Bearer ${data.token}`);
-    else if (error && path === "/api/profile/claim") throw new Error(error.message || "Sign in before creating a profile.");
+    const token = await authClient.getJWTToken();
+    if (!token) {
+      authSessionActive = false;
+      throw new Error("Neon Auth did not provide a session token. Please sign in again.");
+    }
+    headers.set("Authorization", `Bearer ${token}`);
   }
   const response = await fetch(path, { ...options, headers });
   const body = await response.json();
@@ -268,9 +271,12 @@ async function connect() {
   const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host;
   let protocols;
   if (authEnabled && authClient && authSessionActive) {
-    const { data, error } = await authClient.token();
-    if (error && account) throw new Error(error.message || "Could not authenticate the game connection.");
-    if (data?.token) protocols = ["vector", `auth.${data.token}`];
+    const token = await authClient.getJWTToken();
+    if (!token) {
+      authSessionActive = false;
+      throw new Error("Neon Auth did not provide a session token. Please sign in again.");
+    }
+    protocols = ["vector", `auth.${token}`];
   }
   ws = new WebSocket(url, protocols);
   ws.onmessage = e => handle(JSON.parse(e.data));
