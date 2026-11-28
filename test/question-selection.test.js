@@ -44,6 +44,28 @@ test("one dynamic template cannot collapse a pair into duplicates", () => {
   assert.deepEqual(questions.map(questionKey), ["m:0", "m:1", "f:0", "f:1"]);
 });
 
+test("a larger dynamic Kinematics pool does not force the runner question into every match", () => {
+  let multipleChoiceShuffle = 0;
+  const shuffle = items => {
+    if (items[0]?.t !== "m") return items;
+    const offset = (multipleChoiceShuffle++ * 2) % items.length;
+    return [...items.slice(offset), ...items.slice(0, offset)];
+  };
+  const selector = createQuestionSelector({
+    bank,
+    modeLevels,
+    mcVariants: { 0: true, 1: true, 25: true, 26: true, 46: true, 48: true },
+    frqVariants: {},
+    shuffle,
+  });
+
+  const firstMatch = selector.pick("K", "casual");
+  const secondMatch = selector.pick("K", "casual");
+
+  assert.ok(firstMatch.some(question => question.t === "m" && question.i === 0));
+  assert.ok(!secondMatch.some(question => question.t === "m" && question.i === 0));
+});
+
 test("tiebreakers exclude every question already used and stop when exhausted", () => {
   const syntheticBank = {
     mc: Array.from({ length: 3 }, () => ({ unit: "K", diff: "e" })),

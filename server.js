@@ -7,6 +7,12 @@ const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 const { createQuestionSelector, questionKey } = require("./question-selection");
 const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("./bot-timing");
+const {
+  createCollisionTimeVariant,
+  createFreeFallComparisonVariant,
+  createTopAccelerationVariant,
+} = require("./kinematics-variants");
+const { createProjectileRangeVariant } = require("./projectile-variant");
 require("dotenv").config({ path: path.join(__dirname, ".env.local") });
 require("dotenv").config();
 const { Pool } = require("pg");
@@ -470,6 +476,7 @@ const mcVariants = {
     const distance = randInt(200, 800), time = randInt(25, 90), speed = distance / time;
     return makeMC(0, `A runner completes one full lap around a ${distance} m circular track in ${time} s. What is her average velocity for the lap?`, 0, [speed, -speed, speed * 2], "m/s");
   },
+  1: () => createCollisionTimeVariant(randChoice, makeMC),
   22: () => {
     const waterDensity = 1000, woodFraction = randChoice([60, 65, 70, 75, 80]), oilFraction = randChoice([85, 90, 95]);
     const density = waterDensity * woodFraction / oilFraction;
@@ -519,6 +526,9 @@ const mcVariants = {
     const frequency = randInt(2, 12), wavelength = randInt(1, 8), speed = frequency * wavelength;
     return makeMC(43, `A wave has frequency ${frequency} Hz and wavelength ${wavelength} m. What is its speed?`, speed, [frequency + wavelength, frequency / wavelength, speed / 2], "m/s");
   },
+  25: () => createTopAccelerationVariant(randInt, randChoice, makeMC),
+  46: () => createFreeFallComparisonVariant(randInt, randChoice, makeChoiceMC),
+  48: () => createProjectileRangeVariant(bank.mc[48], randChoice, shuffle),
   49: () => {
     const initial = randInt(4, 12), final = randInt(1, initial - 1), time = randInt(2, 8), displacement = (initial - final) * time / 2;
     return makeMC(49, `A cart's velocity changes uniformly from +${initial} m/s to −${final} m/s over ${time} s. What is its displacement?`, displacement, [(initial - final) * time, (initial + final) * time / 2, initial * time], "m");
