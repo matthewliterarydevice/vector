@@ -1,10 +1,62 @@
+import { createAuthClient } from "@neon/auth";
+
 const $ = id => document.getElementById(id);
 let ws, role = null, names = {}, units = {}, modes = {}, mine = null, t0 = 0, timer = null, ready = false;
 let account = null, authMode = "login", queued = false, countdownTimer = null;
+let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
+let soundEnabled = true;
+try { soundEnabled = localStorage.getItem("vector_sound") !== "off"; } catch {}
+
+function updateSoundToggle() {
+  $("soundToggle").textContent = `Sound: ${soundEnabled ? "On" : "Off"}`;
+  $("soundToggle").setAttribute("aria-pressed", String(soundEnabled));
+}
+
+function playSound(kind) {
+  if (!soundEnabled || !audioContext) return;
+  const tones = {
+    question: [520],
+    start: [523, 659, 784],
+    win: [660, 880],
+    loss: [330, 247],
+  }[kind] || [];
+  const now = audioContext.currentTime;
+  tones.forEach((frequency, index) => {
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const onset = now + index * 0.11;
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, onset);
+    gain.gain.exponentialRampToValueAtTime(0.12, onset + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, onset + 0.2);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(onset);
+    oscillator.stop(onset + 0.21);
+  });
+}
+
+document.addEventListener("pointerdown", () => {
+  if (!soundEnabled) return;
+  const AudioContextType = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextType) return;
+  audioContext ||= new AudioContextType();
+  if (audioContext.state === "suspended") audioContext.resume();
+});
 
 function show(id) {
   document.body.dataset.s = id;
   for (const s of ["lobby", "wait", "matchup", "game", "end"]) $(s).hidden = s !== id;
+}
+function setLobbySection(section) {
+  const botSelected = section === "bot";
+  $("onlineTab").classList.toggle("active", !botSelected);
+  $("botTab").classList.toggle("active", botSelected);
+  $("onlineTab").setAttribute("aria-selected", String(!botSelected));
+  $("botTab").setAttribute("aria-selected", String(botSelected));
+  $("onlineSection").hidden = botSelected;
+  $("botSection").hidden = !botSelected;
 }
 function msg(t) { $("msg").textContent = t || ""; }
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
@@ -31,6 +83,7 @@ function updateMatchControls() {
   $("create").disabled = !canPlay || queued;
   $("join").disabled = !canPlay || queued;
   $("queueBtn").disabled = !canPlay;
+  $("botMatchBtn").disabled = !canPlay || queued;
   $("queueBtn").textContent = queued ? "Cancel quick-match search" : "Find a quick match";
   $("conn").textContent = !ready ? "Connecting…" : canPlay ? "Connected" : "Sign in to create or join a match.";
 }
@@ -47,9 +100,19 @@ function updateSelectedModeInfo() {
 }
 
 async function api(path, options = {}) {
-  const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  const headers = new Headers({ "Content-Type": "application/json", ...(options.headers || {}) });
+  if (authEnabled && authClient && authSessionActive) {
+    const { data, error } = await authClient.token();
+    if (data?.token) headers.set("Authorization", `Bearer ${data.token}`);
+    else if (error && path === "/api/profile/claim") throw new Error(error.message || "Sign in before creating a profile.");
+  }
+  const response = await fetch(path, { ...options, headers });
   const body = await response.json();
-  if (!response.ok) throw new Error(body.error || "Request failed.");
+  if (!response.ok) {
+    const error = new Error(body.error || "Request failed.");
+    error.status = response.status;
+    throw error;
+  }
   return body;
 }
 
@@ -86,15 +149,108 @@ function showAccount(user) {
 }
 
 async function refreshAccount() {
-  try { showAccount((await api("/api/me")).user); }
-  catch { showAccount(null); }
+  try {
+    if (authEnabled) {
+      authSessionActive = false;
+      const { data, error } = await authClient.getSession();
+      if (error) throw new Error(error.message || "Could not restore your sign-in session.");
+      authSessionActive = Boolean(data?.user);
+      if (!data?.user) {
+        profileSetupRequired = false;
+        return showAccount(null);
+      }
+      try {
+        showAccount((await api("/api/me")).user);
+      } catch (profileError) {
+        if (profileError.status !== 404) throw profileError;
+        const username = String(data.user.name || "").trim();
+        try {
+          if (!/^[A-Za-z0-9_-]{3,16}$/.test(username)) {
+            throw new Error("Choose a player username to finish setting up your profile.");
+          }
+          showAccount((await api("/api/profile/claim", {
+            method: "POST",
+            body: JSON.stringify({ username }),
+          })).user);
+          profileSetupRequired = false;
+        } catch (claimError) {
+          if (claimError.status !== 403 && claimError.status !== 409 && !/Choose a player username/.test(claimError.message)) {
+            throw claimError;
+          }
+          profileSetupRequired = true;
+          showAccount(null);
+          setAuthMode("register");
+          $("authMsg").textContent = claimError.message;
+        }
+      }
+      return;
+    }
+    showAccount((await api("/api/me")).user);
+  } catch (error) {
+    if (!authEnabled) authSessionActive = false;
+    showAccount(null);
+    if (authEnabled && error.message !== "Not signed in.") $("authMsg").textContent = error.message;
+  }
 }
 
 async function submitAuth() {
   const username = $("username").value.trim();
+  const email = $("email").value.trim();
   const password = $("password").value;
   $("authMsg").textContent = "";
   try {
+    if (authEnabled) {
+      if (profileSetupRequired) {
+        if (!/^[A-Za-z0-9_-]{3,16}$/.test(username)) {
+          throw new Error("Username must be 3-16 letters, numbers, _ or -.");
+        }
+        const profile = await api("/api/profile/claim", {
+          method: "POST",
+          body: JSON.stringify({ username, legacyPassword: $("legacyPassword").value }),
+        });
+        profileSetupRequired = false;
+        showAccount(profile.user);
+        $("legacyPassword").value = "";
+        setAuthMode("login");
+        if (ws) ws.close();
+        await reconnectAfterAuth();
+        return;
+      }
+      if (!email) throw new Error("Enter your email address.");
+      if (authMode === "register" && !/^[A-Za-z0-9_-]{3,16}$/.test(username)) {
+        throw new Error("Username must be 3-16 letters, numbers, _ or -.");
+      }
+      if (authMode === "register" && password.length < 8) throw new Error("Password must be at least 8 characters.");
+      const result = authMode === "register"
+        ? await authClient.signUp.email({ email, password, name: username })
+        : await authClient.signIn.email({ email, password });
+      if (result.error) throw new Error(result.error.message || "Authentication failed.");
+      authSessionActive = true;
+      let profile;
+      try {
+        profile = await api("/api/profile/claim", {
+          method: "POST",
+          body: JSON.stringify({
+            username: authMode === "register" ? username : result.data?.user?.name,
+            legacyPassword: $("legacyPassword").value,
+          }),
+        });
+      } catch (claimError) {
+        if (claimError.status !== 403 && claimError.status !== 409) throw claimError;
+        profileSetupRequired = true;
+        setAuthMode("register");
+        $("authMsg").textContent = claimError.message;
+        return;
+      }
+      profileSetupRequired = false;
+      showAccount(profile.user);
+      $("password").value = "";
+      $("legacyPassword").value = "";
+      setAuthMode("login");
+      if (ws) ws.close();
+      await reconnectAfterAuth();
+      return;
+    }
     const body = await api(authMode === "register" ? "/api/register" : "/api/login", {
       method: "POST",
       body: JSON.stringify({ username, password }),
@@ -106,8 +262,15 @@ async function submitAuth() {
   } catch (error) { $("authMsg").textContent = error.message; }
 }
 
-function connect() {
-  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
+async function connect() {
+  const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host;
+  let protocols;
+  if (authEnabled && authClient && authSessionActive) {
+    const { data, error } = await authClient.token();
+    if (error && account) throw new Error(error.message || "Could not authenticate the game connection.");
+    if (data?.token) protocols = ["vector", `auth.${data.token}`];
+  }
+  ws = new WebSocket(url, protocols);
   ws.onmessage = e => handle(JSON.parse(e.data));
   ws.onclose = () => {
     ready = false; queued = false; clearInterval(timer);
@@ -154,6 +317,7 @@ function handle(m) {
         " \u00b7 " + m.total + " questions (2 multiple choice, 2 free response)";
       break;
     case "matchup": {
+      playSound("start");
       role = m.role;
       names = m.names;
       $("matchMode").textContent = `${modes[m.mode].toUpperCase()} MATCH`;
@@ -161,8 +325,15 @@ function handle(m) {
       $("matchGuest").textContent = names.guest;
       setMatchupAvatar("Host", m.avatars?.host, names.host);
       setMatchupAvatar("Guest", m.avatars?.guest, names.guest);
-      $("matchHostElo").textContent = m.ratings.host;
-      $("matchGuestElo").textContent = m.ratings.guest;
+      const ranked = m.mode === "ranked" && !m.bot;
+      $("matchHostRatingLabel").textContent = m.bot ? "Casual match" : "Ranked Elo";
+      $("matchGuestRatingLabel").textContent = m.bot ? `${m.bot.label} bot` : "Ranked Elo";
+      $("matchHostRatingLabel").hidden = !ranked && !m.bot;
+      $("matchGuestRatingLabel").hidden = !ranked && !m.bot;
+      $("matchHostElo").hidden = !ranked;
+      $("matchGuestElo").hidden = !ranked;
+      $("matchHostElo").textContent = ranked ? m.ratings.host : "";
+      $("matchGuestElo").textContent = ranked ? m.ratings.guest : "";
       show("matchup");
       clearInterval(countdownTimer);
       const updateCountdown = () => {
@@ -185,6 +356,7 @@ function handle(m) {
       $("s1").textContent = 0; $("s2").textContent = 0;
       break;
     case "question": {
+      playSound("question");
       mine = null; $("note").textContent = "";
       $("rd").textContent = m.tiebreaker ? "Tiebreaker" : "Q " + (m.round + 1) + "/" + m.total;
       const subject = m.subject ? " \u00b7 " + m.subject : "";
@@ -205,6 +377,7 @@ function handle(m) {
     }
     case "locked": $("note").textContent = "Answer locked. Waiting for your opponent\u2026"; break;
     case "reveal": {
+      playSound(m.winner ? (m.winner === role ? "win" : "loss") : "question");
       clearInterval(timer);
       if (m.ms != null) $("clock").textContent = fmt(m.ms);
       $("s1").textContent = m.scores[role]; $("s2").textContent = m.scores[opp()];
@@ -229,6 +402,7 @@ function handle(m) {
       $("res").textContent = my > op ? "Victory" : my < op ? "Defeat" : "Draw";
       $("en1").textContent = names[role] + " (you)"; $("es1").textContent = my;
       $("en2").textContent = names[opp()]; $("es2").textContent = op;
+      if (m.historySaved === false) $("res").textContent += " · history could not be saved";
       refreshAccount();
       break;
     }
@@ -255,6 +429,8 @@ $("create").onclick = () => {
   send({ type: "create", name: playerName(), units: u, mode: document.querySelector("#modes input:checked").value });
 };
 $("modes").onchange = updateSelectedModeInfo;
+$("onlineTab").onclick = () => setLobbySection("online");
+$("botTab").onclick = () => setLobbySection("bot");
 $("queueBtn").onclick = () => {
   if (!ready || !account) return;
   msg();
@@ -265,6 +441,13 @@ $("queueBtn").onclick = () => {
   const u = [...document.querySelectorAll("#units input:checked")].map(x => x.value).join("");
   if (!u) return msg("Pick at least one unit.");
   send({ type: "queue", units: u, mode: document.querySelector("#modes input:checked").value });
+};
+$("botMatchBtn").onclick = () => {
+  if (!ready || !account) return;
+  msg();
+  const u = [...document.querySelectorAll("#units input:checked")].map(x => x.value).join("");
+  if (!u) return msg("Pick at least one unit.");
+  send({ type: "bot", units: u, difficulty: $("botDifficulty").value });
 };
 $("join").onclick = () => {
   if (!ready) return msg("Not connected yet.");
@@ -290,18 +473,34 @@ function setAuthMode(mode) {
   authMode = mode;
   $("loginTab").classList.toggle("active", mode === "login");
   $("registerTab").classList.toggle("active", mode === "register");
-  $("authSubmit").textContent = mode === "login" ? "Sign in" : "Create account";
+  $("authTabs").hidden = profileSetupRequired;
+  $("authSubmit").textContent = profileSetupRequired ? "Finish profile" : mode === "login" ? "Sign in" : "Create account";
   $("password").autocomplete = authMode === "login" ? "current-password" : "new-password";
+  $("usernameLabel").hidden = authEnabled && mode === "login" && !profileSetupRequired;
+  $("emailLabel").hidden = !authEnabled || profileSetupRequired;
+  $("legacyPasswordLabel").hidden = !authEnabled || (mode !== "register" && !profileSetupRequired);
+  $("passwordLabel").hidden = profileSetupRequired;
+  $("username").required = !authEnabled || mode === "register" || profileSetupRequired;
+  $("email").required = authEnabled && !profileSetupRequired;
+  $("password").minLength = authEnabled ? 8 : 6;
   $("authMsg").textContent = "";
 }
 $("loginTab").onclick = () => setAuthMode("login");
 $("registerTab").onclick = () => setAuthMode("register");
 $("authSubmit").onclick = submitAuth;
 $("logout").onclick = async () => {
-  try { await api("/api/logout", { method: "POST", body: "{}" }); } catch {}
-  showAccount(null);
-  if (ws) ws.close();
-  reconnectAfterAuth();
+  try {
+    if (authEnabled) {
+      const { error } = await authClient.signOut();
+      if (error) throw new Error(error.message || "Sign out failed.");
+      authSessionActive = false;
+      profileSetupRequired = false;
+      setAuthMode("login");
+    } else await api("/api/logout", { method: "POST", body: "{}" });
+    showAccount(null);
+    if (ws) ws.close();
+    await reconnectAfterAuth();
+  } catch (error) { $("authMsg").textContent = error.message; }
 };
 $("accountBtn").onclick = () => {
   const open = $("accountDropdown").hidden;
@@ -335,5 +534,29 @@ $("avatarFile").onchange = () => {
   reader.readAsDataURL(file);
 };
 
-refreshAccount();
-connect();
+async function initialize() {
+  try {
+    const config = await api("/api/config");
+    authEnabled = config.authEnabled;
+    if (authEnabled) {
+      if (!config.authUrl) throw new Error("Neon Auth is enabled but its URL is missing.");
+      authClient = createAuthClient(config.authUrl);
+    }
+    setAuthMode(authMode);
+    updateSoundToggle();
+    await refreshAccount();
+    await connect();
+  } catch (error) {
+    $("conn").textContent = "Could not initialize the app.";
+    $("msg").textContent = error.message;
+  }
+}
+
+$("soundToggle").onclick = () => {
+  soundEnabled = !soundEnabled;
+  try { localStorage.setItem("vector_sound", soundEnabled ? "on" : "off"); } catch {}
+  updateSoundToggle();
+};
+
+setLobbySection("online");
+initialize();

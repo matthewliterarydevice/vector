@@ -1,0 +1,40 @@
+# Vector
+
+Vector is an AP Physics 1 head-to-head game. The Node server serves the website, hosts WebSocket matches, and stores player profiles and match history.
+
+## Run locally
+
+```sh
+npm install
+npm start
+```
+
+Open <http://localhost:3000>. Without `DATABASE_URL`, the server uses the local `accounts.json` store. If Neon variables are present in `.env.local`, the app uses Neon Postgres and Neon Auth instead.
+
+## Neon and Render
+
+The Neon project is linked to the `production` branch. `neon.ts` enables Neon Auth; Postgres is available on every Neon branch. After `neon deploy`, configure these variables in the Render service's Environment settings, using the values from the local `.env.local` file without committing that file:
+
+- `DATABASE_URL` — pooled Neon Postgres connection string
+- `NEON_AUTH_BASE_URL` — Neon Auth base URL
+- `NEON_AUTH_JWKS_URL` — Neon Auth JWKS URL
+
+Keep `.env.local` private. The app loads it automatically for local development. Render's start command is `npm start`; use Node.js 20.19 or later. Neon Auth's trusted origins must include the deployed website origin.
+
+The site can be viewed without signing in. Users must create an email-based Neon Auth account to play or manage a profile. Existing username/password sessions do not transfer to Neon Auth; users must create a Neon Auth login. If legacy profile data is imported, matching profiles are transferred only after the user proves ownership with their existing Vector password. Users can choose a different player username if their first choice is unavailable.
+
+## Optional legacy profile import
+
+Import is manual and is never run by the app. It requires `DATABASE_URL`, and refuses to overwrite a Neon account store that already contains profiles:
+
+```sh
+npm run import:accounts -- --source /absolute/path/to/accounts.json
+```
+
+## Build
+
+```sh
+npm run build
+```
+
+This bundles the browser-side Neon Auth client into the ignored `public/app.bundle.js` file and syntax-checks the server.

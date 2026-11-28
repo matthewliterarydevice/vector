@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,13 +14,16 @@
   <div>
     <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--acc)"/><path d="M8 9l8 14 8-14" fill="none" stroke="var(--accink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span class="brand">VECTOR</span><span class="tag">AP Physics 1 Head-to-Head</span>
+    <button class="sound-toggle" id="soundToggle" type="button" aria-pressed="false">Sound: On</button>
     <div class="account-menu">
       <button class="avatar-button" id="accountBtn" aria-label="Open account menu" aria-expanded="false"><span id="avatarFallback">?</span><img id="avatarImage" alt="" hidden></button>
       <div class="account-dropdown" id="accountDropdown" hidden>
         <div id="signedOutView">
-          <div class="auth-tabs"><button class="auth-tab active" id="loginTab" type="button">Sign in</button><button class="auth-tab" id="registerTab" type="button">Create account</button></div>
-          <label>Username<input id="username" maxlength="16" autocomplete="username" placeholder="Username"></label>
-          <label>Password<input id="password" type="password" minlength="6" autocomplete="current-password" placeholder="Password"></label>
+          <div class="auth-tabs" id="authTabs"><button class="auth-tab active" id="loginTab" type="button">Sign in</button><button class="auth-tab" id="registerTab" type="button">Create account</button></div>
+          <label id="usernameLabel">Username<input id="username" maxlength="16" autocomplete="username" placeholder="Username"></label>
+          <label id="emailLabel" hidden>Email<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+          <label id="legacyPasswordLabel" hidden>Existing Vector password (for profile transfer)<input id="legacyPassword" type="password" autocomplete="current-password" placeholder="Only if you already have a profile"></label>
+          <label id="passwordLabel">Password<input id="password" type="password" minlength="6" autocomplete="current-password" placeholder="Password"></label>
           <button class="btn" id="authSubmit" type="button">Sign in</button>
           <p class="msg" id="authMsg"></p>
         </div>
@@ -45,15 +48,33 @@
 
 <section id="lobby" class="card">
   <div class="online-count"><span class="online-dot"></span><strong id="onlineCount">0</strong> players online</div>
+  <div class="lobby-tabs" role="tablist" aria-label="Match type">
+    <button id="onlineTab" class="lobby-tab active" type="button" role="tab" aria-selected="true" aria-controls="onlineSection">Online match</button>
+    <button id="botTab" class="lobby-tab" type="button" role="tab" aria-selected="false" aria-controls="botSection">Play a bot</button>
+  </div>
   <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Subjects you’re willing to play (each match uses one subject)</p><div class="chips" id="units"></div>
-  <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Mode</p><div class="chips" id="modes"></div>
-  <p class="ranked-rating-info" id="rankedRatingInfo" aria-live="polite" hidden></p>
-  <button class="btn" id="queueBtn" disabled>Find a quick match</button>
-  <p class="queue-status" id="queueStatus" aria-live="polite"></p>
-  <div class="private-match">
-    <button class="btn ghost" id="create" disabled>Create a private match</button>
-    <p style="text-align:center;color:var(--mute);margin:12px 0 4px">or join with a friend’s code</p>
-    <div class="row"><input id="joinCode" maxlength="4" placeholder="CODE" style="text-transform:uppercase;margin:0"><button class="btn ghost" id="join" style="margin:0" disabled>Join</button></div>
+  <section id="onlineSection" role="tabpanel" aria-labelledby="onlineTab">
+    <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Mode</p><div class="chips" id="modes"></div>
+    <p class="ranked-rating-info" id="rankedRatingInfo" aria-live="polite" hidden></p>
+    <button class="btn" id="queueBtn" disabled>Find a quick match</button>
+    <p class="queue-status" id="queueStatus" aria-live="polite"></p>
+    <div class="private-match">
+      <button class="btn ghost" id="create" disabled>Create a private match</button>
+      <p style="text-align:center;color:var(--mute);margin:12px 0 4px">or join with a friend’s code</p>
+      <div class="row"><input id="joinCode" maxlength="4" placeholder="CODE" style="text-transform:uppercase;margin:0"><button class="btn ghost" id="join" style="margin:0" disabled>Join</button></div>
+    </div>
+  </section>
+  <section id="botSection" role="tabpanel" aria-labelledby="botTab" hidden>
+    <div class="bot-match">
+      <label for="botDifficulty">Bot difficulty</label>
+      <select id="botDifficulty" class="bot-difficulty">
+        <option value="easy">Easy</option>
+        <option value="medium" selected>Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+      <button class="btn" id="botMatchBtn" disabled>Play against a bot</button>
+      <p class="bot-note">Casual match · bot games don't affect Elo</p>
+    </div>
   </div>
   <p class="msg" id="msg"></p>
   <p style="color:var(--mute);font-size:13px;margin:8px 0 0" id="conn">Connecting…</p>
@@ -69,9 +90,9 @@
 <section id="matchup" class="card matchup" hidden>
   <p class="matchup-mode" id="matchMode"></p>
   <div class="matchup-players">
-    <div class="matchup-player"><div class="matchup-avatar"><span id="matchHostFallback"></span><img id="matchHostAvatar" alt="" hidden></div><span>Player 1</span><strong id="matchHost"></strong><small>Ranked Elo</small><b id="matchHostElo"></b></div>
+    <div class="matchup-player"><div class="matchup-avatar"><span id="matchHostFallback"></span><img id="matchHostAvatar" alt="" hidden></div><span>Player 1</span><strong id="matchHost"></strong><small id="matchHostRatingLabel">Ranked Elo</small><b id="matchHostElo"></b></div>
     <span class="versus">VS</span>
-    <div class="matchup-player"><div class="matchup-avatar"><span id="matchGuestFallback"></span><img id="matchGuestAvatar" alt="" hidden></div><span>Player 2</span><strong id="matchGuest"></strong><small>Ranked Elo</small><b id="matchGuestElo"></b></div>
+    <div class="matchup-player"><div class="matchup-avatar"><span id="matchGuestFallback"></span><img id="matchGuestAvatar" alt="" hidden></div><span>Player 2</span><strong id="matchGuest"></strong><small id="matchGuestRatingLabel">Ranked Elo</small><b id="matchGuestElo"></b></div>
   </div>
   <div class="match-countdown" id="matchCountdown">5</div>
   <p class="matchup-copy">Match starts in</p>
@@ -91,6 +112,6 @@
 </main>
 <footer class="foot">Vector. AP Physics 1 head-to-head practice. Not affiliated with or endorsed by College Board.</footer>
 
-<script src="app.js"></script>
+<script src="app.bundle.js"></script>
 </body>
 </html>

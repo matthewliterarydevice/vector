@@ -5,28 +5,123 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
+require("dotenv").config({ path: path.join(__dirname, ".env.local") });
+require("dotenv").config();
+const { Pool } = require("pg");
+const { createRemoteJWKSet, jwtVerify } = require("jose");
 
 const bank = JSON.parse(fs.readFileSync(path.join(__dirname, "questions.json"), "utf8"));
 const PUB = path.join(__dirname, "public");
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
 const REVEAL_MS = 4500;
-const DATA_FILE = path.join(__dirname, "accounts.json");
+const DATABASE_URL = process.env.DATABASE_URL;
+const NEON_AUTH_BASE_URL = process.env.NEON_AUTH_BASE_URL;
+const NEON_AUTH_JWKS_URL = process.env.NEON_AUTH_JWKS_URL;
+if (Boolean(NEON_AUTH_BASE_URL) !== Boolean(NEON_AUTH_JWKS_URL)) {
+  throw new Error("Both NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL are required to enable Neon Auth.");
+}
+const neonAuthEnabled = Boolean(NEON_AUTH_BASE_URL && NEON_AUTH_JWKS_URL);
+const authJwks = neonAuthEnabled ? createRemoteJWKSet(new URL(NEON_AUTH_JWKS_URL)) : null;
+const NEON_AUTH_ISSUER = neonAuthEnabled ? new URL(NEON_AUTH_BASE_URL).origin : null;
+if (neonAuthEnabled && !DATABASE_URL) {
+  throw new Error("DATABASE_URL is required when Neon Auth is enabled.");
+}
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : __dirname;
+if (!DATABASE_URL && (!fs.existsSync(DATA_DIR) || !fs.statSync(DATA_DIR).isDirectory())) {
+  throw new Error(`Account data directory does not exist: ${DATA_DIR}`);
+}
+const DATA_FILE = path.join(DATA_DIR, "accounts.json");
+const LEGACY_DATA_FILE = path.join(__dirname, "accounts.json");
+if (!DATABASE_URL && process.env.DATA_DIR && DATA_FILE !== LEGACY_DATA_FILE && !fs.existsSync(DATA_FILE) && fs.existsSync(LEGACY_DATA_FILE)) {
+  throw new Error(`Copy existing account data from ${LEGACY_DATA_FILE} to ${DATA_FILE} before setting DATA_DIR.`);
+}
+const ACCOUNT_TABLE = "vector_account_state";
+const pool = DATABASE_URL
+  ? new Pool({ connectionString: DATABASE_URL, max: 5, idleTimeoutMillis: 10000, connectionTimeoutMillis: 10000 })
+  : null;
 const sessions = new Map();
 const MODES = { casual: "Casual", ranked: "Ranked" };
 const MODE_LEVELS = { casual: ["e", "h"], ranked: ["h", "a"] };
+const BOT_DIFFICULTIES = {
+  easy: { label: "Easy", accuracy: 0.45, minDelay: 6000, maxDelay: 10000 },
+  medium: { label: "Medium", accuracy: 0.7, minDelay: 3500, maxDelay: 6500 },
+  hard: { label: "Hard", accuracy: 0.9, minDelay: 1500, maxDelay: 3500 },
+};
 const DEFAULT_STATS = { games: 0, wins: 0, losses: 0, draws: 0, rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000 };
 
-function readAccounts() {
+function readLocalAccounts() {
   if (!fs.existsSync(DATA_FILE)) return { users: {} };
   try { return JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); }
-  catch { return { users: {} }; }
+  catch (error) { throw new Error(`Failed to read account data from ${DATA_FILE}.`, { cause: error }); }
 }
 
-function writeAccounts(db) {
+function writeLocalAccounts(db) {
   const tmp = DATA_FILE + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
   fs.renameSync(tmp, DATA_FILE);
 }
+
+async function readAccounts() {
+  if (!pool) return readLocalAccounts();
+  const result = await pool.query(`SELECT data FROM ${ACCOUNT_TABLE} WHERE id = TRUE`);
+  if (!result.rows.length) throw new Error("Neon account storage has not been initialized.");
+  return result.rows[0].data;
+}
+
+const NO_ACCOUNT_WRITE = Symbol("no account write");
+
+async function updateAccounts(update) {
+  if (!pool) {
+    const db = readLocalAccounts();
+    const result = update(db);
+    if (result !== NO_ACCOUNT_WRITE) writeLocalAccounts(db);
+    return result === NO_ACCOUNT_WRITE ? null : result;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(`SELECT data FROM ${ACCOUNT_TABLE} WHERE id = TRUE FOR UPDATE`);
+    if (!result.rows.length) throw new Error("Neon account storage has not been initialized.");
+    const db = result.rows[0].data;
+    const value = update(db);
+    if (value === NO_ACCOUNT_WRITE) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    await client.query(`UPDATE ${ACCOUNT_TABLE} SET data = $1 WHERE id = TRUE`, [JSON.stringify(db)]);
+    await client.query("COMMIT");
+    return value;
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      throw new AggregateError([error, rollbackError], "Account update failed and its transaction could not be rolled back.");
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function initializeStorage() {
+  if (!pool) {
+    readLocalAccounts();
+    return;
+  }
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS ${ACCOUNT_TABLE} (
+      id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
+      data JSONB NOT NULL
+    )
+  `);
+  await pool.query(
+    `INSERT INTO ${ACCOUNT_TABLE} (id, data) VALUES (TRUE, $1::jsonb) ON CONFLICT (id) DO NOTHING`,
+    [JSON.stringify({ users: {} })],
+  );
+}
+
+if (pool) pool.on("error", error => console.error("Neon account storage connection error:", error));
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -55,6 +150,18 @@ function publicUser(user) {
   };
 }
 
+function isInvalidAuthToken(error) {
+  return [
+    "ERR_JWT_EXPIRED",
+    "ERR_JWS_SIGNATURE_VERIFICATION_FAILED",
+    "ERR_JWT_CLAIM_VALIDATION_FAILED",
+    "ERR_JWS_INVALID",
+    "ERR_JWT_INVALID",
+    "ERR_JOSE_ALG_NOT_ALLOWED",
+    "ERR_JWKS_NO_MATCHING_KEY",
+  ].includes(error.code);
+}
+
 function parseCookies(req) {
   return Object.fromEntries(String(req.headers.cookie || "").split(";").filter(Boolean).map(part => {
     const i = part.indexOf("=");
@@ -62,10 +169,52 @@ function parseCookies(req) {
   }));
 }
 
-function sessionUser(req) {
+async function sessionUser(req) {
+  if (neonAuthEnabled) {
+    const token = String(req.headers.authorization || "").match(/^Bearer (.+)$/i)?.[1];
+    if (!token) return null;
+    try {
+      const { payload } = await jwtVerify(token, authJwks, {
+        issuer: NEON_AUTH_ISSUER,
+        audience: NEON_AUTH_ISSUER,
+        algorithms: ["EdDSA"],
+      });
+      if (typeof payload.sub !== "string") return null;
+      const db = await readAccounts();
+      return db.users[payload.sub] || null;
+    } catch (error) {
+      if (isInvalidAuthToken(error)) return null;
+      throw error;
+    }
+  }
   const token = parseCookies(req).vector_session;
   const id = token && sessions.get(token);
-  return id ? readAccounts().users[id] : null;
+  if (!id) return null;
+  const db = await readAccounts();
+  return db.users[id] || null;
+}
+
+async function authSubjectFromToken(token) {
+  if (!neonAuthEnabled || !token) return null;
+  try {
+    const { payload } = await jwtVerify(token, authJwks, {
+      issuer: NEON_AUTH_ISSUER,
+      audience: NEON_AUTH_ISSUER,
+      algorithms: ["EdDSA"],
+    });
+    return typeof payload.sub === "string" ? payload.sub : null;
+  } catch (error) {
+    if (isInvalidAuthToken(error)) return null;
+    throw error;
+  }
+}
+
+function accountRequestError(res, error) {
+  if (error.message === "Invalid JSON" || error.message === "Request too large") {
+    return json(res, 400, { error: error.message });
+  }
+  console.error("Account request failed:", error);
+  return json(res, 503, { error: "Account storage is unavailable. Try again shortly." });
 }
 
 function cookieHeaders(extra = {}) {
@@ -93,82 +242,146 @@ function readBody(req) {
   });
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
+  if (url.pathname === "/api/config" && req.method === "GET") {
+    return json(res, 200, { authEnabled: neonAuthEnabled, authUrl: neonAuthEnabled ? NEON_AUTH_BASE_URL : null });
+  }
   if (url.pathname === "/api/register" && req.method === "POST") {
-    readBody(req).then(body => {
+    if (neonAuthEnabled) return json(res, 404, { error: "Use Neon Auth to create an account." });
+    readBody(req).then(async body => {
       const username = String(body.username || "").trim().slice(0, 16);
       const password = String(body.password || "");
       if (!/^[A-Za-z0-9_-]{3,16}$/.test(username)) return json(res, 400, { error: "Username must be 3-16 letters, numbers, _ or -." });
       if (password.length < 6) return json(res, 400, { error: "Password must be at least 6 characters." });
-      const db = readAccounts();
-      if (Object.values(db.users).some(user => user.username.toLowerCase() === username.toLowerCase())) {
-        return json(res, 409, { error: "That username is already taken." });
-      }
       const id = crypto.randomUUID();
       const user = { id, username, passwordHash: hashPassword(password), stats: { ...DEFAULT_STATS } };
-      db.users[id] = user;
-      writeAccounts(db);
+      const saved = await updateAccounts(db => {
+        if (Object.values(db.users).some(candidate => candidate.username.toLowerCase() === username.toLowerCase())) {
+          return NO_ACCOUNT_WRITE;
+        }
+        db.users[id] = user;
+        return user;
+      });
+      if (!saved) return json(res, 409, { error: "That username is already taken." });
       const token = crypto.randomBytes(32).toString("hex");
       sessions.set(token, id);
       res.writeHead(200, cookieHeaders({ "Set-Cookie": `vector_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000` }));
       res.end(JSON.stringify({ user: publicUser(user) }));
-    }).catch(error => json(res, 400, { error: error.message }));
+    }).catch(error => accountRequestError(res, error));
     return;
   }
 
   if (url.pathname === "/api/login" && req.method === "POST") {
-    readBody(req).then(body => {
+    if (neonAuthEnabled) return json(res, 404, { error: "Use Neon Auth to sign in." });
+    readBody(req).then(async body => {
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
-      const db = readAccounts();
+      const db = await readAccounts();
       const user = Object.values(db.users).find(candidate => candidate.username.toLowerCase() === username.toLowerCase());
       if (!user || !verifyPassword(password, user.passwordHash)) return json(res, 401, { error: "Invalid username or password." });
       const token = crypto.randomBytes(32).toString("hex");
       sessions.set(token, user.id);
       res.writeHead(200, cookieHeaders({ "Set-Cookie": `vector_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000` }));
       res.end(JSON.stringify({ user: publicUser(user) }));
-    }).catch(error => json(res, 400, { error: error.message }));
+    }).catch(error => accountRequestError(res, error));
     return;
   }
 
   if (url.pathname === "/api/me" && req.method === "GET") {
-    const user = sessionUser(req);
-    return json(res, user ? 200 : 401, user ? { user: publicUser(user) } : { error: "Not signed in." });
+    try {
+      const user = await sessionUser(req);
+      if (user) return json(res, 200, { user: publicUser(user) });
+      if (neonAuthEnabled) {
+        const token = String(req.headers.authorization || "").match(/^Bearer (.+)$/i)?.[1];
+        if (await authSubjectFromToken(token)) {
+          return json(res, 404, { error: "Complete your player profile to continue." });
+        }
+      }
+      return json(res, 401, { error: "Not signed in." });
+    } catch (error) { return accountRequestError(res, error); }
+  }
+
+  if (url.pathname === "/api/profile/claim" && req.method === "POST" && neonAuthEnabled) {
+    try {
+      const body = await readBody(req);
+      const subject = await authSubjectFromToken(String(req.headers.authorization || "").match(/^Bearer (.+)$/i)?.[1]);
+      if (!subject) return json(res, 401, { error: "Sign in to create your profile." });
+      const username = String(body.username || "").trim().slice(0, 16);
+      if (!/^[A-Za-z0-9_-]{3,16}$/.test(username)) {
+        return json(res, 400, { error: "Username must be 3-16 letters, numbers, _ or -." });
+      }
+      let claimError = null;
+      let existingUser = null;
+      const saved = await updateAccounts(db => {
+        const existing = db.users[subject];
+        if (existing) {
+          if (existing.username.toLowerCase() === username.toLowerCase()) existingUser = existing;
+          return NO_ACCOUNT_WRITE;
+        }
+        const prior = Object.values(db.users).find(candidate => candidate.username.toLowerCase() === username.toLowerCase());
+        if (prior?.passwordHash) {
+          if (!verifyPassword(String(body.legacyPassword || ""), prior.passwordHash)) {
+            claimError = "That profile already exists. Enter its old password to transfer its stats.";
+            return NO_ACCOUNT_WRITE;
+          }
+          const migrated = { ...prior, id: subject };
+          delete migrated.passwordHash;
+          delete db.users[prior.id];
+          db.users[subject] = migrated;
+          return migrated;
+        }
+        if (prior) return NO_ACCOUNT_WRITE;
+        const created = { id: subject, username, stats: { ...DEFAULT_STATS } };
+        db.users[subject] = created;
+        return created;
+      });
+      if (claimError) return json(res, 403, { error: claimError });
+      if (!saved && !existingUser) return json(res, 409, { error: "That username is taken or differs from your existing profile." });
+      const user = saved || existingUser;
+      return json(res, 200, { user: publicUser(user) });
+    } catch (error) { return accountRequestError(res, error); }
   }
 
   if (url.pathname.startsWith("/api/profiles/") && req.method === "GET") {
     let username;
     try { username = decodeURIComponent(url.pathname.slice("/api/profiles/".length)); }
     catch { return json(res, 400, { error: "Invalid profile name." }); }
-    const db = readAccounts();
-    const user = Object.values(db.users).find(candidate => candidate.username.toLowerCase() === username.toLowerCase());
-    if (!user) return json(res, 404, { error: "Profile not found." });
-    return json(res, 200, {
-      user: {
-        ...publicUser(user),
-        history: Array.isArray(user.history) ? user.history : [],
-      },
-    });
+    try {
+      const db = await readAccounts();
+      const user = Object.values(db.users).find(candidate => candidate.username.toLowerCase() === username.toLowerCase());
+      if (!user) return json(res, 404, { error: "Profile not found." });
+      return json(res, 200, {
+        user: {
+          ...publicUser(user),
+          history: Array.isArray(user.history) ? user.history : [],
+        },
+      });
+    } catch (error) { return accountRequestError(res, error); }
   }
 
   if (url.pathname === "/api/profile/avatar" && req.method === "PUT") {
-    readBody(req).then(body => {
-      const user = sessionUser(req);
+    (async () => {
+      const body = await readBody(req);
+      const user = await sessionUser(req);
       if (!user) return json(res, 401, { error: "Sign in to edit your profile." });
       const avatar = typeof body.avatar === "string" ? body.avatar : null;
       if (avatar && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(avatar)) {
         return json(res, 400, { error: "Choose a PNG, JPEG, or WebP image." });
       }
-      const db = readAccounts();
-      db.users[user.id].avatar = avatar;
-      writeAccounts(db);
-      json(res, 200, { user: publicUser(db.users[user.id]) });
-    }).catch(error => json(res, 400, { error: error.message }));
+      const updated = await updateAccounts(db => {
+        if (!db.users[user.id]) return NO_ACCOUNT_WRITE;
+        db.users[user.id].avatar = avatar;
+        return db.users[user.id];
+      });
+      if (!updated) return json(res, 404, { error: "Profile not found." });
+      return json(res, 200, { user: publicUser(updated) });
+    })().catch(error => accountRequestError(res, error));
     return;
   }
 
   if (url.pathname === "/api/logout" && req.method === "POST") {
+    if (neonAuthEnabled) return json(res, 200, { ok: true });
     const token = parseCookies(req).vector_session;
     if (token) sessions.delete(token);
     res.writeHead(200, cookieHeaders({ "Set-Cookie": "vector_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0" }));
@@ -188,7 +401,10 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({
+  server,
+  handleProtocols: protocols => protocols.has("vector") ? "vector" : false,
+});
 const rooms = new Map();
 const matchmakingQueue = [];
 
@@ -424,6 +640,24 @@ const frqVariants = {
   },
 };
 
+function scheduleBotAnswer(r) {
+  const difficulty = BOT_DIFFICULTIES[r.botDifficulty];
+  const delay = randInt(difficulty.minDelay, difficulty.maxDelay);
+  r.botTimer = setTimeout(() => {
+    if (rooms.get(r.code) !== r || r.phase !== "q") return;
+    const it = r.items[r.round], question = entry(it);
+    let answer;
+    if (Math.random() < difficulty.accuracy) answer = question.answer;
+    else if (it.t === "m") {
+      answer = randChoice(question.choices.map((_, index) => index).filter(index => index !== question.answer));
+    } else {
+      const offset = Math.max(1, Math.abs(question.answer) * randChoice([0.1, 0.2, 0.35, 0.5]));
+      answer = question.answer + (Math.random() < 0.5 ? -offset : offset);
+    }
+    onAnswer(r, "guest", answer);
+  }, delay);
+}
+
 function instantiateQuestion(it) {
   const source = it.t === "m" ? bank.mc[it.i] : bank.frq[it.i];
   let question;
@@ -470,16 +704,18 @@ function startRound(r) {
     tiebreaker: r.round >= r.mainTotal, subject: bank.units[r.units],
     ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
   });
+  if (r.bot) scheduleBotAnswer(r);
 }
 
 function endRound(r, winner, ms) {
+  clearTimeout(r.botTimer);
   r.phase = "reveal";
   if (winner) r.scores[winner]++;
   const it = r.items[r.round], b = entry(it);
   both(r, {
     type: "reveal", t: it.t, winner, ms, answer: b.answer, unit: b.unitLabel || null, scores: r.scores,
   });
-  r.timer = setTimeout(() => {
+  r.timer = setTimeout(async () => {
     r.round++;
     if (r.round === r.mainTotal && r.scores.host === r.scores.guest) {
       const candidates = pick(r.units, r.mode);
@@ -488,67 +724,74 @@ function endRound(r, winner, ms) {
     }
     if (r.round >= r.items.length) {
       r.phase = "done";
-      recordMatchResult(r);
-      both(r, { type: "end", scores: r.scores });
+      let historySaved = true;
+      try {
+        await recordMatchResult(r);
+      } catch (error) {
+        historySaved = false;
+        console.error("Failed to save match result:", error);
+      }
+      both(r, { type: "end", scores: r.scores, historySaved });
       rooms.delete(r.code);
-      [r.players.host.ws, r.players.guest.ws].forEach(w => { w.room = null; });
+      [r.players.host.ws, r.players.guest.ws].forEach(w => { if (w) w.room = null; });
     } else startRound(r);
   }, REVEAL_MS);
 }
 
-function recordMatchResult(r) {
+async function recordMatchResult(r) {
   if (!r.players.guest) return;
-  const db = readAccounts();
-  const users = {};
-  const outcomes = {};
-  const ratingChanges = { host: null, guest: null };
-  for (const role of ["host", "guest"]) {
-    const player = r.players[role];
-    users[role] = player && player.accountId ? db.users[player.accountId] : null;
-    if (users[role]) users[role].stats = userStats(users[role]);
-    const won = (role === "host" && r.scores.host > r.scores.guest) || (role === "guest" && r.scores.guest > r.scores.host);
-    const lost = (role === "host" && r.scores.host < r.scores.guest) || (role === "guest" && r.scores.guest < r.scores.host);
-    outcomes[role] = won ? "win" : lost ? "loss" : "draw";
-  }
-
-  if (r.mode === "ranked" && users.host && users.guest) {
-    const hostRating = users.host.stats.rating;
-    const guestRating = users.guest.stats.rating;
-    const hostScore = outcomes.host === "win" ? 1 : outcomes.host === "draw" ? 0.5 : 0;
-    const expectedHost = 1 / (1 + 10 ** ((guestRating - hostRating) / 400));
-    ratingChanges.host = Math.round(32 * (hostScore - expectedHost));
-    ratingChanges.guest = -ratingChanges.host;
-  }
-
-  for (const role of ["host", "guest"]) {
-    const user = users[role];
-    if (!user) continue;
-    const opponent = r.players[other(role)];
-    const result = outcomes[role];
-    user.stats.games++;
-    if (result === "draw") user.stats.draws++;
-    else if (result === "win") user.stats.wins++;
-    else user.stats.losses++;
-    if (r.mode === "ranked") {
-      user.stats.rankedGames++;
-      if (result === "draw") user.stats.rankedDraws++;
-      else if (result === "win") user.stats.rankedWins++;
-      else user.stats.rankedLosses++;
-      if (ratingChanges[role] != null) user.stats.rating += ratingChanges[role];
+  await updateAccounts(db => {
+    const users = {};
+    const outcomes = {};
+    const ratingChanges = { host: null, guest: null };
+    for (const role of ["host", "guest"]) {
+      const player = r.players[role];
+      users[role] = player && player.accountId ? db.users[player.accountId] : null;
+      if (users[role]) users[role].stats = userStats(users[role]);
+      const won = (role === "host" && r.scores.host > r.scores.guest) || (role === "guest" && r.scores.guest > r.scores.host);
+      const lost = (role === "host" && r.scores.host < r.scores.guest) || (role === "guest" && r.scores.guest < r.scores.host);
+      outcomes[role] = won ? "win" : lost ? "loss" : "draw";
     }
-    user.history = Array.isArray(user.history) ? user.history : [];
-    user.history.unshift({
-      playedAt: new Date().toISOString(),
-      mode: r.mode,
-      opponent: opponent.name,
-      opponentUsername: opponent.accountId && db.users[opponent.accountId] ? db.users[opponent.accountId].username : null,
-      score: r.scores[role],
-      opponentScore: r.scores[other(role)],
-      result,
-      ratingChange: ratingChanges[role],
-    });
-  }
-  if (users.host || users.guest) writeAccounts(db);
+
+    if (r.mode === "ranked" && users.host && users.guest) {
+      const hostRating = users.host.stats.rating;
+      const guestRating = users.guest.stats.rating;
+      const hostScore = outcomes.host === "win" ? 1 : outcomes.host === "draw" ? 0.5 : 0;
+      const expectedHost = 1 / (1 + 10 ** ((guestRating - hostRating) / 400));
+      ratingChanges.host = Math.round(32 * (hostScore - expectedHost));
+      ratingChanges.guest = -ratingChanges.host;
+    }
+
+    for (const role of ["host", "guest"]) {
+      const user = users[role];
+      if (!user) continue;
+      const opponent = r.players[other(role)];
+      const result = outcomes[role];
+      user.stats.games++;
+      if (result === "draw") user.stats.draws++;
+      else if (result === "win") user.stats.wins++;
+      else user.stats.losses++;
+      if (r.mode === "ranked") {
+        user.stats.rankedGames++;
+        if (result === "draw") user.stats.rankedDraws++;
+        else if (result === "win") user.stats.rankedWins++;
+        else user.stats.rankedLosses++;
+        if (ratingChanges[role] != null) user.stats.rating += ratingChanges[role];
+      }
+      user.history = Array.isArray(user.history) ? user.history : [];
+      user.history.unshift({
+        playedAt: new Date().toISOString(),
+        mode: r.mode,
+        opponent: opponent.name,
+        opponentUsername: opponent.accountId && db.users[opponent.accountId] ? db.users[opponent.accountId].username : null,
+        score: r.scores[role],
+        opponentScore: r.scores[other(role)],
+        result,
+        ratingChange: ratingChanges[role],
+      });
+    }
+    return users.host || users.guest ? true : NO_ACCOUNT_WRITE;
+  });
 }
 
 function onAnswer(r, role, v) {
@@ -573,35 +816,48 @@ function newCode() {
 function makeRoom(units, mode, host, guest = null) {
   const r = {
     code: newCode(), units, mode, items: pick(units, mode).map(instantiateQuestion), mainTotal: 4, round: 0, phase: guest ? "q" : "lobby",
+    bot: Boolean(guest && guest.isBot), botDifficulty: guest && guest.difficulty,
     scores: { host: 0, guest: 0 }, locked: {}, players: { host, guest },
   };
   rooms.set(r.code, r);
   host.ws.room = r; host.ws.role = "host"; host.ws.queued = false;
-  if (guest) { guest.ws.room = r; guest.ws.role = "guest"; guest.ws.queued = false; }
+  if (guest && guest.ws) { guest.ws.room = r; guest.ws.role = "guest"; guest.ws.queued = false; }
   return r;
 }
 
-function startMatch(r) {
+async function startMatch(r) {
   const names = { host: r.players.host.name, guest: r.players.guest.name };
-  const db = readAccounts();
+  const db = await readAccounts();
   const ratings = {
     host: db.users[r.players.host.accountId] ? userStats(db.users[r.players.host.accountId]).rating : 1000,
-    guest: db.users[r.players.guest.accountId] ? userStats(db.users[r.players.guest.accountId]).rating : 1000,
+    guest: r.bot ? null : db.users[r.players.guest.accountId] ? userStats(db.users[r.players.guest.accountId]).rating : 1000,
   };
   const avatars = {
     host: db.users[r.players.host.accountId]?.avatar || null,
-    guest: db.users[r.players.guest.accountId]?.avatar || null,
+    guest: r.bot ? null : db.users[r.players.guest.accountId]?.avatar || null,
   };
+  const bot = r.bot ? { difficulty: r.botDifficulty, label: BOT_DIFFICULTIES[r.botDifficulty].label } : null;
   const startsAt = Date.now() + 5000;
   r.phase = "countdown";
-  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, startsAt });
-  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, startsAt });
+  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, bot, startsAt });
+  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, bot, startsAt });
   r.timer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "countdown") return;
     send(r.players.host.ws, { type: "start", names, role: "host" });
     send(r.players.guest.ws, { type: "start", names, role: "guest" });
     startRound(r);
   }, 5000);
+}
+
+function startMatchSafely(r) {
+  startMatch(r).catch(error => {
+    console.error("Failed to start match:", error);
+    both(r, { type: "error", message: "Match could not start because account storage is unavailable." });
+    rooms.delete(r.code);
+    [r.players.host.ws, r.players.guest && r.players.guest.ws].forEach(playerSocket => {
+      if (playerSocket) playerSocket.room = null;
+    });
+  });
 }
 
 function leaveQueue(ws) {
@@ -629,7 +885,7 @@ function matchQueuedPlayers() {
       const r = makeRoom(chooseSubject(sharedUnits), host.mode,
         { ws: host.ws, name: host.ws.account.username, accountId: host.ws.account.id },
         { ws: guest.ws, name: guest.ws.account.username, accountId: guest.ws.account.id });
-      startMatch(r);
+      startMatchSafely(r);
       return true;
     }
   }
@@ -637,9 +893,20 @@ function matchQueuedPlayers() {
 }
 
 wss.on("connection", (ws, req) => {
-  const token = parseCookies(req).vector_session;
-  const accountId = token ? sessions.get(token) : null;
-  const db = readAccounts();
+  initializeSocket(ws, req).catch(error => {
+    console.error("Failed to initialize WebSocket connection:", error);
+    ws.close(1011, "Account storage is unavailable.");
+  });
+});
+
+async function initializeSocket(ws, req) {
+  const offeredProtocols = String(req.headers["sec-websocket-protocol"] || "").split(",").map(value => value.trim());
+  const authProtocol = offeredProtocols.find(value => value.startsWith("auth."));
+  const token = neonAuthEnabled ? authProtocol?.slice("auth.".length) : parseCookies(req).vector_session;
+  const accountId = neonAuthEnabled
+    ? await authSubjectFromToken(token)
+    : token ? sessions.get(token) : null;
+  const db = await readAccounts();
   const account = accountId ? db.users[accountId] : null;
   ws.account = account ? { id: account.id, username: account.username } : null;
   ws.isAlive = true;
@@ -669,6 +936,22 @@ wss.on("connection", (ws, req) => {
       return;
     }
 
+    if (m.type === "bot" && !ws.room) {
+      if (!ws.account) return send(ws, { type: "error", message: "Sign in to play a bot match." });
+      if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before starting a bot match." });
+      const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
+      if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
+      const difficulty = BOT_DIFFICULTIES[m.difficulty] ? m.difficulty : null;
+      if (!difficulty) return send(ws, { type: "error", message: "Choose a bot difficulty." });
+      const unit = chooseSubject(units);
+      const botName = `Vector Bot (${BOT_DIFFICULTIES[difficulty].label})`;
+      const r = makeRoom(unit, "casual",
+        { ws, name: ws.account.username, accountId: ws.account.id },
+        { ws: null, name: botName, accountId: null, isBot: true, difficulty });
+      startMatchSafely(r);
+      return;
+    }
+
     if (m.type === "create" && !ws.room) {
       if (!ws.account) return send(ws, { type: "error", message: "Sign in to create a match." });
       if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before creating a private match." });
@@ -689,7 +972,7 @@ wss.on("connection", (ws, req) => {
       if (r.players.host.accountId === ws.account.id) return send(ws, { type: "error", message: "Join with a different account." });
       r.players.guest = { ws, name, accountId: ws.account && ws.account.id };
       ws.room = r; ws.role = "guest";
-      startMatch(r);
+      startMatchSafely(r);
     }
 
     else if (m.type === "answer" && ws.room) onAnswer(ws.room, ws.role, m.value);
@@ -701,11 +984,12 @@ wss.on("connection", (ws, req) => {
     const r = ws.room;
     if (!r) return;
     clearTimeout(r.timer);
+    clearTimeout(r.botTimer);
     rooms.delete(r.code);
     const o = r.players[other(ws.role)];
-    if (o) { send(o.ws, { type: "left" }); o.ws.room = null; }
+    if (o && o.ws) { send(o.ws, { type: "left" }); o.ws.room = null; }
   });
-});
+}
 
 // Drop dead connections (also keeps hosted proxies from idling the socket).
 setInterval(() => {
@@ -716,4 +1000,9 @@ setInterval(() => {
 }, 30000);
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log("Vector running on http://localhost:" + PORT));
+initializeStorage()
+  .then(() => server.listen(PORT, () => console.log("Vector running on http://localhost:" + PORT)))
+  .catch(error => {
+    console.error("Failed to initialize account storage:", error);
+    process.exitCode = 1;
+  });

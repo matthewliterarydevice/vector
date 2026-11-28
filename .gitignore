@@ -1,2 +1,7 @@
 node_modules/
 accounts.json
+.neon
+.env
+.env.local
+.env.*.local
+public/app.bundle.js

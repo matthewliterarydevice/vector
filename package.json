@@ -3,7 +3,23 @@
   "version": "1.0.0",
   "description": "AP Physics 1 head-to-head quiz with a WebSocket game server",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "ws": "^8.18.0" }
+  "scripts": {
+    "build": "esbuild public/app.js --bundle --platform=browser --target=es2020 --outfile=public/app.bundle.js && node --check server.js",
+    "start": "npm run build && node server.js",
+    "import:accounts": "node scripts/import-accounts-to-neon.js"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "dependencies": {
+    "@neon/auth": "^0.8.2",
+    "@neon/config": "^1.14.8",
+    "dotenv": "^18.0.10",
+    "jose": "^5.10.0",
+    "pg": "^8.16.3",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
 }
