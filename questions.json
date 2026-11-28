@@ -1372,6 +1372,62 @@
       "answer": 6,
       "unitLabel": "m/s",
       "tolerance": 0.02
+    },
+    {
+      "unit": "F",
+      "diff": "e",
+      "q": "A 2 kg box is pushed horizontally with a 10 N force across a level floor. Kinetic friction is 5 N. What is the box's acceleration?",
+      "answer": 2.5,
+      "unitLabel": "m/s²",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "E",
+      "diff": "e",
+      "q": "A 2 kg object is lifted 3 m vertically near Earth's surface. What is its increase in gravitational potential energy? (g = 10 m/s²)",
+      "answer": 60,
+      "unitLabel": "J",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "P",
+      "diff": "e",
+      "q": "A 2 kg cart moving at 3 m/s collides with a stationary 1 kg cart, and they stick together. What is their speed immediately after the collision?",
+      "answer": 2,
+      "unitLabel": "m/s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "R",
+      "diff": "e",
+      "q": "A 4 N force acts perpendicular to a wrench 0.5 m from its pivot. What is the magnitude of the torque about the pivot?",
+      "answer": 2,
+      "unitLabel": "N·m",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "O",
+      "diff": "e",
+      "q": "A 1 kg mass is attached to a spring with spring constant 100 N/m. What is the period of oscillation? (Use π = 3.14.)",
+      "answer": 0.628,
+      "unitLabel": "s",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "C",
+      "diff": "e",
+      "q": "A 6 Ω resistor is connected across a 12 V ideal battery. What current flows through the resistor?",
+      "answer": 2,
+      "unitLabel": "A",
+      "tolerance": 0.02
+    },
+    {
+      "unit": "W",
+      "diff": "e",
+      "q": "A 2 m string fixed at both ends has a wave speed of 20 m/s. What is the frequency of its fundamental mode?",
+      "answer": 5,
+      "unitLabel": "Hz",
+      "tolerance": 0.02
     }
   ]
 }

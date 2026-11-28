@@ -11,6 +11,8 @@ npm start
 
 Open <http://localhost:3000>. Without `DATABASE_URL`, the server uses the local `accounts.json` store. If Neon variables are present in `.env.local`, the app uses Neon Postgres and Neon Auth instead.
 
+Matches use distinct questions, including the tiebreaker, and the results screen lets players review each question, their answer, and the correct answer.
+
 ## Neon and Render
 
 The Neon project is linked to the `production` branch. `neon.ts` enables Neon Auth; Postgres is available on every Neon branch. After `neon deploy`, configure these variables in the Render service's Environment settings, using the values from the local `.env.local` file without committing that file:

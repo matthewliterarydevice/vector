@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 let ws, role = null, names = {}, units = {}, modes = {}, mine = null, t0 = 0, timer = null, ready = false;
 let account = null, authMode = "login", queued = false, countdownTimer = null;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
+let reviewQuestions = [], currentReviewQuestion = null;
 let soundEnabled = true;
 try { soundEnabled = localStorage.getItem("vector_sound") !== "off"; } catch {}
 
@@ -291,6 +292,57 @@ function buildChips() {
   updateSelectedModeInfo();
 }
 
+function renderQuestionReview() {
+  const panel = $("reviewPanel");
+  panel.replaceChildren();
+  reviewQuestions.forEach((question, index) => {
+    const item = document.createElement("article");
+    item.className = "review-item";
+    const heading = document.createElement("h2");
+    heading.textContent = question.tiebreaker ? "Tiebreaker" : `Question ${index + 1}`;
+    item.appendChild(heading);
+
+    const prompt = document.createElement("p");
+    prompt.className = "review-question";
+    prompt.textContent = question.prompt;
+    item.appendChild(prompt);
+
+    if (question.t === "m") {
+      const choices = document.createElement("ol");
+      choices.className = "review-choices";
+      question.choices.forEach((choice, choiceIndex) => {
+        const option = document.createElement("li");
+        option.textContent = choice;
+        if (choiceIndex === question.correctAnswer) option.className = "correct";
+        choices.appendChild(option);
+      });
+      item.appendChild(choices);
+    }
+
+    const formatAnswer = value => {
+      if (question.t === "m") return question.choices[value] ?? "Answer unavailable";
+      return `${value}${question.unit ? ` ${question.unit}` : ""}`;
+    };
+    const playerAnswer = document.createElement("p");
+    playerAnswer.className = "review-answer";
+    playerAnswer.textContent = `Your answer: ${question.playerAnswer == null ? "No answer submitted" : formatAnswer(question.playerAnswer)}`;
+    if (question.playerAnswer != null && question.correctAnswer != null) {
+      const correct = question.t === "m"
+        ? question.playerAnswer === question.correctAnswer
+        : Math.abs(question.playerAnswer - question.correctAnswer) <=
+          (question.tolerance || 0) * Math.abs(question.correctAnswer);
+      playerAnswer.classList.add(correct ? "correct" : "incorrect");
+    }
+    item.appendChild(playerAnswer);
+
+    const correctAnswer = document.createElement("p");
+    correctAnswer.className = "review-answer correct";
+    correctAnswer.textContent = `Correct answer: ${question.correctAnswer == null ? "Unavailable" : formatAnswer(question.correctAnswer)}`;
+    item.appendChild(correctAnswer);
+    panel.appendChild(item);
+  });
+}
+
 function handle(m) {
   switch (m.type) {
     case "hello":
@@ -319,6 +371,13 @@ function handle(m) {
       break;
     case "matchup": {
       playSound("start");
+      reviewQuestions = [];
+      currentReviewQuestion = null;
+      $("reviewPanel").replaceChildren();
+      $("reviewPanel").hidden = true;
+      $("reviewToggle").hidden = true;
+      $("reviewToggle").textContent = "Review questions";
+      $("reviewToggle").setAttribute("aria-expanded", "false");
       role = m.role;
       names = m.names;
       $("matchMode").textContent = `${modes[m.mode].toUpperCase()} MATCH`;
@@ -359,6 +418,16 @@ function handle(m) {
     case "question": {
       playSound("question");
       mine = null; $("note").textContent = "";
+      currentReviewQuestion = {
+        prompt: m.text,
+        t: m.t,
+        choices: Array.isArray(m.choices) ? m.choices.slice() : [],
+        unit: m.unit || "",
+        tiebreaker: Boolean(m.tiebreaker),
+        playerAnswer: null,
+        correctAnswer: null,
+      };
+      reviewQuestions.push(currentReviewQuestion);
       $("rd").textContent = m.tiebreaker ? "Tiebreaker" : "Q " + (m.round + 1) + "/" + m.total;
       const subject = m.subject ? " \u00b7 " + m.subject : "";
       const mode = modes[m.mode] ? modes[m.mode].toUpperCase() + " \u00b7 " : "";
@@ -379,6 +448,10 @@ function handle(m) {
     case "locked": $("note").textContent = "Answer locked. Waiting for your opponent\u2026"; break;
     case "reveal": {
       playSound(m.winner ? (m.winner === role ? "win" : "loss") : "question");
+      if (currentReviewQuestion) {
+        currentReviewQuestion.correctAnswer = m.answer;
+        currentReviewQuestion.tolerance = m.tolerance;
+      }
       clearInterval(timer);
       if (m.ms != null) $("clock").textContent = fmt(m.ms);
       $("s1").textContent = m.scores[role]; $("s2").textContent = m.scores[opp()];
@@ -399,6 +472,11 @@ function handle(m) {
     }
     case "end": {
       clearInterval(timer); show("end");
+      renderQuestionReview();
+      $("reviewToggle").hidden = reviewQuestions.length === 0;
+      $("reviewPanel").hidden = true;
+      $("reviewToggle").textContent = "Review questions";
+      $("reviewToggle").setAttribute("aria-expanded", "false");
       const my = m.scores[role], op = m.scores[opp()];
       $("res").textContent = my > op ? "Victory" : my < op ? "Defeat" : "Draw";
       $("en1").textContent = names[role] + " (you)"; $("es1").textContent = my;
@@ -416,6 +494,7 @@ function handle(m) {
 function answer(v) {
   if (mine != null) return;
   mine = v;
+  if (currentReviewQuestion) currentReviewQuestion.playerAnswer = v;
   [...$("chs").children].forEach((b, i) => { b.disabled = true; if (i === v) b.classList.add("sel"); });
   $("fv").disabled = true; $("fsub").disabled = true;
   $("note").textContent = "Answer sent\u2026";
@@ -463,6 +542,14 @@ $("fsub").onclick = () => {
   answer(v);
 };
 $("fv").onkeydown = e => { if (e.key === "Enter") $("fsub").click(); };
+$("reviewToggle").onclick = () => {
+  const panel = $("reviewPanel");
+  panel.hidden = !panel.hidden;
+  const expanded = !panel.hidden;
+  $("reviewToggle").setAttribute("aria-expanded", String(expanded));
+  $("reviewToggle").textContent = expanded ? "Hide question review" : "Review questions";
+  if (expanded) panel.scrollIntoView({ block: "start" });
+};
 $("again").onclick = () => { role = null; names = {}; show("lobby"); };
 
 async function reconnectAfterAuth() {

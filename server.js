@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
+const { createQuestionSelector, questionKey } = require("./question-selection");
 require("dotenv").config({ path: path.join(__dirname, ".env.local") });
 require("dotenv").config();
 const { Pool } = require("pg");
@@ -640,6 +641,14 @@ const frqVariants = {
   },
 };
 
+const { pick, pickTiebreaker } = createQuestionSelector({
+  bank,
+  modeLevels: MODE_LEVELS,
+  mcVariants,
+  frqVariants,
+  shuffle,
+});
+
 function scheduleBotAnswer(r) {
   const difficulty = BOT_DIFFICULTIES[r.botDifficulty];
   const delay = randInt(difficulty.minDelay, difficulty.maxDelay);
@@ -672,26 +681,6 @@ function instantiateQuestion(it) {
   return { ...it, question };
 }
 
-// Two multiple choice and two free response questions from one subject and mode.
-function pick(units, mode) {
-  const levels = MODE_LEVELS[mode];
-  if (!levels) throw new Error(`Unknown game mode: ${mode}`);
-  const sel = list => {
-    let pool = shuffle(list.map((question, index) => ({ question, index }))
-      .filter(({ question }) => units.includes(question.unit) && levels.includes(question.diff)));
-    if (!pool.length) throw new Error(`No ${mode} questions available for subject ${units}.`);
-    const dynamicPool = pool.filter(({ index }) => (list === bank.mc ? mcVariants : frqVariants)[index]);
-    if (dynamicPool.length) pool = dynamicPool;
-    const out = pool.slice(0, 2).map(item => item.index);
-    while (out.length < 2) out.push(pool[Math.floor(Math.random() * pool.length)].index);
-    return out;
-  };
-  return [
-    ...sel(bank.mc).map(i => ({ t: "m", i })),
-    ...sel(bank.frq).map(i => ({ t: "f", i })),
-  ];
-}
-
 const entry = it => it.question || (it.t === "m" ? bank.mc[it.i] : bank.frq[it.i]);
 
 function startRound(r) {
@@ -714,13 +703,17 @@ function endRound(r, winner, ms) {
   const it = r.items[r.round], b = entry(it);
   both(r, {
     type: "reveal", t: it.t, winner, ms, answer: b.answer, unit: b.unitLabel || null, scores: r.scores,
+    ...(it.t === "f" ? { tolerance: b.tolerance } : {}),
   });
   r.timer = setTimeout(async () => {
     r.round++;
     if (r.round === r.mainTotal && r.scores.host === r.scores.guest) {
-      const candidates = pick(r.units, r.mode);
-      r.items.push(instantiateQuestion(candidates[Math.floor(Math.random() * candidates.length)]));
-      return startRound(r);
+      const used = new Set(r.items.map(questionKey));
+      const tiebreaker = pickTiebreaker(r.units, r.mode, used);
+      if (tiebreaker) {
+        r.items.push(instantiateQuestion(tiebreaker));
+        return startRound(r);
+      }
     }
     if (r.round >= r.items.length) {
       r.phase = "done";
