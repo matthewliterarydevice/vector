@@ -6,6 +6,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 const { createQuestionSelector, questionKey } = require("./question-selection");
+const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("./bot-timing");
 require("dotenv").config({ path: path.join(__dirname, ".env.local") });
 require("dotenv").config();
 const { Pool } = require("pg");
@@ -43,11 +44,6 @@ const pool = DATABASE_URL
 const sessions = new Map();
 const MODES = { casual: "Casual", ranked: "Ranked" };
 const MODE_LEVELS = { casual: ["e", "h"], ranked: ["h", "a"] };
-const BOT_DIFFICULTIES = {
-  easy: { label: "Easy", accuracy: 0.45, minDelay: 6000, maxDelay: 10000 },
-  medium: { label: "Medium", accuracy: 0.7, minDelay: 3500, maxDelay: 6500 },
-  hard: { label: "Hard", accuracy: 0.9, minDelay: 1500, maxDelay: 3500 },
-};
 const DEFAULT_STATS = { games: 0, wins: 0, losses: 0, draws: 0, rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000 };
 
 function readLocalAccounts() {
@@ -651,10 +647,11 @@ const { pick, pickTiebreaker } = createQuestionSelector({
 
 function scheduleBotAnswer(r) {
   const difficulty = BOT_DIFFICULTIES[r.botDifficulty];
-  const delay = randInt(difficulty.minDelay, difficulty.maxDelay);
+  const it = r.items[r.round];
+  const delay = getBotAnswerDelay(difficulty, it.t, randInt);
   r.botTimer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "q") return;
-    const it = r.items[r.round], question = entry(it);
+    const question = entry(it);
     let answer;
     if (Math.random() < difficulty.accuracy) answer = question.answer;
     else if (it.t === "m") {
