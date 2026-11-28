@@ -22,16 +22,17 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
     if (!levels) throw new Error(`Unknown game mode: ${mode}`);
     const used = new Set();
     const selectPair = type => {
-      let pool = candidates(type, units, levels, used);
+      const pool = candidates(type, units, levels, used);
       const dynamicPool = pool.filter(item => variants[type][item.i]);
-      if (dynamicPool.length >= 2) pool = dynamicPool;
       if (pool.length < 2) {
         const label = type === "m" ? "multiple-choice" : "free-response";
         throw new Error(`Not enough distinct ${label} questions for ${units} in ${mode} mode.`);
       }
-      pool = pool.slice(0, 2);
-      pool.forEach(item => used.add(questionKey(item)));
-      return pool.map(({ i }) => i);
+      const first = dynamicPool[0] || pool[0];
+      const second = pool.find(item => questionKey(item) !== questionKey(first));
+      const selected = [first, second];
+      selected.forEach(item => used.add(questionKey(item)));
+      return shuffle(selected).map(({ i }) => i);
     };
 
     return [
@@ -47,8 +48,7 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
       ...candidates("m", units, levels, used),
       ...candidates("f", units, levels, used),
     ];
-    const dynamicPool = pool.filter(item => variants[item.t][item.i]);
-    const selected = (dynamicPool.length ? dynamicPool : pool)[0];
+    const selected = pool[0];
     return selected ? { t: selected.t, i: selected.i } : null;
   }
 

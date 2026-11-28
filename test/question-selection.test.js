@@ -44,6 +44,21 @@ test("one dynamic template cannot collapse a pair into duplicates", () => {
   assert.deepEqual(questions.map(questionKey), ["m:0", "m:1", "f:0", "f:1"]);
 });
 
+test("selection includes static questions when randomized templates are available", () => {
+  const syntheticBank = {
+    mc: Array.from({ length: 4 }, () => ({ unit: "K", diff: "e" })),
+    frq: Array.from({ length: 4 }, () => ({ unit: "K", diff: "e" })),
+  };
+  const selector = selectorFor(syntheticBank, { 2: true, 3: true }, { 2: true, 3: true });
+
+  const questions = selector.pick("K", "casual");
+  const used = new Set(questions.map(questionKey));
+  const tiebreaker = selector.pickTiebreaker("K", "casual", used);
+
+  assert.deepEqual(questions.map(questionKey), ["m:2", "m:0", "f:2", "f:0"]);
+  assert.deepEqual(tiebreaker, { t: "m", i: 1 });
+});
+
 test("a larger dynamic Kinematics pool does not force the runner question into every match", () => {
   let multipleChoiceShuffle = 0;
   const shuffle = items => {
