@@ -48,6 +48,7 @@ document.addEventListener("pointerdown", () => {
 function show(id) {
   document.body.dataset.s = id;
   for (const s of ["lobby", "wait", "matchup", "game", "end"]) $(s).hidden = s !== id;
+  window.scrollTo(0, 0);
 }
 function setLobbySection(section) {
   const botSelected = section === "bot";
