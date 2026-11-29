@@ -122,6 +122,7 @@ function setLobbySection(section) {
     $(tabId).setAttribute("aria-selected", String(selected));
     $(sectionId).hidden = !selected;
   }
+  $("matchUnitControls").open = section !== "players";
   if (section === "players") void loadPlayers(true);
 }
 function msg(t) { $("msg").textContent = t || ""; }
@@ -255,8 +256,9 @@ function updateMatchControls() {
     button.disabled = !canPlay || queued || button.dataset.canGhost !== "true";
   });
   $("queueBtn").textContent = queued ? "Cancel quick-match search" : "Find a quick match";
+  $("conn").hidden = ready && canPlay && !account.isGuest;
   $("conn").textContent = !ready ? "Connecting…" : !canPlay ? "Creating your guest profile…" :
-    account.isGuest ? "Guest mode · Sign in to unlock Ranked." : "Connected";
+    account.isGuest ? "Guest mode · Sign in to unlock Ranked." : "";
 }
 
 function updateSelectedModeInfo() {

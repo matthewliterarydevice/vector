@@ -14,8 +14,7 @@
 <header class="top">
   <div>
     <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--acc)"/><text x="16" y="21" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" fill="var(--accink)">1v1</text></svg>
-    <span class="brand">study1v1</span><span class="tag">AP Physics 1 Head-to-Head</span>
-    <a class="top-nav-link" href="/leaderboard">Leaderboard</a>
+    <span class="brand">study1v1</span>
     <button class="sound-toggle" id="soundToggle" type="button" aria-pressed="false">Sound: On</button>
     <div class="account-menu">
       <button class="avatar-button" id="accountBtn" aria-label="Open account menu" aria-expanded="false"><span id="avatarFallback">?</span><img id="avatarImage" alt="" hidden></button>
@@ -61,11 +60,13 @@
   <div class="lobby-tabs" role="tablist" aria-label="Lobby">
     <button id="onlineTab" class="lobby-tab active" type="button" role="tab" aria-selected="true" aria-controls="onlineSection">Online match</button>
     <button id="botTab" class="lobby-tab" type="button" role="tab" aria-selected="false" aria-controls="botSection">Play a bot</button>
-    <button id="playersTab" class="lobby-tab" type="button" role="tab" aria-selected="false" aria-controls="playersSection">Browse players</button>
+    <button id="playersTab" class="lobby-tab" type="button" role="tab" aria-selected="false" aria-controls="playersSection">Play a ghost</button>
   </div>
-  <div id="matchUnitControls">
-    <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Subjects you’re willing to play (each match uses one subject)</p><div class="chips" id="units"></div>
-  </div>
+  <details id="matchUnitControls" class="subject-picker" open>
+    <summary>Choose subjects <span>Pick at least one</span></summary>
+    <p>Each match uses one subject.</p>
+    <div class="chips" id="units"></div>
+  </details>
   <section id="onlineSection" role="tabpanel" aria-labelledby="onlineTab">
     <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Mode</p><div class="chips" id="modes"></div>
     <p class="ranked-rating-info" id="rankedRatingInfo" aria-live="polite" hidden></p>
@@ -90,15 +91,14 @@
     </div>
   </section>
   <section id="playersSection" role="tabpanel" aria-labelledby="playersTab" hidden>
-    <label for="playerSearch">Find players by username</label>
-    <input id="playerSearch" maxlength="32" autocomplete="off" placeholder="Search players">
+    <label for="playerSearch">Choose a player</label>
+    <input id="playerSearch" maxlength="32" autocomplete="off" placeholder="Search by username">
     <p class="directory-message" id="playersMessage" role="status" aria-live="polite"></p>
     <div class="player-list" id="playerList"></div>
     <button class="btn ghost" id="playerLoadMore" type="button" hidden>Load more players</button>
-    <p class="bot-note">Play a random replay of a player’s past answers and pace · Casual only</p>
+    <p class="bot-note">Replay a player’s past match · Casual only</p>
   </section>
   <p class="msg" id="msg"></p>
-  <p style="color:var(--mute);font-size:13px;margin:8px 0 0" id="conn">Connecting…</p>
 </section>
 
 <section id="wait" class="card" hidden>
@@ -162,7 +162,10 @@
   <button class="btn" id="again">Back to lobby</button>
 </section>
 </main>
-<footer class="foot"><details><summary>About study1v1</summary><p>AP Physics 1 head-to-head practice. Not affiliated with or endorsed by College Board.</p></details></footer>
+<footer class="foot">
+  <div class="footer-meta"><span class="footer-status" id="conn" aria-live="polite">Connecting…</span><a class="footer-link" href="/leaderboard">Ranked leaderboard</a></div>
+  <details><summary>About study1v1</summary><p>AP Physics 1 head-to-head practice. Not affiliated with or endorsed by College Board.</p></details>
+</footer>
 
 <script src="app.bundle.js"></script>
 </body>

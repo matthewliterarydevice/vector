@@ -271,6 +271,17 @@ input,select,.ch,.chips label,.lobby-tabs{border-radius:12px}
 .player-list[hidden],.leaderboard-list[hidden]{display:none}
 .top-nav-link{flex:none;padding:7px 10px;border:1px solid var(--line);border-radius:999px;color:var(--ink);font-size:12px;font-weight:700;text-decoration:none}
 .top-nav-link:hover{border-color:var(--acc);color:var(--acc)}
+.sound-toggle{margin-left:auto}
+.account-menu{margin-left:0}
+.subject-picker{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.subject-picker summary{cursor:pointer;color:var(--ink);font-size:13px;font-weight:700}
+.subject-picker summary span{margin-left:6px;color:var(--mute);font-size:11px;font-weight:500}
+.subject-picker>p{margin:8px 0 0;color:var(--mute);font-size:12px}
+.subject-picker .chips{margin:8px 0 0}
+.footer-meta{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 16px;margin-bottom:8px}
+.footer-status{margin:0;color:var(--mute);font-size:11px}
+.footer-link{color:var(--acc);font-size:11px;font-weight:700;text-decoration:none}
+.footer-link:hover{text-decoration:underline}
 .leaderboard-main{max-width:760px;padding-top:30px}
 .leaderboard-player .directory-identity{flex:1}
 @media(max-width:600px){
