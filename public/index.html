@@ -15,6 +15,7 @@
   <div>
     <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--acc)"/><text x="16" y="21" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" fill="var(--accink)">1v1</text></svg>
     <span class="brand">study1v1</span><span class="tag">AP Physics 1 Head-to-Head</span>
+    <a class="top-nav-link" href="/leaderboard">Leaderboard</a>
     <button class="sound-toggle" id="soundToggle" type="button" aria-pressed="false">Sound: On</button>
     <div class="account-menu">
       <button class="avatar-button" id="accountBtn" aria-label="Open account menu" aria-expanded="false"><span id="avatarFallback">?</span><img id="avatarImage" alt="" hidden></button>
@@ -52,16 +53,19 @@
 <div class="hero">
 <p class="hero-eyebrow">STUDY · COMPETE · REPEAT</p>
 <h1>Are you the lazy genius?</h1>
-<p class="sub">Challenge an opponent in real time on AP Physics 1 content. Each player answers five questions independently: three multiple choice and two free response. Every answer moves you forward. The most correct answers win; if tied, the first to finish wins.</p>
+<p class="sub">Sharpen your AP Physics 1 skills with quick head-to-head matches, replay past performances, and climb the Ranked leaderboard.</p>
 </div>
 
 <section id="lobby" class="card">
   <div class="online-count"><span class="online-dot"></span><strong id="onlineCount">0</strong> players online</div>
-  <div class="lobby-tabs" role="tablist" aria-label="Match type">
+  <div class="lobby-tabs" role="tablist" aria-label="Lobby">
     <button id="onlineTab" class="lobby-tab active" type="button" role="tab" aria-selected="true" aria-controls="onlineSection">Online match</button>
     <button id="botTab" class="lobby-tab" type="button" role="tab" aria-selected="false" aria-controls="botSection">Play a bot</button>
+    <button id="playersTab" class="lobby-tab" type="button" role="tab" aria-selected="false" aria-controls="playersSection">Browse players</button>
   </div>
-  <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Subjects you’re willing to play (each match uses one subject)</p><div class="chips" id="units"></div>
+  <div id="matchUnitControls">
+    <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Subjects you’re willing to play (each match uses one subject)</p><div class="chips" id="units"></div>
+  </div>
   <section id="onlineSection" role="tabpanel" aria-labelledby="onlineTab">
     <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Mode</p><div class="chips" id="modes"></div>
     <p class="ranked-rating-info" id="rankedRatingInfo" aria-live="polite" hidden></p>
@@ -84,12 +88,14 @@
       <button class="btn" id="botMatchBtn" disabled>Play against a bot</button>
       <p class="bot-note">Casual match · bot games don't affect Elo</p>
     </div>
-    <div class="ghost-match">
-      <label for="ghostUsername">Challenge a past player</label>
-      <input id="ghostUsername" maxlength="16" autocomplete="off" placeholder="Enter their username">
-      <button class="btn ghost" id="ghostMatchBtn" disabled>Play their ghost</button>
-      <p class="bot-note">A random match replays their answers and pace · Casual only</p>
-    </div>
+  </section>
+  <section id="playersSection" role="tabpanel" aria-labelledby="playersTab" hidden>
+    <label for="playerSearch">Find players by username</label>
+    <input id="playerSearch" maxlength="32" autocomplete="off" placeholder="Search players">
+    <p class="directory-message" id="playersMessage" role="status" aria-live="polite"></p>
+    <div class="player-list" id="playerList"></div>
+    <button class="btn ghost" id="playerLoadMore" type="button" hidden>Load more players</button>
+    <p class="bot-note">Play a random replay of a player’s past answers and pace · Casual only</p>
   </section>
   <p class="msg" id="msg"></p>
   <p style="color:var(--mute);font-size:13px;margin:8px 0 0" id="conn">Connecting…</p>
@@ -115,9 +121,9 @@
 
 <section id="game" hidden>
   <div class="hud game-hud">
-    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback1"></span><img id="gameAvatar1" alt="" hidden></div><div class="game-player-info"><span id="n1"></span><small id="p1">0/5 done</small><small>Correct <b id="s1">0</b></small></div></div>
+    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback1"></span><img id="gameAvatar1" alt="" hidden></div><div class="game-player-info"><span id="n1"></span><small id="p1">Question 0/5</small><small>Correct <b id="s1">0</b></small></div></div>
     <div class="rd" id="rd"></div>
-    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback2"></span><img id="gameAvatar2" alt="" hidden></div><div class="game-player-info"><span id="n2"></span><small id="p2">0/5 done</small></div></div>
+    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback2"></span><img id="gameAvatar2" alt="" hidden></div><div class="game-player-info"><span id="n2"></span><small id="p2">Question 0/5</small><small>Correct <b id="s2">0</b></small></div></div>
   </div>
   <div class="clock" id="clock">0:00.0</div>
   <div class="clock sudden-death" id="suddenDeathCard" hidden><strong>Sudden Death</strong><p id="suddenDeathMessage"></p><div id="suddenDeathClock">0:30</div></div>
@@ -125,6 +131,27 @@
   <p class="game-reaction" id="gameReaction" aria-live="polite" hidden></p>
   <div class="card" id="questionCard"><div class="qt" id="qt"></div><p class="q" id="q"></p><div id="chs"></div><div id="frq" hidden><div class="frqrow"><input id="fv" inputmode="decimal" placeholder="Your answer" autocomplete="off"><span id="fu"></span></div><button class="btn" id="fsub">Submit final answer</button></div><div class="note" id="note"></div></div>
   <div class="card waiting-card" id="waitingCard" hidden><strong id="waitingTitle"></strong><p id="waitingMessage"></p><button class="btn ghost" id="waitingReviewToggle" type="button" aria-expanded="false" aria-controls="waitingReviewPanel" hidden>Review questions</button><div class="review-list" id="waitingReviewPanel" hidden></div></div>
+  <div class="round-transition" id="roundTransition" role="status" aria-live="polite" hidden>
+    <div class="round-transition-card">
+      <span class="round-transition-kicker">SCORE UPDATE</span>
+      <div class="round-transition-scoreboard">
+        <div class="round-transition-player">
+          <div class="game-avatar round-transition-avatar"><span id="gameFallbackBreak1"></span><img id="gameAvatarBreak1" alt="" hidden></div>
+          <strong id="roundPlayer1"></strong><b id="roundScore1">0</b>
+        </div>
+        <span class="round-transition-versus">VS</span>
+        <div class="round-transition-player">
+          <div class="game-avatar round-transition-avatar"><span id="gameFallbackBreak2"></span><img id="gameAvatarBreak2" alt="" hidden></div>
+          <strong id="roundPlayer2"></strong><b id="roundScore2">0</b>
+        </div>
+      </div>
+      <div class="round-next">
+        <span>UP NEXT</span>
+        <strong id="roundNextQuestion">QUESTION 2</strong>
+        <b id="roundTransitionCountdown">3</b>
+      </div>
+    </div>
+  </div>
 </section>
 
 <section id="end" class="card" hidden>
@@ -135,7 +162,7 @@
   <button class="btn" id="again">Back to lobby</button>
 </section>
 </main>
-<footer class="foot">study1v1. AP Physics 1 head-to-head practice. Not affiliated with or endorsed by College Board.</footer>
+<footer class="foot"><details><summary>About study1v1</summary><p>AP Physics 1 head-to-head practice. Not affiliated with or endorsed by College Board.</p></details></footer>
 
 <script src="app.bundle.js"></script>
 </body>

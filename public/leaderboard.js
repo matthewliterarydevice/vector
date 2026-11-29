@@ -1,0 +1,60 @@
+const $ = id => document.getElementById(id);
+
+function renderPlayer(player, index) {
+  const row = document.createElement("li");
+  row.className = "leaderboard-player";
+
+  const rank = document.createElement("span");
+  rank.className = "leaderboard-rank";
+  rank.textContent = String(index + 1);
+
+  const identity = document.createElement("div");
+  identity.className = "directory-identity leaderboard-identity";
+  const avatar = document.createElement("div");
+  avatar.className = "directory-avatar";
+  if (player.avatar) {
+    const image = document.createElement("img");
+    image.src = player.avatar;
+    image.alt = "";
+    image.onerror = () => {
+      image.remove();
+      avatar.textContent = player.username.slice(0, 1).toUpperCase();
+    };
+    avatar.append(image);
+  } else {
+    avatar.textContent = player.username.slice(0, 1).toUpperCase();
+  }
+
+  const details = document.createElement("div");
+  details.className = "leaderboard-player-details";
+  const link = document.createElement("a");
+  link.className = "directory-player-name";
+  link.href = `/profile/${encodeURIComponent(player.username)}`;
+  link.textContent = player.username;
+  const record = document.createElement("span");
+  record.textContent = `${player.stats.rankedWins} win${player.stats.rankedWins === 1 ? "" : "s"} · ${player.stats.rankedLosses} loss${player.stats.rankedLosses === 1 ? "" : "es"} · ${player.stats.rankedGames} match${player.stats.rankedGames === 1 ? "" : "es"}`;
+  details.append(link, record);
+  identity.append(avatar, details);
+
+  const rating = document.createElement("strong");
+  rating.className = "leaderboard-rating";
+  rating.textContent = `${player.stats.rating} Elo`;
+  row.append(rank, identity, rating);
+  return row;
+}
+
+async function loadLeaderboard() {
+  try {
+    const response = await fetch("/api/leaderboard");
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Could not load the leaderboard.");
+    result.players.forEach((player, index) => $("leaderboardList").append(renderPlayer(player, index)));
+    $("leaderboardMessage").textContent = result.players.length
+      ? `${result.players.length} ranked player${result.players.length === 1 ? "" : "s"} · sorted by rating`
+      : "No ranked matches recorded yet.";
+  } catch (error) {
+    $("leaderboardMessage").textContent = error.message || "Could not load the leaderboard.";
+  }
+}
+
+loadLeaderboard();

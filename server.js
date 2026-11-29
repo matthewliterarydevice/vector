@@ -32,6 +32,7 @@ const {
 } = require("./match-history");
 const { findGuestAccountBySessionHash, mergeGuestAccountData } = require("./guest-account-data");
 const { ghostAnswerDelay, replayableMatches, selectGhostMatch } = require("./ghost-replay");
+const { browsePlayers, rankedLeaderboard } = require("./player-directory");
 const {
   createCollisionTimeVariant,
   createFreeFallComparisonVariant,
@@ -45,6 +46,7 @@ const { createRemoteJWKSet, jwtVerify } = require("jose");
 
 const SUDDEN_DEATH_MS = 30_000;
 const SUDDEN_DEATH_START_DELAY_MS = 1_500;
+const BETWEEN_QUESTIONS_MS = 2_500;
 const bank = JSON.parse(fs.readFileSync(path.join(__dirname, "questions.json"), "utf8"));
 const PUB = path.join(__dirname, "public");
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
@@ -77,6 +79,8 @@ const sessions = new Map();
 const MODES = { casual: "Casual", ranked: "Ranked" };
 const MODE_LEVELS = { casual: ["e", "h"], ranked: ["h", "a"] };
 const DEFAULT_STATS = { games: 0, wins: 0, losses: 0, draws: 0, rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000 };
+const PLAYER_PAGE_SIZE = 30;
+const LEADERBOARD_SIZE = 50;
 
 function readLocalAccounts() {
   if (!fs.existsSync(DATA_FILE)) return { users: {} };
@@ -177,6 +181,15 @@ function publicUser(user) {
     avatar: user.avatar || (user.isGuest ? "/default-avatar.svg" : null),
     isGuest: Boolean(user.isGuest),
     stats: userStats(user),
+  };
+}
+
+function publicDirectoryUser(user, stats) {
+  return {
+    username: user.username,
+    avatar: user.avatar || null,
+    stats,
+    canGhost: replayableMatches(user.history).length > 0,
   };
 }
 
@@ -508,6 +521,43 @@ const server = http.createServer(async (req, res) => {
     } catch (error) { return accountRequestError(res, error); }
   }
 
+  if (url.pathname === "/api/players" && req.method === "GET") {
+    const search = String(url.searchParams.get("search") || "").trim();
+    const offsetValue = url.searchParams.get("offset") || "0";
+    if (search.length > 32) return json(res, 400, { error: "Player search must be 32 characters or fewer." });
+    if (!/^\d+$/.test(offsetValue) || !Number.isSafeInteger(Number(offsetValue))) {
+      return json(res, 400, { error: "Invalid player page offset." });
+    }
+    try {
+      const db = await readAccounts();
+      const players = browsePlayers(db.users, {
+        search,
+        offset: Number(offsetValue),
+        limit: PLAYER_PAGE_SIZE + 1,
+        getStats: userStats,
+      });
+      const hasMore = players.length > PLAYER_PAGE_SIZE;
+      return json(res, 200, {
+        players: players.slice(0, PLAYER_PAGE_SIZE)
+          .map(({ user, stats }) => publicDirectoryUser(user, stats)),
+        hasMore,
+      });
+    } catch (error) { return accountRequestError(res, error); }
+  }
+
+  if (url.pathname === "/api/leaderboard" && req.method === "GET") {
+    try {
+      const db = await readAccounts();
+      const players = rankedLeaderboard(db.users, {
+        limit: LEADERBOARD_SIZE,
+        getStats: userStats,
+      });
+      return json(res, 200, {
+        players: players.map(({ user, stats }) => publicDirectoryUser(user, stats)),
+      });
+    } catch (error) { return accountRequestError(res, error); }
+  }
+
   if (url.pathname.startsWith("/api/profiles/") && req.method === "GET") {
     let username;
     try { username = decodeURIComponent(url.pathname.slice("/api/profiles/".length)); }
@@ -568,6 +618,7 @@ const server = http.createServer(async (req, res) => {
 
   let p = decodeURIComponent(req.url.split("?")[0]);
   if (p === "/") p = "/index.html";
+  if (p === "/leaderboard" || p === "/leaderboard/") p = "/leaderboard.html";
   if (/^\/profile\/[A-Za-z0-9_-]{3,16}\/?$/.test(p)) p = "/profile.html";
   const file = path.join(PUB, path.normalize(p));
   if (!file.startsWith(PUB)) { res.writeHead(403); return res.end(); }
@@ -875,7 +926,7 @@ function sendProgress(r) {
     send(r.players[role].ws, {
       type: "progress",
       progress: { ...r.race.progress },
-      score: r.race.scores[role],
+      scores: { ...r.race.scores },
       total: r.total,
     });
   }
@@ -925,7 +976,19 @@ function resolveQuestion(r, questionIndex) {
     void endMatch(r);
     return;
   }
-  sendQuestion(r);
+  r.phase = "break";
+  both(r, {
+    type: "round_break",
+    nextQuestion: r.race.progress.host + 1,
+    total: r.total,
+    scores: { ...r.race.scores },
+    durationMs: BETWEEN_QUESTIONS_MS,
+  });
+  r.breakTimer = setTimeout(() => {
+    if (rooms.get(r.code) !== r || r.phase !== "break") return;
+    r.breakTimer = null;
+    sendQuestion(r);
+  }, BETWEEN_QUESTIONS_MS);
 }
 
 function lockPendingPlayers(r, questionIndex) {
@@ -1024,6 +1087,7 @@ async function endMatch(r) {
   clearTimeout(r.graceTimer);
   clearTimeout(r.suddenDeathTimer);
   clearTimeout(r.ghostTimer);
+  clearTimeout(r.breakTimer);
   let historySaved = true;
   try {
     await recordMatchResult(r);
@@ -1191,6 +1255,7 @@ function makeRoom(units, mode, host, guest = null, replayItems = null) {
     suddenDeathTimer: null,
     questionTimer: null,
     graceTimer: null,
+    breakTimer: null,
     questionIndex: null,
     questionDeadlineAt: null,
     graceEndsAt: null,
@@ -1390,6 +1455,7 @@ async function initializeSocket(ws, req) {
     clearTimeout(r.questionTimer);
     clearTimeout(r.graceTimer);
     clearTimeout(r.suddenDeathTimer);
+    clearTimeout(r.breakTimer);
     rooms.delete(r.code);
     const o = r.players[other(ws.role)];
     if (o && o.ws) { send(o.ws, { type: "left" }); o.ws.room = null; }

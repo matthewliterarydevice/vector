@@ -7,8 +7,9 @@ let account = null, authMode = "login", queued = false, countdownTimer = null;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
 let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, opponentFinished = false, lastAnswerMessage = "";
 let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false;
-let laughReactionTimer = null;
+let laughReactionTimer = null, roundTransitionTimer = null;
 let soundEnabled = true;
+let playerOffset = 0, playerRequestId = 0, playerSearchTimer = null;
 try { soundEnabled = localStorage.getItem("vector_sound") !== "off"; } catch {}
 
 async function getAuthToken() {
@@ -110,13 +111,18 @@ function show(id) {
   window.scrollTo(0, 0);
 }
 function setLobbySection(section) {
-  const botSelected = section === "bot";
-  $("onlineTab").classList.toggle("active", !botSelected);
-  $("botTab").classList.toggle("active", botSelected);
-  $("onlineTab").setAttribute("aria-selected", String(!botSelected));
-  $("botTab").setAttribute("aria-selected", String(botSelected));
-  $("onlineSection").hidden = botSelected;
-  $("botSection").hidden = !botSelected;
+  const sections = {
+    online: ["onlineTab", "onlineSection"],
+    bot: ["botTab", "botSection"],
+    players: ["playersTab", "playersSection"],
+  };
+  for (const [name, [tabId, sectionId]] of Object.entries(sections)) {
+    const selected = name === section;
+    $(tabId).classList.toggle("active", selected);
+    $(tabId).setAttribute("aria-selected", String(selected));
+    $(sectionId).hidden = !selected;
+  }
+  if (section === "players") void loadPlayers(true);
 }
 function msg(t) { $("msg").textContent = t || ""; }
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
@@ -160,6 +166,35 @@ function clearSuddenDeath() {
   $("clock").hidden = ownMatchFinished;
 }
 
+function hideRoundTransition() {
+  clearInterval(roundTransitionTimer);
+  roundTransitionTimer = null;
+  $("roundTransition").hidden = true;
+}
+
+function showRoundTransition(nextQuestion, total, scores, durationMs) {
+  clearInterval(roundTransitionTimer);
+  setGameAvatar("Break1", matchAvatars[role], names[role]);
+  setGameAvatar("Break2", matchAvatars[opp()], names[opp()]);
+  $("roundPlayer1").textContent = names[role];
+  $("roundPlayer2").textContent = names[opp()];
+  $("roundScore1").textContent = scores[role];
+  $("roundScore2").textContent = scores[opp()];
+  $("roundNextQuestion").textContent = `QUESTION ${nextQuestion} / ${total}`;
+  $("roundTransition").hidden = false;
+  const nextAt = Date.now() + durationMs;
+  const updateCountdown = () => {
+    const remaining = Math.max(0, nextAt - Date.now());
+    $("roundTransitionCountdown").textContent = remaining ? String(Math.ceil(remaining / 1000)) : "GO!";
+    if (!remaining) {
+      clearInterval(roundTransitionTimer);
+      roundTransitionTimer = null;
+    }
+  };
+  updateCountdown();
+  roundTransitionTimer = setInterval(updateCountdown, 100);
+}
+
 function startSuddenDeathCountdown(durationMs, remainingRole) {
   clearSuddenDeath();
   suddenDeathActive = true;
@@ -186,13 +221,14 @@ function showLaughReaction(name) {
   }, 2500);
 }
 
-function updateGameProgress(progress, score, total) {
+function updateGameProgress(progress, scores, total) {
   const otherRole = opp();
   const ownProgress = progress[role];
   const otherProgress = progress[otherRole];
-  $("p1").textContent = `${ownProgress}/${total} done`;
-  $("p2").textContent = `${otherProgress}/${total} done`;
-  $("s1").textContent = score;
+  $("p1").textContent = `Questions ${ownProgress}/${total}`;
+  $("p2").textContent = `Questions ${otherProgress}/${total}`;
+  $("s1").textContent = scores[role];
+  $("s2").textContent = scores[otherRole];
   opponentFinished = otherProgress >= total;
   ownMatchFinished = ownProgress >= total;
   $("waitingReviewToggle").hidden = !ownMatchFinished || reviewQuestions.length === 0;
@@ -201,11 +237,11 @@ function updateGameProgress(progress, score, total) {
   $("clock").hidden = ownMatchFinished || suddenDeathActive;
   if (ownMatchFinished) {
     clearInterval(timer);
-    $("waitingTitle").textContent = `You finished ${ownProgress}/${total}`;
-    $("waitingMessage").textContent = lastAnswerMessage || `Waiting for ${names[otherRole]} to finish.`;
+    $("waitingTitle").textContent = "All questions answered";
+    $("waitingMessage").textContent = `Waiting for ${names[otherRole]} to finish.`;
     lastAnswerMessage = "";
   } else if (opponentFinished) {
-    $("note").textContent = `${names[otherRole]} finished; keep going.`;
+    $("note").textContent = `${names[otherRole]} answered all questions; keep going.`;
   }
 }
 
@@ -215,7 +251,9 @@ function updateMatchControls() {
   $("join").disabled = !canPlay || queued;
   $("queueBtn").disabled = !canPlay;
   $("botMatchBtn").disabled = !canPlay || queued;
-  $("ghostMatchBtn").disabled = !canPlay || queued;
+  document.querySelectorAll("[data-ghost-username]").forEach(button => {
+    button.disabled = !canPlay || queued || button.dataset.canGhost !== "true";
+  });
   $("queueBtn").textContent = queued ? "Cancel quick-match search" : "Find a quick match";
   $("conn").textContent = !ready ? "Connecting…" : !canPlay ? "Creating your guest profile…" :
     account.isGuest ? "Guest mode · Sign in to unlock Ranked." : "Connected";
@@ -232,6 +270,89 @@ function updateSelectedModeInfo() {
       ? `Your Ranked rating: ${account.stats.rating} Elo`
       : "Sign in to see your Ranked rating.";
   }
+}
+
+function renderDirectoryPlayer(player) {
+  const row = document.createElement("article");
+  row.className = "directory-player";
+
+  const identity = document.createElement("div");
+  identity.className = "directory-identity";
+  const avatar = document.createElement("div");
+  avatar.className = "directory-avatar";
+  if (player.avatar) {
+    const image = document.createElement("img");
+    image.src = player.avatar;
+    image.alt = "";
+    image.onerror = () => {
+      image.remove();
+      avatar.textContent = player.username.slice(0, 1).toUpperCase();
+    };
+    avatar.append(image);
+  } else {
+    avatar.textContent = player.username.slice(0, 1).toUpperCase();
+  }
+
+  const details = document.createElement("div");
+  details.className = "directory-player-details";
+  const link = document.createElement("a");
+  link.className = "directory-player-name";
+  link.href = `/profile/${encodeURIComponent(player.username)}`;
+  link.textContent = player.username;
+  const stats = document.createElement("span");
+  stats.textContent = `${player.stats.games} casual games · ${player.stats.wins} win${player.stats.wins === 1 ? "" : "s"}` +
+    (player.stats.rankedGames ? ` · ${player.stats.rating} Elo` : " · unranked");
+  details.append(link, stats);
+  identity.append(avatar, details);
+
+  const challenge = document.createElement("button");
+  challenge.className = "btn ghost directory-challenge";
+  challenge.type = "button";
+  challenge.dataset.ghostUsername = player.username;
+  challenge.dataset.canGhost = String(player.canGhost);
+  challenge.textContent = player.canGhost ? "Play their ghost" : "No replay yet";
+  challenge.disabled = !player.canGhost || !ready || !account || queued;
+  challenge.onclick = () => challengeGhost(player.username);
+  row.append(identity, challenge);
+  return row;
+}
+
+async function loadPlayers(reset = true) {
+  const requestId = ++playerRequestId;
+  const search = $("playerSearch").value.trim();
+  const offset = reset ? 0 : playerOffset;
+  if (reset) {
+    playerOffset = 0;
+    $("playerList").replaceChildren();
+    $("playersMessage").textContent = "Loading players…";
+  }
+  $("playerLoadMore").disabled = true;
+  try {
+    const result = await api(`/api/players?search=${encodeURIComponent(search)}&offset=${offset}`);
+    if (requestId !== playerRequestId) return;
+    result.players.forEach(player => $("playerList").append(renderDirectoryPlayer(player)));
+    playerOffset = offset + result.players.length;
+    $("playerLoadMore").hidden = !result.hasMore;
+    $("playersMessage").textContent = playerOffset
+      ? `${playerOffset} player${playerOffset === 1 ? "" : "s"} shown`
+      : "No players found.";
+  } catch (error) {
+    if (requestId === playerRequestId) {
+      $("playersMessage").textContent = error.message;
+      $("playerLoadMore").hidden = true;
+    }
+  } finally {
+    if (requestId === playerRequestId) $("playerLoadMore").disabled = false;
+  }
+}
+
+function challengeGhost(username) {
+  if (!ready || !account) return msg("Connecting…");
+  const units = [...document.querySelectorAll("#units input:checked")]
+    .map(input => input.value).join("");
+  if (!units) return msg("Pick at least one subject before challenging a ghost.");
+  msg();
+  send({ type: "ghost", username, units });
 }
 
 async function api(path, options = {}) {
@@ -433,6 +554,7 @@ async function connect() {
   ws.onclose = () => {
     ready = false; queued = false; clearInterval(timer);
     clearInterval(countdownTimer);
+    hideRoundTransition();
     $("queueStatus").textContent = "";
     $("conn").textContent = "Disconnected. Reload the page to reconnect.";
     updateMatchControls();
@@ -585,6 +707,7 @@ function handle(m) {
     }
     case "start":
       clearInterval(countdownTimer);
+      hideRoundTransition();
       role = m.role || role || "guest";
       queued = false;
       $("queueStatus").textContent = "";
@@ -593,8 +716,8 @@ function handle(m) {
       $("n1").textContent = names[role] + " (you)"; $("n2").textContent = names[opp()];
       setGameAvatar(1, matchAvatars[role], names[role]);
       setGameAvatar(2, matchAvatars[opp()], names[opp()]);
-      $("s1").textContent = 0;
-      $("p1").textContent = `0/${m.total} done`; $("p2").textContent = `0/${m.total} done`;
+      $("s1").textContent = 0; $("s2").textContent = 0;
+      $("p1").textContent = `Questions 0/${m.total}`; $("p2").textContent = `Questions 0/${m.total}`;
       ownMatchFinished = false;
       $("questionCard").hidden = false; $("waitingCard").hidden = true; $("clock").hidden = false;
       clearSuddenDeath();
@@ -606,7 +729,15 @@ function handle(m) {
       deadlineAt = null; graceEndsAt = null;
       break;
     case "progress":
-      updateGameProgress(m.progress, m.score, m.total);
+      updateGameProgress(m.progress, m.scores, m.total);
+      break;
+    case "round_break":
+      clearInterval(timer);
+      $("questionCard").hidden = true;
+      $("waitingCard").hidden = true;
+      $("clock").hidden = true;
+      $("laughButton").disabled = true;
+      showRoundTransition(m.nextQuestion, m.total, m.scores, m.durationMs);
       break;
     case "sudden_death":
       startSuddenDeathCountdown(m.durationMs, m.remainingRole);
@@ -618,6 +749,10 @@ function handle(m) {
       $("laughPenalty").textContent = `Your finish-time penalty: +${(m.penaltyMs / 1000).toFixed(1)}s`;
       break;
     case "question": {
+      hideRoundTransition();
+      $("questionCard").hidden = false;
+      $("waitingCard").hidden = true;
+      $("laughButton").disabled = false;
       playSound("question");
       mine = null;
       deadlineAt = m.deadlineAt;
@@ -701,6 +836,7 @@ function handle(m) {
     case "end": {
       playSound(m.winner ? (m.winner === role ? "win" : "loss") : "question");
       clearInterval(timer);
+      hideRoundTransition();
       clearSuddenDeath();
       clearTimeout(laughReactionTimer);
       $("laughButton").disabled = true;
@@ -722,7 +858,7 @@ function handle(m) {
       break;
     }
     case "left":
-      clearInterval(timer); clearInterval(countdownTimer); clearSuddenDeath(); clearTimeout(laughReactionTimer); $("laughButton").disabled = true; role = null; show("lobby"); msg("Your opponent left the match.");
+      clearInterval(timer); clearInterval(countdownTimer); hideRoundTransition(); clearSuddenDeath(); clearTimeout(laughReactionTimer); $("laughButton").disabled = true; role = null; show("lobby"); msg("Your opponent left the match.");
       break;
   }
 }
@@ -768,6 +904,12 @@ $("create").onclick = () => {
 $("modes").onchange = updateSelectedModeInfo;
 $("onlineTab").onclick = () => setLobbySection("online");
 $("botTab").onclick = () => setLobbySection("bot");
+$("playersTab").onclick = () => setLobbySection("players");
+$("playerSearch").oninput = () => {
+  clearTimeout(playerSearchTimer);
+  playerSearchTimer = setTimeout(() => { void loadPlayers(true); }, 200);
+};
+$("playerLoadMore").onclick = () => { void loadPlayers(false); };
 $("queueBtn").onclick = () => {
   if (!ready || !account) return;
   msg();
@@ -785,15 +927,6 @@ $("botMatchBtn").onclick = () => {
   const u = [...document.querySelectorAll("#units input:checked")].map(x => x.value).join("");
   if (!u) return msg("Pick at least one unit.");
   send({ type: "bot", units: u, difficulty: $("botDifficulty").value });
-};
-$("ghostMatchBtn").onclick = () => {
-  if (!ready || !account) return;
-  msg();
-  const units = [...document.querySelectorAll("#units input:checked")].map(input => input.value).join("");
-  if (!units) return msg("Pick at least one unit.");
-  const username = $("ghostUsername").value.trim();
-  if (!username) return msg("Enter a player's username.");
-  send({ type: "ghost", username, units });
 };
 $("join").onclick = () => {
   if (!ready) return msg("Not connected yet.");
@@ -987,7 +1120,7 @@ $("soundToggle").onclick = () => {
 setLobbySection("online");
 const ghostUsername = new URLSearchParams(location.search).get("ghost");
 if (ghostUsername) {
-  $("ghostUsername").value = ghostUsername.slice(0, 16);
-  setLobbySection("bot");
+  $("playerSearch").value = ghostUsername.slice(0, 32);
+  setLobbySection("players");
 }
 initialize();
