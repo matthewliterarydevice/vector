@@ -144,6 +144,13 @@ async function loadProfile() {
     const user = body.user;
     document.title = `${user.username} | study1v1`;
     $("username").textContent = user.username;
+    if (body.canGhost) {
+      const challengeButton = $("challengeGhost");
+      challengeButton.hidden = false;
+      challengeButton.onclick = () => {
+        location.href = `/?ghost=${encodeURIComponent(user.username)}`;
+      };
+    }
     $("profileAvatar").textContent = user.username.slice(0, 1).toUpperCase();
     if (user.avatar) {
       const avatar = document.createElement("img");

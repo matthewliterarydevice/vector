@@ -23,7 +23,9 @@ The Neon project is linked to the `production` branch. `neon.ts` enables Neon Au
 
 Keep `.env.local` private. The app loads it automatically for local development. Render's start command is `npm start`; use Node.js 20.19 or later. Neon Auth's trusted origins must include the deployed website origin.
 
-The site can be viewed without signing in. Users must create an email-based Neon Auth account to play or manage a profile. Existing username/password sessions do not transfer to Neon Auth; users must create a Neon Auth login. If legacy profile data is imported, matching profiles are transferred only after the user proves ownership with their original Vector password. Users can choose a different player username if their first choice is unavailable.
+Players can start as guests without signing in. Guest progress and match history are linked to a random, HttpOnly browser cookie; guests can play casual matches and bots but cannot queue Ranked. Creating or signing into an account links the guest's casual stats and history to that account. Neon Auth accounts use email-based sign-in; legacy username/password sessions do not transfer, and signup does not ask for a legacy Vector password.
+
+Player profiles expose whether a player has a replayable match. From that profile, choose **Play their ghost** to start a casual match against a random saved match, replaying the player's answers and response pace. Older answers without timing data use an approximate delay.
 
 Players can permanently delete their account from the account menu. This removes their profile and match history and anonymizes their opponent references in other players' histories.
 
@@ -41,4 +43,4 @@ npm run import:accounts -- --source /absolute/path/to/accounts.json
 npm run build
 ```
 
-This bundles the browser-side Neon Auth client into the ignored `public/app.bundle.js` file and syntax-checks the server.
+This bundles the browser-side Neon Auth client into the ignored `public/app.bundle.js` and `public/profile.bundle.js` files and syntax-checks the server.

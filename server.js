@@ -30,6 +30,8 @@ const {
   questionsForPlayer,
   visibleMatchHistory,
 } = require("./match-history");
+const { findGuestAccountBySessionHash, mergeGuestAccountData } = require("./guest-account-data");
+const { ghostAnswerDelay, replayableMatches, selectGhostMatch } = require("./ghost-replay");
 const {
   createCollisionTimeVariant,
   createFreeFallComparisonVariant,
@@ -172,7 +174,8 @@ function publicUser(user) {
   return {
     id: user.id,
     username: user.username,
-    avatar: user.avatar || null,
+    avatar: user.avatar || (user.isGuest ? "/default-avatar.svg" : null),
+    isGuest: Boolean(user.isGuest),
     stats: userStats(user),
   };
 }
@@ -196,29 +199,88 @@ function parseCookies(req) {
   }));
 }
 
+function guestSessionHash(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function guestAccountForRequest(db, req) {
+  const token = parseCookies(req).study1v1_guest;
+  return token ? findGuestAccountBySessionHash(db, guestSessionHash(token)) : null;
+}
+
+function linkGuestAccount(db, req, account) {
+  const guest = guestAccountForRequest(db, req);
+  if (!guest || guest.id === account.id) return false;
+  Object.assign(account, mergeGuestAccountData(account, guest));
+  delete db.users[guest.id];
+  return true;
+}
+
+function secureCookieRequest(req) {
+  return Boolean(req.socket.encrypted) || String(req.headers["x-forwarded-proto"] || "")
+    .split(",")[0].trim().toLowerCase() === "https";
+}
+
+function guestCookie(req, token, maxAge = 31_536_000) {
+  return `study1v1_guest=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAge}${secureCookieRequest(req) ? "; Secure" : ""}`;
+}
+
+function clearGuestCookie(req) {
+  return guestCookie(req, "", 0);
+}
+
+async function getOrCreateGuest(req) {
+  const existingToken = parseCookies(req).study1v1_guest;
+  if (existingToken) {
+    const db = await readAccounts();
+    const existing = guestAccountForRequest(db, req);
+    if (existing) return { user: existing, newToken: null };
+  }
+
+  const token = crypto.randomBytes(32).toString("base64url");
+  const user = await updateAccounts(db => {
+    let username;
+    do {
+      username = `Guest_${crypto.randomBytes(4).toString("hex")}`;
+    } while (Object.values(db.users).some(candidate =>
+      candidate.username.toLowerCase() === username.toLowerCase()));
+    const guest = {
+      id: crypto.randomUUID(),
+      username,
+      isGuest: true,
+      guestSessionHash: guestSessionHash(token),
+      stats: { ...DEFAULT_STATS },
+      history: [],
+    };
+    db.users[guest.id] = guest;
+    return guest;
+  });
+  return { user, newToken: token };
+}
+
 async function sessionUser(req) {
   if (neonAuthEnabled) {
     const token = String(req.headers.authorization || "").match(/^Bearer (.+)$/i)?.[1];
-    if (!token) return null;
-    try {
-      const { payload } = await jwtVerify(token, authJwks, {
-        issuer: NEON_AUTH_ISSUER,
-        audience: NEON_AUTH_ISSUER,
-        algorithms: ["EdDSA"],
-      });
-      if (typeof payload.sub !== "string") return null;
+    if (token) {
+      const subject = await authSubjectFromToken(token);
+      if (subject) {
+        const db = await readAccounts();
+        return db.users[subject] || null;
+      }
+    }
+  } else {
+    const token = parseCookies(req).vector_session;
+    const id = token && sessions.get(token);
+    if (id) {
       const db = await readAccounts();
-      return db.users[payload.sub] || null;
-    } catch (error) {
-      if (isInvalidAuthToken(error)) return null;
-      throw error;
+      if (db.users[id]) return db.users[id];
     }
   }
-  const token = parseCookies(req).vector_session;
-  const id = token && sessions.get(token);
-  if (!id) return null;
+
+  const guestToken = parseCookies(req).study1v1_guest;
+  if (!guestToken) return null;
   const db = await readAccounts();
-  return db.users[id] || null;
+  return guestAccountForRequest(db, req);
 }
 
 async function authSubjectFromToken(token) {
@@ -248,8 +310,8 @@ function cookieHeaders(extra = {}) {
   return { "Content-Type": "application/json", "Cache-Control": "no-store", ...extra };
 }
 
-function json(res, status, body) {
-  res.writeHead(status, cookieHeaders());
+function json(res, status, body, headers = {}) {
+  res.writeHead(status, cookieHeaders(headers));
   res.end(JSON.stringify(body));
 }
 
@@ -287,13 +349,19 @@ const server = http.createServer(async (req, res) => {
         if (Object.values(db.users).some(candidate => candidate.username.toLowerCase() === username.toLowerCase())) {
           return NO_ACCOUNT_WRITE;
         }
+        linkGuestAccount(db, req, user);
         db.users[id] = user;
         return user;
       });
       if (!saved) return json(res, 409, { error: "That username is already taken." });
       const token = crypto.randomBytes(32).toString("hex");
       sessions.set(token, id);
-      res.writeHead(200, cookieHeaders({ "Set-Cookie": `vector_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000` }));
+      res.writeHead(200, cookieHeaders({
+        "Set-Cookie": [
+          `vector_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000`,
+          clearGuestCookie(req),
+        ],
+      }));
       res.end(JSON.stringify({ user: publicUser(user) }));
     }).catch(error => accountRequestError(res, error));
     return;
@@ -304,12 +372,22 @@ const server = http.createServer(async (req, res) => {
     readBody(req).then(async body => {
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
-      const db = await readAccounts();
-      const user = Object.values(db.users).find(candidate => candidate.username.toLowerCase() === username.toLowerCase());
-      if (!user || !verifyPassword(password, user.passwordHash)) return json(res, 401, { error: "Invalid username or password." });
+      const user = await updateAccounts(db => {
+        const found = Object.values(db.users).find(candidate =>
+          !candidate.isGuest && candidate.username.toLowerCase() === username.toLowerCase());
+        if (!found || !verifyPassword(password, found.passwordHash)) return NO_ACCOUNT_WRITE;
+        linkGuestAccount(db, req, found);
+        return found;
+      });
+      if (!user) return json(res, 401, { error: "Invalid username or password." });
       const token = crypto.randomBytes(32).toString("hex");
       sessions.set(token, user.id);
-      res.writeHead(200, cookieHeaders({ "Set-Cookie": `vector_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000` }));
+      res.writeHead(200, cookieHeaders({
+        "Set-Cookie": [
+          `vector_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000`,
+          clearGuestCookie(req),
+        ],
+      }));
       res.end(JSON.stringify({ user: publicUser(user) }));
     }).catch(error => accountRequestError(res, error));
     return;
@@ -325,15 +403,19 @@ const server = http.createServer(async (req, res) => {
           return json(res, 404, { error: "Complete your player profile to continue." });
         }
       }
-      return json(res, 401, { error: "Not signed in." });
+      const guest = await getOrCreateGuest(req);
+      return json(res, 200, { user: publicUser(guest.user) },
+        guest.newToken ? { "Set-Cookie": guestCookie(req, guest.newToken) } : {});
     } catch (error) { return accountRequestError(res, error); }
   }
 
   if (url.pathname === "/api/account" && req.method === "DELETE") {
     (async () => {
       if (neonAuthEnabled) return json(res, 404, { error: "Use Neon Auth to delete your account." });
-      const userId = (await sessionUser(req))?.id;
-      if (!userId) return json(res, 401, { error: "Sign in to delete your account." });
+      const user = await sessionUser(req);
+      if (!user) return json(res, 401, { error: "Sign in to delete your account." });
+      if (user.isGuest) return json(res, 403, { error: "Sign in before deleting your account." });
+      const userId = user.id;
 
       await updateAccounts(db => deleteAccountData(db, userId) ? true : NO_ACCOUNT_WRITE);
       for (const client of wss.clients) {
@@ -343,7 +425,10 @@ const server = http.createServer(async (req, res) => {
         if (sessionUserId === userId) sessions.delete(token);
       }
       res.writeHead(200, cookieHeaders({
-        "Set-Cookie": "vector_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0",
+        "Set-Cookie": [
+          "vector_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0",
+          clearGuestCookie(req),
+        ],
       }));
       res.end(JSON.stringify({ ok: true }));
     })().catch(error => accountRequestError(res, error));
@@ -396,35 +481,30 @@ const server = http.createServer(async (req, res) => {
       if (!/^[A-Za-z0-9_-]{3,16}$/.test(username)) {
         return json(res, 400, { error: "Username must be 3-16 letters, numbers, _ or -." });
       }
-      let claimError = null;
+      let linkedGuest = false;
       let existingUser = null;
       const saved = await updateAccounts(db => {
         const existing = db.users[subject];
         if (existing) {
-          if (existing.username.toLowerCase() === username.toLowerCase()) existingUser = existing;
+          if (existing.username.toLowerCase() === username.toLowerCase()) {
+            linkedGuest = linkGuestAccount(db, req, existing);
+            if (linkedGuest) return existing;
+            existingUser = existing;
+          }
           return NO_ACCOUNT_WRITE;
         }
         const prior = Object.values(db.users).find(candidate => candidate.username.toLowerCase() === username.toLowerCase());
-        if (prior?.passwordHash) {
-          if (!verifyPassword(String(body.legacyPassword || ""), prior.passwordHash)) {
-            claimError = "That profile already exists. Enter its old password to transfer its stats.";
-            return NO_ACCOUNT_WRITE;
-          }
-          const migrated = { ...prior, id: subject };
-          delete migrated.passwordHash;
-          delete db.users[prior.id];
-          db.users[subject] = migrated;
-          return migrated;
-        }
-        if (prior) return NO_ACCOUNT_WRITE;
+        const guest = guestAccountForRequest(db, req);
+        if (prior && prior.id !== guest?.id) return NO_ACCOUNT_WRITE;
         const created = { id: subject, username, stats: { ...DEFAULT_STATS } };
+        linkedGuest = linkGuestAccount(db, req, created);
         db.users[subject] = created;
         return created;
       });
-      if (claimError) return json(res, 403, { error: claimError });
       if (!saved && !existingUser) return json(res, 409, { error: "That username is taken or differs from your existing profile." });
       const user = saved || existingUser;
-      return json(res, 200, { user: publicUser(user) });
+      return json(res, 200, { user: publicUser(user) },
+        linkedGuest ? { "Set-Cookie": clearGuestCookie(req) } : {});
     } catch (error) { return accountRequestError(res, error); }
   }
 
@@ -440,6 +520,7 @@ const server = http.createServer(async (req, res) => {
       const canReviewQuestions = viewer?.id === user.id;
       return json(res, 200, {
         canReviewQuestions,
+        canGhost: replayableMatches(user.history).length > 0,
         user: {
           ...publicUser(user),
           history: visibleMatchHistory(Array.isArray(user.history) ? user.history : [], canReviewQuestions),
@@ -453,6 +534,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const user = await sessionUser(req);
       if (!user) return json(res, 401, { error: "Sign in to edit your profile." });
+      if (user.isGuest) return json(res, 403, { error: "Sign in to customize your profile picture." });
       const avatar = typeof body.avatar === "string" ? body.avatar : null;
       if (avatar && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(avatar)) {
         return json(res, 400, { error: "Choose a PNG, JPEG, or WebP image." });
@@ -469,10 +551,17 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === "/api/logout" && req.method === "POST") {
-    if (neonAuthEnabled) return json(res, 200, { ok: true });
+    if (neonAuthEnabled) {
+      return json(res, 200, { ok: true }, { "Set-Cookie": clearGuestCookie(req) });
+    }
     const token = parseCookies(req).vector_session;
     if (token) sessions.delete(token);
-    res.writeHead(200, cookieHeaders({ "Set-Cookie": "vector_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0" }));
+    res.writeHead(200, cookieHeaders({
+      "Set-Cookie": [
+        "vector_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0",
+        clearGuestCookie(req),
+      ],
+    }));
     res.end(JSON.stringify({ ok: true }));
     return;
   }
@@ -823,9 +912,11 @@ function resolveQuestion(r, questionIndex) {
   clearTimeout(r.questionTimer);
   clearTimeout(r.graceTimer);
   clearTimeout(r.botTimer);
+  clearTimeout(r.ghostTimer);
   r.questionTimer = null;
   r.graceTimer = null;
   r.botTimer = null;
+  r.ghostTimer = null;
   r.graceEndsAt = null;
 
   advanceQuestion(r.race, r.total, Date.now() - r.startedAt);
@@ -894,6 +985,7 @@ function sendQuestion(r) {
   const it = r.items[round], b = entry(it), t = it.t;
   const durationMs = getQuestionTimeLimit(b.diff);
   r.questionIndex = round;
+  r.questionStartedAt = Date.now();
   r.questionDeadlineAt = Date.now() + durationMs;
   r.graceEndsAt = null;
   r.questionTimer = setTimeout(() => {
@@ -910,6 +1002,18 @@ function sendQuestion(r) {
     });
   }
   if (r.bot) scheduleBotAnswer(r, "guest");
+  if (r.ghost) scheduleGhostAnswer(r, round, durationMs);
+}
+
+function scheduleGhostAnswer(r, questionIndex, durationMs) {
+  const question = r.players.guest.ghostQuestions[questionIndex];
+  if (!question || question.playerAnswer === null) return;
+  const fallbackDelay = Math.min(20_000, Math.max(3_000, Math.round(durationMs * 0.25)));
+  const delay = ghostAnswerDelay(question, durationMs, fallbackDelay);
+  r.ghostTimer = setTimeout(() => {
+    if (rooms.get(r.code) !== r || r.phase !== "q" || r.questionIndex !== questionIndex) return;
+    onAnswer(r, "guest", questionIndex, question.playerAnswer);
+  }, delay);
 }
 
 async function endMatch(r) {
@@ -919,6 +1023,7 @@ async function endMatch(r) {
   clearTimeout(r.questionTimer);
   clearTimeout(r.graceTimer);
   clearTimeout(r.suddenDeathTimer);
+  clearTimeout(r.ghostTimer);
   let historySaved = true;
   try {
     await recordMatchResult(r);
@@ -987,6 +1092,7 @@ async function recordMatchResult(r) {
       user.history.unshift({
         playedAt: new Date().toISOString(),
         mode: r.mode,
+        unitKey: r.units,
         opponent: opponent.accountId && !db.users[opponent.accountId] ? "Deleted player" : opponent.name,
         opponentUsername: opponent.accountId && db.users[opponent.accountId] ? db.users[opponent.accountId].username : null,
         opponentId: opponent.accountId && db.users[opponent.accountId] ? opponent.accountId : null,
@@ -1012,7 +1118,12 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
     return;
   }
   const it = r.items[questionIndex], b = entry(it);
-  recordPlayerAnswer(r.questionHistory[questionIndex], role, cheatViolation ? null : v);
+  recordPlayerAnswer(
+    r.questionHistory[questionIndex],
+    role,
+    cheatViolation ? null : v,
+    Date.now() - r.questionStartedAt,
+  );
   const ok = !cheatViolation && (it.t === "m"
     ? v === b.answer
     : typeof v === "number" && isFinite(v) && Math.abs(v - b.answer) <= b.tolerance * Math.abs(b.answer));
@@ -1070,11 +1181,12 @@ function newCode() {
   return c;
 }
 
-function makeRoom(units, mode, host, guest = null) {
-  const items = pick(units, mode).map(instantiateQuestion);
+function makeRoom(units, mode, host, guest = null, replayItems = null) {
+  const items = replayItems || pick(units, mode).map(instantiateQuestion);
   const r = {
     code: newCode(), units, mode, items, total: items.length, phase: guest ? "q" : "lobby",
     bot: Boolean(guest && guest.isBot), botDifficulty: guest && guest.difficulty,
+    ghost: Boolean(guest && guest.isGhost),
     race: createRaceState(),
     suddenDeathTimer: null,
     questionTimer: null,
@@ -1099,14 +1211,19 @@ async function startMatch(r) {
     guest: r.bot ? null : db.users[r.players.guest.accountId] ? userStats(db.users[r.players.guest.accountId]).rating : 1000,
   };
   const avatars = {
-    host: db.users[r.players.host.accountId]?.avatar || null,
-    guest: r.bot ? null : db.users[r.players.guest.accountId]?.avatar || null,
+    host: db.users[r.players.host.accountId]?.avatar ||
+      (db.users[r.players.host.accountId]?.isGuest ? "/default-avatar.svg" : null),
+    guest: r.bot ? null : r.players.guest.isGhost
+      ? r.players.guest.avatar || "/default-avatar.svg"
+      : db.users[r.players.guest.accountId]?.avatar ||
+        (db.users[r.players.guest.accountId]?.isGuest ? "/default-avatar.svg" : null),
   };
   const bot = r.bot ? { difficulty: r.botDifficulty, label: BOT_DIFFICULTIES[r.botDifficulty].label } : null;
+  const ghost = r.ghost ? { source: r.ghostSource } : null;
   const startsAt = Date.now() + 5000;
   r.phase = "countdown";
-  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, bot, startsAt });
-  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, bot, startsAt });
+  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, bot, ghost, startsAt });
+  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, bot, ghost, startsAt });
   r.timer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "countdown") return;
     r.startedAt = Date.now();
@@ -1176,8 +1293,8 @@ async function initializeSocket(ws, req) {
     ? await authSubjectFromToken(token)
     : token ? sessions.get(token) : null;
   const db = await readAccounts();
-  const account = accountId ? db.users[accountId] : null;
-  ws.account = account ? { id: account.id, username: account.username } : null;
+  const account = accountId ? db.users[accountId] : guestAccountForRequest(db, req);
+  ws.account = account ? { id: account.id, username: account.username, isGuest: Boolean(account.isGuest) } : null;
   ws.isAlive = true;
   ws.on("pong", () => { ws.isAlive = true; });
   send(ws, { type: "hello", units: bank.units, modes: MODES, account: ws.account ? publicUser(account) : null, online: onlineCount() });
@@ -1194,11 +1311,14 @@ async function initializeSocket(ws, req) {
     }
 
     if (m.type === "queue" && !ws.room) {
-      if (!ws.account) return send(ws, { type: "error", message: "Sign in to find a quick match." });
+      if (!ws.account) return send(ws, { type: "error", message: "Create a guest profile to play." });
       if (ws.queued) return send(ws, { type: "queued" });
       const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
       const mode = MODES[m.mode] ? m.mode : "casual";
+      if (mode === "ranked" && ws.account.isGuest) {
+        return send(ws, { type: "error", message: "Sign in to play Ranked matches." });
+      }
       matchmakingQueue.push({ ws, units, mode });
       ws.queued = true;
       if (!matchQueuedPlayers()) send(ws, { type: "queued", mode });
@@ -1206,7 +1326,7 @@ async function initializeSocket(ws, req) {
     }
 
     if (m.type === "bot" && !ws.room) {
-      if (!ws.account) return send(ws, { type: "error", message: "Sign in to play a bot match." });
+      if (!ws.account) return send(ws, { type: "error", message: "Create a guest profile to play." });
       if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before starting a bot match." });
       const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
@@ -1222,26 +1342,37 @@ async function initializeSocket(ws, req) {
     }
 
     if (m.type === "create" && !ws.room) {
-      if (!ws.account) return send(ws, { type: "error", message: "Sign in to create a match." });
+      if (!ws.account) return send(ws, { type: "error", message: "Create a guest profile to play." });
       if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before creating a private match." });
       const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
       const mode = MODES[m.mode] ? m.mode : "casual";
+      if (mode === "ranked" && ws.account.isGuest) {
+        return send(ws, { type: "error", message: "Sign in to play Ranked matches." });
+      }
       const unit = chooseSubject(units);
       const r = makeRoom(unit, mode, { ws, name, accountId: ws.account.id });
       send(ws, { type: "created", code: r.code, units: unit, mode, total: r.total, multipleChoice: 3, freeResponse: 2 });
     }
 
     else if (m.type === "join" && !ws.room) {
-      if (!ws.account) return send(ws, { type: "error", message: "Sign in to join a match." });
+      if (!ws.account) return send(ws, { type: "error", message: "Create a guest profile to play." });
       if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before joining a private match." });
       const r = rooms.get(String(m.code || "").toUpperCase());
       if (!r) return send(ws, { type: "error", message: "No match with that code." });
       if (r.players.guest || r.phase !== "lobby") return send(ws, { type: "error", message: "That match already started." });
+      if (r.mode === "ranked" && ws.account.isGuest) return send(ws, { type: "error", message: "Sign in to play Ranked matches." });
       if (r.players.host.accountId === ws.account.id) return send(ws, { type: "error", message: "Join with a different account." });
       r.players.guest = { ws, name, accountId: ws.account && ws.account.id };
       ws.room = r; ws.role = "guest";
       startMatchSafely(r);
+    }
+
+    else if (m.type === "ghost" && !ws.room) {
+      void startGhostMatch(ws, m).catch(error => {
+        console.error("Failed to start ghost match:", error);
+        send(ws, { type: "error", message: "Could not load that player's match history." });
+      });
     }
 
     else if (m.type === "answer" && ws.room) onAnswer(ws.room, ws.role, m.questionIndex, m.value);
@@ -1263,6 +1394,49 @@ async function initializeSocket(ws, req) {
     const o = r.players[other(ws.role)];
     if (o && o.ws) { send(o.ws, { type: "left" }); o.ws.room = null; }
   });
+}
+
+async function startGhostMatch(ws, message) {
+  if (!ws.account) return send(ws, { type: "error", message: "Create a guest profile to play." });
+  if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before starting a ghost match." });
+  const units = [...new Set(String(message.units || "").split("").filter(key => bank.units[key]))].join("");
+  if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
+  const username = String(message.username || "").trim();
+  if (!username) return send(ws, { type: "error", message: "Enter a player's username." });
+  const db = await readAccounts();
+  const target = Object.values(db.users).find(user =>
+    user.username.toLowerCase() === username.toLowerCase());
+  if (!target) return send(ws, { type: "error", message: "No player found with that username." });
+  const replay = selectGhostMatch(target.history);
+  if (!replay) return send(ws, { type: "error", message: "That player has no replayable matches yet." });
+  const items = replay.questions.map(question => ({
+    t: question.t,
+    diff: question.difficulty,
+    question: {
+      q: question.prompt,
+      choices: question.choices,
+      answer: question.correctAnswer,
+      diff: question.difficulty,
+      unitLabel: question.unit || "",
+      tolerance: question.tolerance,
+    },
+  }));
+  const unit = replay.match.unitKey && bank.units[replay.match.unitKey]
+    ? replay.match.unitKey
+    : chooseSubject(units);
+  const guest = {
+    ws: null,
+    name: `${target.username}'s ghost`,
+    accountId: null,
+    isGhost: true,
+    ghostQuestions: replay.questions,
+    avatar: target.avatar || null,
+  };
+  const room = makeRoom(unit, "casual", {
+    ws, name: ws.account.username, accountId: ws.account.id,
+  }, guest, items);
+  room.ghostSource = target.username;
+  startMatchSafely(room);
 }
 
 // Drop dead connections (also keeps hosted proxies from idling the socket).

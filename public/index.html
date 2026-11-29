@@ -20,21 +20,27 @@
       <button class="avatar-button" id="accountBtn" aria-label="Open account menu" aria-expanded="false"><span id="avatarFallback">?</span><img id="avatarImage" alt="" hidden></button>
       <div class="account-dropdown" id="accountDropdown" hidden>
         <div id="signedOutView">
+          <div class="guest-auth-notice" id="guestAuthNotice" hidden>
+            <strong>Keep your progress</strong>
+            <span>Sign in or create an account to link your matches and unlock Ranked.</span>
+            <button class="dropdown-item" id="guestBack" type="button">Back to guest profile</button>
+          </div>
           <div class="auth-tabs" id="authTabs"><button class="auth-tab active" id="loginTab" type="button">Sign in</button><button class="auth-tab" id="registerTab" type="button">Create account</button></div>
           <label id="usernameLabel">Username<input id="username" maxlength="16" autocomplete="username" placeholder="Username"></label>
           <label id="emailLabel" hidden>Email<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
-          <label id="legacyPasswordLabel" hidden>Existing account password (for profile transfer)<input id="legacyPassword" type="password" autocomplete="current-password" placeholder="Only if you already have a profile"></label>
           <label id="passwordLabel">Password<input id="password" type="password" minlength="6" autocomplete="current-password" placeholder="Password"></label>
           <button class="btn" id="authSubmit" type="button">Sign in</button>
           <p class="msg" id="authMsg"></p>
         </div>
         <div id="signedInView" hidden>
-          <div class="profile-head"><div class="profile-avatar"><img id="profileAvatar" alt=""><span id="profileFallback"></span></div><div><strong id="profileName"></strong><span class="profile-caption">Player profile</span></div></div>
+          <div class="profile-head"><div class="profile-avatar"><img id="profileAvatar" alt=""><span id="profileFallback"></span></div><div><strong id="profileName"></strong><span class="profile-caption" id="profileCaption">Player profile</span></div></div>
           <input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
           <a class="dropdown-item" id="profileLink">View profile</a>
           <button class="dropdown-item" id="editAvatar" type="button">Edit profile picture</button>
+          <p class="guest-note" id="guestNote" hidden>Guest progress is saved in this browser. Sign in to link your match history and unlock Ranked.</p>
+          <button class="btn guest-link" id="guestLinkAccount" type="button" hidden>Sign in or create an account</button>
           <div class="stats"><div><b id="statGames">0</b><span>Games</span></div><div><b id="statWins">0</b><span>Wins</span></div><div><b id="statLosses">0</b><span>Losses</span></div><div><b id="statDraws">0</b><span>Draws</span></div></div>
-          <div class="ranked-summary"><span>Ranked rating</span><strong id="statRating">1000</strong><small id="rankedRecord">0 wins · 0 losses</small></div>
+          <div class="ranked-summary" id="rankedSummary"><span>Ranked rating</span><strong id="statRating">1000</strong><small id="rankedRecord">0 wins · 0 losses</small></div>
           <button class="dropdown-item delete-account" id="deleteAccount" type="button">Delete account</button>
           <button class="dropdown-item signout" id="logout" type="button">Sign out</button>
         </div>
@@ -44,6 +50,7 @@
 </header>
 <main>
 <div class="hero">
+<p class="hero-eyebrow">STUDY · COMPETE · REPEAT</p>
 <h1>Are you the lazy genius?</h1>
 <p class="sub">Challenge an opponent in real time on AP Physics 1 content. Each player answers five questions independently: three multiple choice and two free response. Every answer moves you forward. The most correct answers win; if tied, the first to finish wins.</p>
 </div>
@@ -76,6 +83,12 @@
       </select>
       <button class="btn" id="botMatchBtn" disabled>Play against a bot</button>
       <p class="bot-note">Casual match · bot games don't affect Elo</p>
+    </div>
+    <div class="ghost-match">
+      <label for="ghostUsername">Challenge a past player</label>
+      <input id="ghostUsername" maxlength="16" autocomplete="off" placeholder="Enter their username">
+      <button class="btn ghost" id="ghostMatchBtn" disabled>Play their ghost</button>
+      <p class="bot-note">A random match replays their answers and pace · Casual only</p>
     </div>
   </section>
   <p class="msg" id="msg"></p>

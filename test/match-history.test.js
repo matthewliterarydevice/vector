@@ -61,6 +61,19 @@ test("invalid answers are not persisted in the question review", () => {
   assert.equal(questionsForPlayer([question], "host")[0].playerAnswer, null);
 });
 
+test("question reviews capture only each player's response time", () => {
+  const question = createQuestionHistoryEntry(
+    { t: "m" },
+    { q: "Prompt", choices: ["A", "B"], answer: 1, diff: "e" },
+  );
+  recordPlayerAnswer(question, "host", 0, 1234);
+  recordPlayerAnswer(question, "guest", 1, 5678);
+
+  assert.equal(questionsForPlayer([question], "host")[0].responseTimeMs, 1234);
+  assert.equal(questionsForPlayer([question], "guest")[0].responseTimeMs, 5678);
+  assert.equal(questionsForPlayer([question], "host")[0].playerResponseTimesMs, undefined);
+});
+
 test("unanswered question reviews still include the correct answer", () => {
   const question = createQuestionHistoryEntry(
     { t: "m" },

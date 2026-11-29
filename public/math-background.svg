@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1000" fill="none">
+  <defs>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M56 0H0V56" stroke="#5271b8" stroke-opacity=".13"/>
+    </pattern>
+  </defs>
+  <rect width="1440" height="1000" fill="url(#grid)"/>
+  <g stroke="#536de0" stroke-opacity=".4" stroke-width="2">
+    <path d="M-40 700C120 700 150 280 330 280s210 420 390 420 220-420 410-420 200 420 370 420"/>
+    <path d="M-20 440C180 440 180 720 380 720s210-420 420-420 220 420 420 420 180-250 260-250"/>
+    <path d="M180 1040C180 850 600 850 600 650s-420-210-420-410 420-210 420-420"/>
+  </g>
+  <g fill="#536de0" fill-opacity=".52" font-family="ui-monospace,monospace" font-size="18">
+    <text x="8%" y="22%">f(x) = x² − 3x + 2</text>
+    <text x="68%" y="18%">v = v₀ + at</text>
+    <text x="78%" y="72%">∫ F · dx = ΔK</text>
+    <text x="20%" y="82%">sin² θ + cos² θ = 1</text>
+    <text x="48%" y="48%">Δx / Δt</text>
+  </g>
+</svg>
