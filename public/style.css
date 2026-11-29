@@ -158,23 +158,44 @@ input:focus{outline:2px solid var(--acc);outline-offset:1px}
 body{
   position:relative;
   isolation:isolate;
-  background:
-    radial-gradient(ellipse at 10% 0%,rgba(99,102,241,.09),transparent 34rem),
-    radial-gradient(ellipse at 95% 35%,rgba(14,165,233,.07),transparent 30rem),
-    var(--bg);
+  background:var(--bg);
 }
-body::before{
-  content:"";
+.math-floats{
   position:fixed;
-  z-index:-1;
+  z-index:0;
   inset:0;
+  overflow:hidden;
   pointer-events:none;
-  background:url("/math-background.svg") center top / min(100%,1440px) 1000px repeat-y;
-  opacity:.46;
-  animation:math-drift 48s ease-in-out infinite alternate;
+  user-select:none;
 }
-@keyframes math-drift{to{background-position:10px -12px}}
-@media(prefers-reduced-motion:reduce){body::before{animation:none}}
+.math-floats span{
+  position:absolute;
+  left:0;
+  display:block;
+  color:var(--acc);
+  opacity:.14;
+  white-space:nowrap;
+  font-family:"Cambria Math","Times New Roman",serif;
+  font-size:clamp(14px,1.5vw,21px);
+  font-style:italic;
+  font-weight:600;
+  letter-spacing:.02em;
+  animation:equation-drift var(--drift-duration) linear infinite;
+  animation-delay:var(--drift-delay);
+}
+.math-floats span:nth-child(1){top:10%;--drift-duration:58s;--drift-delay:-38s;--rotation:-4deg}
+.math-floats span:nth-child(2){top:23%;--drift-duration:76s;--drift-delay:-19s;--rotation:3deg}
+.math-floats span:nth-child(3){top:37%;--drift-duration:64s;--drift-delay:-45s;--rotation:-2deg}
+.math-floats span:nth-child(4){top:51%;--drift-duration:82s;--drift-delay:-29s;--rotation:4deg}
+.math-floats span:nth-child(5){top:65%;--drift-duration:61s;--drift-delay:-42s;--rotation:-3deg}
+.math-floats span:nth-child(6){top:77%;--drift-duration:73s;--drift-delay:-24s;--rotation:2deg}
+.math-floats span:nth-child(7){top:88%;--drift-duration:67s;--drift-delay:-51s;--rotation:-4deg}
+.math-floats span:nth-child(8){top:45%;--drift-duration:88s;--drift-delay:-62s;--rotation:3deg}
+@keyframes equation-drift{
+  from{transform:translate3d(-110vw,0,0) rotate(var(--rotation))}
+  to{transform:translate3d(110vw,0,0) rotate(var(--rotation))}
+}
+@media(prefers-reduced-motion:reduce){.math-floats{display:none}}
 .top,main,.foot{position:relative;z-index:1}
 .top{position:sticky;top:0;z-index:2}
 .top{

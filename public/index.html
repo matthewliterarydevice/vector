@@ -11,6 +11,16 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="math-floats" aria-hidden="true">
+  <span>v = v₀ + at</span>
+  <span>Δx = v₀t + ½at²</span>
+  <span>v² = v₀² + 2aΔx</span>
+  <span>a = Δv / Δt</span>
+  <span>x = x₀ + v₀t + ½at²</span>
+  <span>Δx = ½(v₀ + v)t</span>
+  <span>v̄ = Δx / Δt</span>
+  <span>y = y₀ + v₀ᵧt + ½aᵧt²</span>
+</div>
 <header class="top">
   <div>
     <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--acc)"/><text x="16" y="21" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" fill="var(--accink)">1v1</text></svg>
@@ -34,6 +44,13 @@
         </div>
         <div id="signedInView" hidden>
           <div class="profile-head"><div class="profile-avatar"><img id="profileAvatar" alt=""><span id="profileFallback"></span></div><div><strong id="profileName"></strong><span class="profile-caption" id="profileCaption">Player profile</span></div></div>
+          <button class="dropdown-item" id="editUsername" type="button">Change username</button>
+          <div id="usernameEditor" hidden>
+            <label for="usernameEditInput">New username</label>
+            <input id="usernameEditInput" maxlength="16" autocomplete="off" placeholder="3–16 characters">
+            <p class="msg" id="usernameEditMessage" role="status" aria-live="polite"></p>
+            <div class="row"><button class="btn" id="saveUsername" type="button">Save username</button><button class="btn ghost" id="cancelUsername" type="button">Cancel</button></div>
+          </div>
           <input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
           <a class="dropdown-item" id="profileLink">View profile</a>
           <button class="dropdown-item" id="editAvatar" type="button">Edit profile picture</button>
@@ -64,6 +81,7 @@
   </div>
   <details id="matchUnitControls" class="subject-picker" open>
     <summary>Choose subjects <span id="selectedSubjectSummary">None selected</span></summary>
+    <p>Each match uses one subject.</p>
     <div class="chips" id="units"></div>
   </details>
   <section id="onlineSection" role="tabpanel" aria-labelledby="onlineTab">
@@ -86,7 +104,7 @@
         <option value="hard">Hard</option>
       </select>
       <button class="btn" id="botMatchBtn" disabled>Play against a bot</button>
-      <p class="bot-note">Casual match · bot games don't affect Elo</p>
+      <p class="bot-note">Casual match · doesn't affect your record or Elo</p>
     </div>
   </section>
   <section id="playersSection" role="tabpanel" aria-labelledby="playersTab" hidden>
@@ -120,9 +138,9 @@
 
 <section id="game" hidden>
   <div class="hud game-hud">
-    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback1"></span><img id="gameAvatar1" alt="" hidden></div><div class="game-player-info"><span id="n1"></span><small id="p1">Question 0/5</small><small>Correct <b id="s1">0</b></small></div></div>
+    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback1"></span><img id="gameAvatar1" alt="" hidden></div><div class="game-player-info"><span id="n1"></span><small>Correct <b id="s1">0</b></small></div></div>
     <div class="rd" id="rd"></div>
-    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback2"></span><img id="gameAvatar2" alt="" hidden></div><div class="game-player-info"><span id="n2"></span><small id="p2">Question 0/5</small><small>Correct <b id="s2">0</b></small></div></div>
+    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback2"></span><img id="gameAvatar2" alt="" hidden></div><div class="game-player-info"><span id="n2"></span><small>Correct <b id="s2">0</b></small></div></div>
   </div>
   <div class="clock" id="clock">0:00.0</div>
   <div class="clock sudden-death" id="suddenDeathCard" hidden><strong>Sudden Death</strong><p id="suddenDeathMessage"></p><div id="suddenDeathClock">0:30</div></div>

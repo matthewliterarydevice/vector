@@ -186,7 +186,9 @@ function showRoundTransition(nextQuestion, total, scores, durationMs) {
   const nextAt = Date.now() + durationMs;
   const updateCountdown = () => {
     const remaining = Math.max(0, nextAt - Date.now());
-    $("roundTransitionCountdown").textContent = remaining ? String(Math.ceil(remaining / 1000)) : "GO!";
+    const elapsed = durationMs - remaining;
+    const count = Math.ceil((durationMs - 1_000 - elapsed) / 1_500);
+    $("roundTransitionCountdown").textContent = count > 0 ? String(Math.min(3, count)) : "GO!";
     if (!remaining) {
       clearInterval(roundTransitionTimer);
       roundTransitionTimer = null;
@@ -226,8 +228,6 @@ function updateGameProgress(progress, scores, total) {
   const otherRole = opp();
   const ownProgress = progress[role];
   const otherProgress = progress[otherRole];
-  $("p1").textContent = `Questions ${ownProgress}/${total}`;
-  $("p2").textContent = `Questions ${otherProgress}/${total}`;
   $("s1").textContent = scores[role];
   $("s2").textContent = scores[otherRole];
   opponentFinished = otherProgress >= total;
@@ -650,6 +650,20 @@ function handle(m) {
     case "presence":
       $("onlineCount").textContent = m.online;
       break;
+    case "player_renamed":
+      names[m.role] = m.username;
+      $("matchHost").textContent = names.host || "";
+      $("matchGuest").textContent = names.guest || "";
+      if (m.role === role) {
+        $("n1").textContent = `${m.username} (you)`;
+        setGameAvatar(1, matchAvatars[m.role], m.username);
+      } else if (role && m.role === opp()) {
+        $("n2").textContent = m.username;
+        setGameAvatar(2, matchAvatars[m.role], m.username);
+      }
+      $("roundPlayer1").textContent = names[role] || "";
+      $("roundPlayer2").textContent = names[opp()] || "";
+      break;
     case "queued":
       queued = true;
       $("queueStatus").textContent = `Searching for a ${modes[m.mode]} opponent…`;
@@ -726,7 +740,6 @@ function handle(m) {
       setGameAvatar(1, matchAvatars[role], names[role]);
       setGameAvatar(2, matchAvatars[opp()], names[opp()]);
       $("s1").textContent = 0; $("s2").textContent = 0;
-      $("p1").textContent = `Questions 0/${m.total}`; $("p2").textContent = `Questions 0/${m.total}`;
       ownMatchFinished = false;
       $("questionCard").hidden = false; $("waitingCard").hidden = true; $("clock").hidden = false;
       clearSuddenDeath();
@@ -767,9 +780,7 @@ function handle(m) {
       deadlineAt = m.deadlineAt;
       graceEndsAt = null;
       $("clock").hidden = false;
-      $("note").textContent = [
-        lastAnswerMessage,
-      ].filter(Boolean).join(" ");
+      $("note").textContent = "";
       lastAnswerMessage = "";
       questionIndex = m.round;
       currentReviewQuestion = {
@@ -1066,6 +1077,38 @@ document.addEventListener("click", event => {
   }
 });
 $("editAvatar").onclick = () => $("avatarFile").click();
+$("editUsername").onclick = () => {
+  $("usernameEditInput").value = account.username;
+  $("usernameEditMessage").textContent = "";
+  $("editUsername").hidden = true;
+  $("usernameEditor").hidden = false;
+  $("usernameEditInput").focus();
+};
+$("cancelUsername").onclick = () => {
+  $("usernameEditor").hidden = true;
+  $("editUsername").hidden = false;
+};
+$("saveUsername").onclick = async () => {
+  const button = $("saveUsername");
+  button.disabled = true;
+  $("usernameEditMessage").textContent = "";
+  try {
+    const result = await api("/api/profile/username", {
+      method: "PUT",
+      body: JSON.stringify({ username: $("usernameEditInput").value.trim() }),
+    });
+    showAccount(result.user);
+    $("usernameEditor").hidden = true;
+    $("editUsername").hidden = false;
+  } catch (error) {
+    $("usernameEditMessage").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+$("usernameEditInput").onkeydown = event => {
+  if (event.key === "Enter") $("saveUsername").click();
+};
 $("avatarFile").onchange = () => {
   const file = $("avatarFile").files[0];
   if (!file) return;

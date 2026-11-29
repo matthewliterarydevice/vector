@@ -12,7 +12,9 @@ const {
   createPendingAccountDeletion,
   deleteAccountData,
 } = require("./account-deletion");
+const { renameAccountUsername } = require("./account-username");
 const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("./bot-timing");
+const { recordMatchStats } = require("./match-stats");
 const {
   createRaceState,
   addLaughPenalty,
@@ -46,7 +48,7 @@ const { createRemoteJWKSet, jwtVerify } = require("jose");
 
 const SUDDEN_DEATH_MS = 30_000;
 const SUDDEN_DEATH_START_DELAY_MS = 1_500;
-const BETWEEN_QUESTIONS_MS = 2_500;
+const BETWEEN_QUESTIONS_MS = 5_500;
 const bank = JSON.parse(fs.readFileSync(path.join(__dirname, "questions.json"), "utf8"));
 const PUB = path.join(__dirname, "public");
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
@@ -600,6 +602,48 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname === "/api/profile/username" && req.method === "PUT") {
+    (async () => {
+      const body = await readBody(req);
+      const username = String(body.username || "").trim();
+      if (!/^[A-Za-z0-9_-]{3,16}$/.test(username)) {
+        return json(res, 400, { error: "Username must be 3-16 letters, numbers, _ or -." });
+      }
+      const user = await sessionUser(req);
+      if (!user) return json(res, 401, { error: "Sign in to change your username." });
+
+      let outcome;
+      const updated = await updateAccounts(db => {
+        outcome = renameAccountUsername(db, user.id, username);
+        return outcome.status === "updated" ? outcome.user : NO_ACCOUNT_WRITE;
+      });
+      if (!updated) {
+        if (outcome?.status === "taken") return json(res, 409, { error: "That username is already taken." });
+        return json(res, 404, { error: "Profile not found." });
+      }
+
+      for (const client of wss.clients) {
+        if (client.account?.id !== user.id) continue;
+        client.account.username = updated.username;
+        const room = client.room;
+        const role = client.role;
+        const player = room?.players?.[role];
+        if (!player || player.accountId !== user.id) continue;
+        player.name = updated.username;
+        for (const participantRole of ["host", "guest"]) {
+          const participant = room.players[participantRole];
+          if (participant?.ws) send(participant.ws, {
+            type: "player_renamed",
+            role,
+            username: updated.username,
+          });
+        }
+      }
+      return json(res, 200, { user: publicUser(updated) });
+    })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
   if (url.pathname === "/api/logout" && req.method === "POST") {
     if (neonAuthEnabled) {
       return json(res, 200, { ok: true }, { "Set-Cookie": clearGuestCookie(req) });
@@ -1141,17 +1185,7 @@ async function recordMatchResult(r) {
       if (!user) continue;
       const opponent = r.players[other(role)];
       const result = outcomes[role];
-      user.stats.games++;
-      if (result === "draw") user.stats.draws++;
-      else if (result === "win") user.stats.wins++;
-      else user.stats.losses++;
-      if (r.mode === "ranked") {
-        user.stats.rankedGames++;
-        if (result === "draw") user.stats.rankedDraws++;
-        else if (result === "win") user.stats.rankedWins++;
-        else user.stats.rankedLosses++;
-        if (ratingChanges[role] != null) user.stats.rating += ratingChanges[role];
-      }
+      recordMatchStats(user.stats, result, r.mode, ratingChanges[role], !r.bot);
       user.history = Array.isArray(user.history) ? user.history : [];
       user.history.unshift({
         playedAt: new Date().toISOString(),
