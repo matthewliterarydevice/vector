@@ -23,6 +23,25 @@ test("every template's example parameters build a valid question", () => {
   }
 });
 
+test("kinematics vector and relative-motion templates calculate signed results correctly", () => {
+  const examples = new Map([
+    ["K-vector-add-perpendicular", 5],
+    ["K-vector-add-components", 13],
+    ["K-relative-velocity", 12],
+    ["K-relative-acceleration", -5],
+  ]);
+  for (const [id, expectedAnswer] of examples) {
+    const template = templates.list.find(item => item.id === id);
+    assert.ok(template, `Missing template ${id}`);
+    const question = fromParams(template, template.example);
+    if (template.type === "mc") {
+      assert.equal(question.choices[question.answer], `${expectedAnswer} m`, id);
+    } else {
+      assert.equal(question.answer, expectedAnswer, id);
+    }
+  }
+});
+
 test("random instances are always valid, feasible and cheap to generate", () => {
   for (const t of templates.list) {
     const rng = createRng(seededRandom(12345));
