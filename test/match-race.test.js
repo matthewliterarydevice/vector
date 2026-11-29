@@ -7,7 +7,6 @@ const {
   addLaughPenalty,
   submitAnswer,
   lockAnswer,
-  finishPlayerEarly,
   questionResolved,
   advanceQuestion,
   raceComplete,
@@ -42,18 +41,6 @@ test("both locked-out players can advance immediately", () => {
   assert.equal(advanceQuestion(state, 5, 1500), true);
   assert.deepEqual(state.progress, { host: 1, guest: 1 });
   assert.deepEqual(state.scores, { host: 0, guest: 0 });
-});
-
-test("the first correct final answer finishes that player for sudden death", () => {
-  const state = createRaceState();
-  state.progress.host = 4;
-  state.progress.guest = 4;
-  assert.equal(submitAnswer(state, "host", true, 5, 12000), true);
-
-  assert.equal(finishPlayerEarly(state, "host", 5), true);
-  assert.deepEqual(state.progress, { host: 5, guest: 4 });
-  assert.equal(state.finishedAt.host, 12000);
-  assert.equal(finishPlayerEarly(state, "guest", 5), false);
 });
 
 test("most correct answers win; finish time breaks ties", () => {

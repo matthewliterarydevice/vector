@@ -871,7 +871,6 @@ function handle(m) {
       break;
     }
     case "round_state": {
-      deadlineAt = performance.now() + Math.max(0, m.deadlineAt - Date.now());
       graceEndsAt = m.graceRemainingMs === null
         ? null
         : performance.now() + m.graceRemainingMs;
