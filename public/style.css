@@ -234,6 +234,10 @@ body{
 }
 .top>div{max-width:900px;min-height:66px}
 .brand{letter-spacing:.11em}
+.brand{display:inline-flex;align-items:center;gap:8px;letter-spacing:0;white-space:nowrap;text-decoration:none}
+.brand-mark{display:block;width:34px;height:34px;flex:none}
+.brand-wordmark{color:var(--ink);font-size:19px;font-style:italic;font-weight:800;letter-spacing:-.075em;line-height:1}
+.brand-duel{display:inline-block;margin-left:2px;color:var(--acc);font-weight:900;letter-spacing:-.11em}
 main{max-width:760px;padding-top:34px}
 .hero{padding:10px 0 2px}
 .hero-eyebrow{
