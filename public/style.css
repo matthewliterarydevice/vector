@@ -173,10 +173,10 @@ body{
   left:0;
   display:block;
   color:var(--acc);
-  opacity:.14;
+  opacity:.24;
   white-space:nowrap;
   font-family:"Cambria Math","Times New Roman",serif;
-  font-size:clamp(14px,1.5vw,21px);
+  font-size:clamp(16px,1.8vw,25px);
   font-style:italic;
   font-weight:600;
   letter-spacing:.02em;
