@@ -1,10 +1,12 @@
 import { createAuthClient } from "@neon/auth";
 
 const $ = id => document.getElementById(id);
-let ws, role = null, names = {}, units = {}, modes = {}, mine = null, t0 = 0, timer = null, ready = false;
+let ws, role = null, names = {}, units = {}, modes = {}, mine = null, questionIndex = null, t0 = 0, timer = null, ready = false;
 let account = null, authMode = "login", queued = false, countdownTimer = null;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
-let reviewQuestions = [], currentReviewQuestion = null;
+let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, opponentFinished = false, lastAnswerMessage = "";
+let suddenDeathInterval = null;
+let laughReactionTimer = null;
 let soundEnabled = true;
 try { soundEnabled = localStorage.getItem("vector_sound") !== "off"; } catch {}
 
@@ -84,6 +86,69 @@ function setMatchupAvatar(side, src, name) {
   fallback.hidden = Boolean(src);
   if (src) image.src = src;
   else image.removeAttribute("src");
+}
+
+function setGameAvatar(position, src, name) {
+  const image = $(`gameAvatar${position}`);
+  const fallback = $(`gameFallback${position}`);
+  fallback.textContent = name.slice(0, 1).toUpperCase();
+  image.onerror = () => {
+    image.hidden = true;
+    fallback.hidden = false;
+  };
+  image.hidden = !src;
+  fallback.hidden = Boolean(src);
+  if (src) image.src = src;
+  else image.removeAttribute("src");
+}
+
+function clearSuddenDeath() {
+  clearInterval(suddenDeathInterval);
+  suddenDeathInterval = null;
+  $("suddenDeathCard").hidden = true;
+}
+
+function startSuddenDeathCountdown(durationMs) {
+  clearSuddenDeath();
+  $("suddenDeathMessage").textContent = "Finish your remaining questions before time runs out.";
+  $("suddenDeathCard").hidden = false;
+  const deadline = performance.now() + durationMs;
+  const update = () => {
+    const seconds = Math.ceil(Math.max(0, deadline - performance.now()) / 1000);
+    $("suddenDeathClock").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  };
+  update();
+  suddenDeathInterval = setInterval(update, 100);
+}
+
+function showLaughReaction(name) {
+  clearTimeout(laughReactionTimer);
+  $("gameReaction").textContent = `${name} laughed at you 😂`;
+  $("gameReaction").hidden = false;
+  laughReactionTimer = setTimeout(() => {
+    $("gameReaction").hidden = true;
+  }, 2500);
+}
+
+function updateGameProgress(progress, score, total) {
+  const otherRole = opp();
+  const ownProgress = progress[role];
+  const otherProgress = progress[otherRole];
+  $("p1").textContent = `${ownProgress}/${total} done`;
+  $("p2").textContent = `${otherProgress}/${total} done`;
+  $("s1").textContent = score;
+  opponentFinished = otherProgress >= total;
+  const ownFinished = ownProgress >= total;
+  $("questionCard").hidden = ownFinished;
+  $("waitingCard").hidden = !ownFinished;
+  $("clock").hidden = ownFinished;
+  if (ownFinished) {
+    clearInterval(timer);
+    $("waitingTitle").textContent = `You finished ${ownProgress}/${total}`;
+    $("waitingMessage").textContent = `Waiting for ${names[otherRole]} to finish.`;
+  } else if (opponentFinished) {
+    $("note").textContent = `${names[otherRole]} finished; keep going.`;
+  }
 }
 
 function updateMatchControls() {
@@ -311,7 +376,7 @@ function renderQuestionReview() {
     const item = document.createElement("article");
     item.className = "review-item";
     const heading = document.createElement("h2");
-    heading.textContent = question.tiebreaker ? "Tiebreaker" : `Question ${index + 1}`;
+    heading.textContent = `Question ${index + 1}`;
     item.appendChild(heading);
 
     const prompt = document.createElement("p");
@@ -379,7 +444,7 @@ function handle(m) {
     case "created":
       role = "host"; show("wait"); $("wcode").textContent = m.code;
       $("wset").textContent = units[m.units] + " \u00b7 " + modes[m.mode] +
-        " \u00b7 " + m.total + " questions (2 multiple choice, 2 free response)";
+        ` · ${m.total} questions (${m.multipleChoice} multiple choice, ${m.freeResponse} free response)`;
       break;
     case "matchup": {
       playSound("start");
@@ -392,6 +457,8 @@ function handle(m) {
       $("reviewToggle").setAttribute("aria-expanded", "false");
       role = m.role;
       names = m.names;
+      matchAvatars = m.avatars || {};
+      opponentFinished = false;
       $("matchMode").textContent = `${modes[m.mode].toUpperCase()} MATCH`;
       $("matchHost").textContent = names.host;
       $("matchGuest").textContent = names.guest;
@@ -423,24 +490,50 @@ function handle(m) {
       queued = false;
       $("queueStatus").textContent = "";
       updateMatchControls();
-      names = m.names; show("game");
+      names = m.names; matchAvatars = m.avatars || matchAvatars; show("game");
       $("n1").textContent = names[role] + " (you)"; $("n2").textContent = names[opp()];
-      $("s1").textContent = 0; $("s2").textContent = 0;
+      setGameAvatar(1, matchAvatars[role], names[role]);
+      setGameAvatar(2, matchAvatars[opp()], names[opp()]);
+      $("s1").textContent = 0;
+      $("p1").textContent = `0/${m.total} done`; $("p2").textContent = `0/${m.total} done`;
+      $("questionCard").hidden = false; $("waitingCard").hidden = true; $("clock").hidden = false;
+      clearSuddenDeath();
+      clearTimeout(laughReactionTimer);
+      $("gameReaction").hidden = true;
+      $("laughButton").disabled = false;
+      $("laughPenalty").textContent = "Costs 0.5 seconds on your finish time per laugh";
+      $("note").textContent = ""; questionIndex = null; mine = null; lastAnswerMessage = "";
+      break;
+    case "progress":
+      updateGameProgress(m.progress, m.score, m.total);
+      break;
+    case "sudden_death":
+      startSuddenDeathCountdown(m.durationMs);
+      break;
+    case "laugh":
+      showLaughReaction(m.name);
+      break;
+    case "laugh_result":
+      $("laughPenalty").textContent = `Your finish-time penalty: +${(m.penaltyMs / 1000).toFixed(1)}s`;
       break;
     case "question": {
       playSound("question");
-      mine = null; $("note").textContent = "";
+      mine = null;
+      $("note").textContent = opponentFinished
+        ? `${names[opp()]} finished; keep going.`
+        : lastAnswerMessage;
+      lastAnswerMessage = "";
+      questionIndex = m.round;
       currentReviewQuestion = {
         prompt: m.text,
         t: m.t,
         choices: Array.isArray(m.choices) ? m.choices.slice() : [],
         unit: m.unit || "",
-        tiebreaker: Boolean(m.tiebreaker),
         playerAnswer: null,
         correctAnswer: null,
       };
       reviewQuestions.push(currentReviewQuestion);
-      $("rd").textContent = m.tiebreaker ? "Tiebreaker" : "Q " + (m.round + 1) + "/" + m.total;
+      $("rd").textContent = "Q " + (m.round + 1) + "/" + m.total;
       const questionType = m.t === "m" ? "MC" : "FRQ";
       $("qt").textContent = [m.subject, questionType, m.difficulty].filter(Boolean).join(" - ");
       $("q").textContent = m.text;
@@ -454,40 +547,31 @@ function handle(m) {
       timer = setInterval(() => { $("clock").textContent = fmt(performance.now() - t0); }, 100);
       break;
     }
-    case "locked": $("note").textContent = "Answer locked. Waiting for your opponent\u2026"; break;
-    case "reveal": {
-      playSound(m.winner ? (m.winner === role ? "win" : "loss") : "question");
-      if (currentReviewQuestion) {
+    case "answer_result": {
+      if (currentReviewQuestion && m.questionIndex === questionIndex) {
         currentReviewQuestion.correctAnswer = m.answer;
         currentReviewQuestion.tolerance = m.tolerance;
       }
       clearInterval(timer);
-      if (m.ms != null) $("clock").textContent = fmt(m.ms);
-      $("s1").textContent = m.scores[role]; $("s2").textContent = m.scores[opp()];
-      $("fv").disabled = true; $("fsub").disabled = true;
-      if (m.t === "m") [...$("chs").children].forEach((b, i) => {
-        b.disabled = true; b.classList.remove("sel");
-        if (i === m.answer) b.classList.add("ok"); else if (i === mine) b.classList.add("no");
-      });
-      const on = names[opp()];
-      let t = m.winner === role
-        ? (m.ms == null ? "Your opponent answered incorrectly. You take the point." : "Correct and fastest. You take the point.")
-        : m.winner
-        ? (m.ms == null ? "Incorrect answer. " + on + " takes the point." : on + " answered correctly first.")
-        : "Nobody got it. No point.";
-      if (m.t === "f") t += " Correct answer: " + m.answer + " " + m.unit + ".";
-      $("note").textContent = t;
+      lastAnswerMessage = m.correct ? "Correct — moving on." : "Incorrect — moving on.";
+      $("note").textContent = lastAnswerMessage;
       break;
     }
     case "end": {
-      clearInterval(timer); show("end");
+      playSound(m.winner ? (m.winner === role ? "win" : "loss") : "question");
+      clearInterval(timer);
+      clearSuddenDeath();
+      clearTimeout(laughReactionTimer);
+      $("laughButton").disabled = true;
+      $("fv").disabled = true; $("fsub").disabled = true;
+      show("end");
       renderQuestionReview();
       $("reviewToggle").hidden = reviewQuestions.length === 0;
       $("reviewPanel").hidden = true;
       $("reviewToggle").textContent = "Review questions";
       $("reviewToggle").setAttribute("aria-expanded", "false");
       const my = m.scores[role], op = m.scores[opp()];
-      $("res").textContent = my > op ? "Victory" : my < op ? "Defeat" : "Draw";
+      $("res").textContent = m.winner === role ? "Victory" : m.winner ? "Defeat" : "Draw";
       $("en1").textContent = names[role] + " (you)"; $("es1").textContent = my;
       $("en2").textContent = names[opp()]; $("es2").textContent = op;
       if (m.historySaved === false) $("res").textContent += " · history could not be saved";
@@ -495,19 +579,19 @@ function handle(m) {
       break;
     }
     case "left":
-      clearInterval(timer); clearInterval(countdownTimer); role = null; show("lobby"); msg("Your opponent left the match.");
+      clearInterval(timer); clearInterval(countdownTimer); clearSuddenDeath(); clearTimeout(laughReactionTimer); $("laughButton").disabled = true; role = null; show("lobby"); msg("Your opponent left the match.");
       break;
   }
 }
 
 function answer(v) {
-  if (mine != null) return;
+  if (mine != null || questionIndex == null) return;
   mine = v;
   if (currentReviewQuestion) currentReviewQuestion.playerAnswer = v;
   [...$("chs").children].forEach((b, i) => { b.disabled = true; if (i === v) b.classList.add("sel"); });
   $("fv").disabled = true; $("fsub").disabled = true;
   $("note").textContent = "Answer sent\u2026";
-  send({ type: "answer", value: v });
+  send({ type: "answer", questionIndex, value: v });
 }
 
 $("create").onclick = () => {
@@ -550,6 +634,7 @@ $("fsub").onclick = () => {
   if (!isFinite(v)) { $("note").textContent = "Enter a number."; return; }
   answer(v);
 };
+$("laughButton").onclick = () => send({ type: "laugh" });
 $("fv").onkeydown = e => { if (e.key === "Enter") $("fsub").click(); };
 $("reviewToggle").onclick = () => {
   const panel = $("reviewPanel");

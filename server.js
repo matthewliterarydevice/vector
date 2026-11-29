@@ -5,9 +5,16 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
-const { createQuestionSelector, questionKey } = require("./question-selection");
+const { createQuestionSelector } = require("./question-selection");
 const { attachTemplates } = require("./template-engine");
 const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("./bot-timing");
+const { createRaceState, addLaughPenalty, submitAnswer, raceComplete, matchWinner } = require("./match-race");
+const {
+  createQuestionHistoryEntry,
+  recordPlayerAnswer,
+  questionsForPlayer,
+  visibleMatchHistory,
+} = require("./match-history");
 const {
   createCollisionTimeVariant,
   createFreeFallComparisonVariant,
@@ -19,10 +26,10 @@ require("dotenv").config();
 const { Pool } = require("pg");
 const { createRemoteJWKSet, jwtVerify } = require("jose");
 
+const SUDDEN_DEATH_MS = 30_000;
 const bank = JSON.parse(fs.readFileSync(path.join(__dirname, "questions.json"), "utf8"));
 const PUB = path.join(__dirname, "public");
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
-const REVEAL_MS = 4500;
 const DATABASE_URL = process.env.DATABASE_URL;
 const NEON_AUTH_BASE_URL = process.env.NEON_AUTH_BASE_URL;
 const NEON_AUTH_JWKS_URL = process.env.NEON_AUTH_JWKS_URL;
@@ -355,10 +362,13 @@ const server = http.createServer(async (req, res) => {
       const db = await readAccounts();
       const user = Object.values(db.users).find(candidate => candidate.username.toLowerCase() === username.toLowerCase());
       if (!user) return json(res, 404, { error: "Profile not found." });
+      const viewer = await sessionUser(req);
+      const canReviewQuestions = viewer?.id === user.id;
       return json(res, 200, {
+        canReviewQuestions,
         user: {
           ...publicUser(user),
-          history: Array.isArray(user.history) ? user.history : [],
+          history: visibleMatchHistory(Array.isArray(user.history) ? user.history : [], canReviewQuestions),
         },
       });
     } catch (error) { return accountRequestError(res, error); }
@@ -651,7 +661,7 @@ const frqVariants = {
 // Question templates (templates/*.js): adds randomized questions to the bank and makes every question eligible.
 attachTemplates({ bank, mcVariants, frqVariants });
 
-const { pick, pickTiebreaker } = createQuestionSelector({
+const { pick } = createQuestionSelector({
   bank,
   modeLevels: MODE_LEVELS,
   mcVariants,
@@ -659,12 +669,14 @@ const { pick, pickTiebreaker } = createQuestionSelector({
   shuffle,
 });
 
-function scheduleBotAnswer(r) {
+function scheduleBotAnswer(r, role) {
+  const questionIndex = r.race.progress[role];
+  if (questionIndex >= r.total || r.phase !== "q") return;
   const difficulty = BOT_DIFFICULTIES[r.botDifficulty];
-  const it = r.items[r.round];
+  const it = r.items[questionIndex];
   const delay = getBotAnswerDelay(difficulty, entry(it).diff, randInt);
   r.botTimer = setTimeout(() => {
-    if (rooms.get(r.code) !== r || r.phase !== "q") return;
+    if (rooms.get(r.code) !== r || r.phase !== "q" || r.race.progress[role] !== questionIndex) return;
     const question = entry(it);
     let answer;
     if (Math.random() < difficulty.accuracy) answer = question.answer;
@@ -674,7 +686,7 @@ function scheduleBotAnswer(r) {
       const offset = Math.max(1, Math.abs(question.answer) * randChoice([0.1, 0.2, 0.35, 0.5]));
       answer = question.answer + (Math.random() < 0.5 ? -offset : offset);
     }
-    onAnswer(r, "guest", answer);
+    onAnswer(r, role, questionIndex, answer);
   }, delay);
 }
 
@@ -694,56 +706,70 @@ function instantiateQuestion(it) {
 
 const entry = it => it.question || (it.t === "m" ? bank.mc[it.i] : bank.frq[it.i]);
 
-function startRound(r) {
-  r.phase = "q";
-  r.locked = { host: false, guest: false };
-  r.start = Date.now();
-  const b = entry(r.items[r.round]), t = r.items[r.round].t;
-  both(r, {
-    type: "question", round: r.round, total: r.mainTotal, t, text: b.q, mode: r.mode,
-    tiebreaker: r.round >= r.mainTotal, subject: bank.units[r.units], difficulty: bank.difficulties[b.diff],
-    ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
-  });
-  if (r.bot) scheduleBotAnswer(r);
+function sendProgress(r) {
+  for (const role of ["host", "guest"]) {
+    send(r.players[role].ws, {
+      type: "progress",
+      progress: { ...r.race.progress },
+      score: r.race.scores[role],
+      total: r.total,
+    });
+  }
 }
 
-function endRound(r, winner, ms) {
-  clearTimeout(r.botTimer);
-  r.phase = "reveal";
-  if (winner) r.scores[winner]++;
-  const it = r.items[r.round], b = entry(it);
-  both(r, {
-    type: "reveal", t: it.t, winner, ms, answer: b.answer, unit: b.unitLabel || null, scores: r.scores,
-    ...(it.t === "f" ? { tolerance: b.tolerance } : {}),
+function startSuddenDeath(r, finishedRole) {
+  const remainingRole = other(finishedRole);
+  if (r.race.progress[remainingRole] >= r.total || r.suddenDeathTimer) return;
+  send(r.players[remainingRole].ws, {
+    type: "sudden_death",
+    durationMs: SUDDEN_DEATH_MS,
   });
-  r.timer = setTimeout(async () => {
-    r.round++;
-    if (r.round === r.mainTotal && r.scores.host === r.scores.guest) {
-      const used = new Set(r.items.map(questionKey));
-      const tiebreaker = pickTiebreaker(r.units, r.mode, used);
-      if (tiebreaker) {
-        r.items.push(instantiateQuestion(tiebreaker));
-        return startRound(r);
-      }
-    }
-    if (r.round >= r.items.length) {
-      r.phase = "done";
-      let historySaved = true;
-      try {
-        await recordMatchResult(r);
-      } catch (error) {
-        historySaved = false;
-        console.error("Failed to save match result:", error);
-      }
-      both(r, { type: "end", scores: r.scores, historySaved });
-      rooms.delete(r.code);
-      [r.players.host.ws, r.players.guest.ws].forEach(w => { if (w) w.room = null; });
-    } else startRound(r);
-  }, REVEAL_MS);
+  r.suddenDeathTimer = setTimeout(() => {
+    if (rooms.get(r.code) !== r || r.phase === "done") return;
+    if (!raceComplete(r.race, r.total)) void endMatch(r);
+  }, SUDDEN_DEATH_MS);
+}
+
+function sendQuestion(r, role) {
+  const round = r.race.progress[role];
+  if (round >= r.total) return;
+  r.phase = "q";
+  const it = r.items[round], b = entry(it), t = it.t;
+  send(r.players[role].ws, {
+    type: "question", round, total: r.total, t, text: b.q, mode: r.mode,
+    subject: bank.units[r.units], difficulty: bank.difficulties[b.diff],
+    ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
+  });
+  if (r.bot && role === "guest") scheduleBotAnswer(r, role);
+}
+
+async function endMatch(r) {
+  const winner = matchWinner(r.race);
+  r.phase = "done";
+  clearTimeout(r.botTimer);
+  clearTimeout(r.suddenDeathTimer);
+  let historySaved = true;
+  try {
+    await recordMatchResult(r);
+  } catch (error) {
+    historySaved = false;
+    console.error("Failed to save match result:", error);
+  }
+  both(r, {
+    type: "end",
+    scores: r.race.scores,
+    progress: r.race.progress,
+    total: r.total,
+    winner,
+    historySaved,
+  });
+  rooms.delete(r.code);
+  [r.players.host.ws, r.players.guest.ws].forEach(w => { if (w) w.room = null; });
 }
 
 async function recordMatchResult(r) {
   if (!r.players.guest) return;
+  const winner = matchWinner(r.race);
   await updateAccounts(db => {
     const users = {};
     const outcomes = {};
@@ -752,9 +778,7 @@ async function recordMatchResult(r) {
       const player = r.players[role];
       users[role] = player && player.accountId ? db.users[player.accountId] : null;
       if (users[role]) users[role].stats = userStats(users[role]);
-      const won = (role === "host" && r.scores.host > r.scores.guest) || (role === "guest" && r.scores.guest > r.scores.host);
-      const lost = (role === "host" && r.scores.host < r.scores.guest) || (role === "guest" && r.scores.guest < r.scores.host);
-      outcomes[role] = won ? "win" : lost ? "loss" : "draw";
+      outcomes[role] = winner === null ? "draw" : winner === role ? "win" : "loss";
     }
 
     if (r.mode === "ranked" && users.host && users.guest) {
@@ -788,25 +812,52 @@ async function recordMatchResult(r) {
         mode: r.mode,
         opponent: opponent.name,
         opponentUsername: opponent.accountId && db.users[opponent.accountId] ? db.users[opponent.accountId].username : null,
-        score: r.scores[role],
-        opponentScore: r.scores[other(role)],
+        score: r.race.scores[role],
+        opponentScore: r.race.scores[other(role)],
         result,
         ratingChange: ratingChanges[role],
+        questions: questionsForPlayer(r.questionHistory, role),
       });
     }
     return users.host || users.guest ? true : NO_ACCOUNT_WRITE;
   });
 }
 
-function onAnswer(r, role, v) {
-  if (r.phase !== "q" || r.locked[role]) return;
-  const it = r.items[r.round], b = entry(it);
+function onAnswer(r, role, questionIndex, v) {
+  if (r.phase !== "q" || r.race.progress[role] >= r.total || questionIndex !== r.race.progress[role]) return;
+  const it = r.items[questionIndex], b = entry(it);
+  recordPlayerAnswer(r.questionHistory[questionIndex], role, v);
   const ok = it.t === "m"
     ? v === b.answer
     : typeof v === "number" && isFinite(v) && Math.abs(v - b.answer) <= b.tolerance * Math.abs(b.answer);
-  r.locked[role] = true;
-  if (ok) return endRound(r, role, Date.now() - r.start); // first correct answer stops the clock
-  endRound(r, other(role), null);
+  if (role === "guest" && r.bot) clearTimeout(r.botTimer);
+  const elapsedMs = Date.now() - r.startedAt;
+  if (!submitAnswer(r.race, role, ok, r.total, elapsedMs)) return;
+  send(r.players[role].ws, {
+    type: "answer_result",
+    questionIndex,
+    correct: ok,
+    answer: b.answer,
+    unit: b.unitLabel || null,
+    ...(it.t === "f" ? { tolerance: b.tolerance } : {}),
+  });
+  sendProgress(r);
+  if (r.race.progress[role] >= r.total) {
+    if (raceComplete(r.race, r.total)) void endMatch(r);
+    else startSuddenDeath(r, role);
+    return;
+  }
+  sendQuestion(r, role);
+}
+
+function onLaugh(r, role) {
+  if (r.phase !== "q" || !r.players[role]) return;
+  const penaltyMs = addLaughPenalty(r.race, role);
+  send(r.players[role].ws, { type: "laugh_result", penaltyMs });
+  send(r.players[other(role)].ws, {
+    type: "laugh",
+    name: r.players[role].name,
+  });
 }
 
 function newCode() {
@@ -818,10 +869,14 @@ function newCode() {
 }
 
 function makeRoom(units, mode, host, guest = null) {
+  const items = pick(units, mode).map(instantiateQuestion);
   const r = {
-    code: newCode(), units, mode, items: pick(units, mode).map(instantiateQuestion), mainTotal: 4, round: 0, phase: guest ? "q" : "lobby",
+    code: newCode(), units, mode, items, total: items.length, phase: guest ? "q" : "lobby",
     bot: Boolean(guest && guest.isBot), botDifficulty: guest && guest.difficulty,
-    scores: { host: 0, guest: 0 }, locked: {}, players: { host, guest },
+    race: createRaceState(),
+    suddenDeathTimer: null,
+    players: { host, guest },
+    questionHistory: items.map(item => createQuestionHistoryEntry(item, entry(item))),
   };
   rooms.set(r.code, r);
   host.ws.room = r; host.ws.role = "host"; host.ws.queued = false;
@@ -847,9 +902,13 @@ async function startMatch(r) {
   send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, bot, startsAt });
   r.timer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "countdown") return;
-    send(r.players.host.ws, { type: "start", names, role: "host" });
-    send(r.players.guest.ws, { type: "start", names, role: "guest" });
-    startRound(r);
+    r.startedAt = Date.now();
+    send(r.players.host.ws, { type: "start", names, role: "host", avatars, total: r.total });
+    send(r.players.guest.ws, { type: "start", names, role: "guest", avatars, total: r.total });
+    r.phase = "q";
+    sendProgress(r);
+    sendQuestion(r, "host");
+    sendQuestion(r, "guest");
   }, 5000);
 }
 
@@ -964,7 +1023,7 @@ async function initializeSocket(ws, req) {
       const mode = MODES[m.mode] ? m.mode : "casual";
       const unit = chooseSubject(units);
       const r = makeRoom(unit, mode, { ws, name, accountId: ws.account.id });
-      send(ws, { type: "created", code: r.code, units: unit, mode, total: r.mainTotal });
+      send(ws, { type: "created", code: r.code, units: unit, mode, total: r.total, multipleChoice: 3, freeResponse: 2 });
     }
 
     else if (m.type === "join" && !ws.room) {
@@ -979,7 +1038,8 @@ async function initializeSocket(ws, req) {
       startMatchSafely(r);
     }
 
-    else if (m.type === "answer" && ws.room) onAnswer(ws.room, ws.role, m.value);
+    else if (m.type === "answer" && ws.room) onAnswer(ws.room, ws.role, m.questionIndex, m.value);
+    else if (m.type === "laugh" && ws.room) onLaugh(ws.room, ws.role);
   });
 
   ws.on("close", () => {
@@ -989,6 +1049,7 @@ async function initializeSocket(ws, req) {
     if (!r) return;
     clearTimeout(r.timer);
     clearTimeout(r.botTimer);
+    clearTimeout(r.suddenDeathTimer);
     rooms.delete(r.code);
     const o = r.players[other(ws.role)];
     if (o && o.ws) { send(o.ws, { type: "left" }); o.ws.room = null; }

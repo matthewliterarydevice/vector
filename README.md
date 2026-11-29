@@ -11,7 +11,7 @@ npm start
 
 Open <http://localhost:3000>. Without `DATABASE_URL`, the server uses the local `accounts.json` store. If Neon variables are present in `.env.local`, the app uses Neon Postgres and Neon Auth instead.
 
-Matches use distinct questions, including the tiebreaker, and the results screen lets players review each question, their answer, and the correct answer.
+Matches use five distinct questions per player (three multiple-choice and two free-response). Players advance independently after every answer. During a match, players see only their own correct-answer count and their opponent's progress. The most correct answers win, with completion time breaking ties. When one player finishes first, the other gets 30 seconds to finish their remaining questions. Players can laugh at their opponent, adding 0.5 seconds to their own finish time per laugh. The results screen lets players review each question, their answer, and the correct answer.
 
 ## Neon and Render
 

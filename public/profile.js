@@ -1,7 +1,65 @@
+import { createAuthClient } from "@neon/auth";
+
 const $ = id => document.getElementById(id);
 
-function historyRow(match) {
-  const row = document.createElement("article");
+const difficultyLabels = { e: "Easy", h: "Hard", a: "AP exam" };
+
+function answerText(question, value) {
+  if (value == null) return "No answer submitted";
+  if (question.t === "m") return question.choices?.[value] ?? "Answer unavailable";
+  return `${value}${question.unit ? ` ${question.unit}` : ""}`;
+}
+
+function questionReview(question, index) {
+  const item = document.createElement("article");
+  item.className = "review-item";
+  const heading = document.createElement("h2");
+  heading.textContent = `Question ${index + 1}${difficultyLabels[question.difficulty] ? ` · ${difficultyLabels[question.difficulty]}` : ""}`;
+  item.append(heading);
+
+  const prompt = document.createElement("p");
+  prompt.className = "review-question";
+  prompt.textContent = question.prompt;
+  item.append(prompt);
+
+  if (question.t === "m") {
+    const choices = document.createElement("ol");
+    choices.className = "review-choices";
+    question.choices.forEach((choice, choiceIndex) => {
+      const option = document.createElement("li");
+      option.textContent = choice;
+      if (choiceIndex === question.correctAnswer) option.classList.add("correct");
+      if (choiceIndex === question.playerAnswer && choiceIndex !== question.correctAnswer) {
+        option.classList.add("incorrect");
+      }
+      choices.append(option);
+    });
+    item.append(choices);
+  }
+
+  const playerAnswer = document.createElement("p");
+  playerAnswer.className = "review-answer";
+  playerAnswer.textContent = `Your answer: ${answerText(question, question.playerAnswer)}`;
+  if (question.playerAnswer != null) {
+    const isCorrect = question.t === "m"
+      ? question.playerAnswer === question.correctAnswer
+      : Math.abs(question.playerAnswer - question.correctAnswer) <=
+        (question.tolerance || 0) * Math.abs(question.correctAnswer);
+    playerAnswer.classList.add(isCorrect ? "correct" : "incorrect");
+  }
+  item.append(playerAnswer);
+
+  const correctAnswer = document.createElement("p");
+  correctAnswer.className = "review-answer correct";
+  correctAnswer.textContent = `Correct answer: ${answerText(question, question.correctAnswer)}`;
+  item.append(correctAnswer);
+  return item;
+}
+
+function historyRow(match, canReviewQuestions) {
+  const entry = document.createElement("article");
+  entry.className = "history-entry";
+  const row = document.createElement("div");
   row.className = `history-row ${match.result}`;
 
   const outcome = document.createElement("span");
@@ -41,13 +99,46 @@ function historyRow(match) {
   score.className = "history-score";
   score.textContent = `${match.score} - ${match.opponentScore}`;
   row.append(outcome, details, score);
-  return row;
+  entry.append(row);
+
+  if (canReviewQuestions && Array.isArray(match.questions) && match.questions.length) {
+    const review = document.createElement("details");
+    review.className = "history-review";
+    const summary = document.createElement("summary");
+    summary.textContent = `Review ${match.questions.length} questions`;
+    const list = document.createElement("div");
+    list.className = "review-list";
+    match.questions.forEach((question, index) => list.append(questionReview(question, index)));
+    review.append(summary, list);
+    entry.append(review);
+  } else if (canReviewQuestions && !Array.isArray(match.questions)) {
+    const unavailable = document.createElement("p");
+    unavailable.className = "history-review-unavailable";
+    unavailable.textContent = "Question review is unavailable for this older game.";
+    entry.append(unavailable);
+  }
+  return entry;
+}
+
+async function getAuthHeaders() {
+  const configResponse = await fetch("/api/config");
+  const config = await configResponse.json();
+  if (!configResponse.ok) throw new Error(config.error || "Could not load profile settings.");
+  if (!config.authEnabled) return {};
+
+  const authClient = createAuthClient(config.authUrl);
+  const { data, error } = await authClient.getSession();
+  if (error) throw new Error(error.message || "Could not retrieve the sign-in session.");
+  const token = data?.session?.token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 async function loadProfile() {
   const username = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "");
   try {
-    const response = await fetch(`/api/profiles/${encodeURIComponent(username)}`);
+    const response = await fetch(`/api/profiles/${encodeURIComponent(username)}`, {
+      headers: await getAuthHeaders(),
+    });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || "Could not load profile.");
     const user = body.user;
@@ -84,7 +175,7 @@ async function loadProfile() {
     } else {
       const list = document.createElement("div");
       list.className = "history-list";
-      history.forEach(match => list.append(historyRow(match)));
+      history.forEach(match => list.append(historyRow(match, body.canReviewQuestions)));
       $("history").append(list);
     }
   } catch (error) {

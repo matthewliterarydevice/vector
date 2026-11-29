@@ -5,3 +5,4 @@ accounts.json
 .env.local
 .env.*.local
 public/app.bundle.js
+public/profile.bundle.js

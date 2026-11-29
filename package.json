@@ -4,7 +4,7 @@
   "description": "AP Physics 1 head-to-head quiz with a WebSocket game server",
   "main": "server.js",
   "scripts": {
-    "build": "esbuild public/app.js --bundle --platform=browser --target=es2020 --outfile=public/app.bundle.js && node --check server.js",
+    "build": "esbuild public/app.js --bundle --platform=browser --target=es2020 --outfile=public/app.bundle.js && esbuild public/profile.js --bundle --platform=browser --target=es2020 --outfile=public/profile.bundle.js && node --check server.js",
     "start": "npm run build && node server.js",
     "test": "node --test",
     "templates:preview": "node scripts/preview-templates.js",

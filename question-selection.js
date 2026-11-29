@@ -21,38 +21,31 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
     const levels = modeLevels[mode];
     if (!levels) throw new Error(`Unknown game mode: ${mode}`);
     const used = new Set();
-    const selectPair = type => {
+    const selectQuestions = (type, count) => {
       const pool = candidates(type, units, levels, used);
       const dynamicPool = pool.filter(item => variants[type][item.i]);
-      if (pool.length < 2) {
+      if (pool.length < count) {
         const label = type === "m" ? "multiple-choice" : "free-response";
         throw new Error(`Not enough distinct ${label} questions for ${units} in ${mode} mode.`);
       }
-      const first = dynamicPool[0] || pool[0];
-      const second = pool.find(item => questionKey(item) !== questionKey(first));
-      const selected = [first, second];
+      const selected = [];
+      while (selected.length < count) {
+        const selectedKeys = new Set(selected.map(questionKey));
+        const next = dynamicPool.find(item => !selectedKeys.has(questionKey(item))) ||
+          pool.find(item => !selectedKeys.has(questionKey(item)));
+        selected.push(next);
+      }
       selected.forEach(item => used.add(questionKey(item)));
-      return shuffle(selected).map(({ i }) => i);
+      return selected.map(({ i }) => i);
     };
 
     return [
-      ...selectPair("m").map(i => ({ t: "m", i })),
-      ...selectPair("f").map(i => ({ t: "f", i })),
+      ...selectQuestions("m", 3).map(i => ({ t: "m", i })),
+      ...selectQuestions("f", 2).map(i => ({ t: "f", i })),
     ];
   }
 
-  function pickTiebreaker(units, mode, used) {
-    const levels = modeLevels[mode];
-    if (!levels) throw new Error(`Unknown game mode: ${mode}`);
-    const pool = [
-      ...candidates("m", units, levels, used),
-      ...candidates("f", units, levels, used),
-    ];
-    const selected = pool[0];
-    return selected ? { t: selected.t, i: selected.i } : null;
-  }
-
-  return { pick, pickTiebreaker };
+  return { pick };
 }
 
 module.exports = { createQuestionSelector, questionKey };

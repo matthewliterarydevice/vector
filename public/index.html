@@ -43,7 +43,7 @@
 <main>
 <div class="hero">
 <h1>Are you the lazy genius?</h1>
-<p class="sub">Challenge an opponent in real time on AP Physics 1 content. Four questions: two multiple choice, two free response. One answer each, no changes. No time limit: the clock stops when someone gets it right, and the first correct answer takes the point.</p>
+<p class="sub">Challenge an opponent in real time on AP Physics 1 content. Each player answers five questions independently: three multiple choice and two free response. Every answer moves you forward. The most correct answers win; if tied, the first to finish wins.</p>
 </div>
 
 <section id="lobby" class="card">
@@ -99,9 +99,17 @@
 </section>
 
 <section id="game" hidden>
-  <div class="hud"><div class="pl"><span id="n1"></span><b id="s1">0</b></div><div class="rd" id="rd"></div><div class="pl"><span id="n2"></span><b id="s2">0</b></div></div>
+  <div class="hud game-hud">
+    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback1"></span><img id="gameAvatar1" alt="" hidden></div><div class="game-player-info"><span id="n1"></span><small id="p1">0/5 done</small><small>Correct <b id="s1">0</b></small></div></div>
+    <div class="rd" id="rd"></div>
+    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback2"></span><img id="gameAvatar2" alt="" hidden></div><div class="game-player-info"><span id="n2"></span><small id="p2">0/5 done</small></div></div>
+  </div>
   <div class="clock" id="clock">0:00.0</div>
-  <div class="card"><div class="qt" id="qt"></div><p class="q" id="q"></p><div id="chs"></div><div id="frq" hidden><div class="frqrow"><input id="fv" inputmode="decimal" placeholder="Your answer" autocomplete="off"><span id="fu"></span></div><button class="btn" id="fsub">Submit final answer</button></div><div class="note" id="note"></div></div>
+  <div class="card sudden-death" id="suddenDeathCard" hidden><strong>Sudden Death</strong><p id="suddenDeathMessage"></p><div id="suddenDeathClock">0:30</div></div>
+  <div class="game-actions"><button class="btn ghost" id="laughButton" type="button" disabled>Laugh at opponent 😂</button><small id="laughPenalty">Costs 0.5 seconds on your finish time per laugh</small></div>
+  <p class="game-reaction" id="gameReaction" aria-live="polite" hidden></p>
+  <div class="card" id="questionCard"><div class="qt" id="qt"></div><p class="q" id="q"></p><div id="chs"></div><div id="frq" hidden><div class="frqrow"><input id="fv" inputmode="decimal" placeholder="Your answer" autocomplete="off"><span id="fu"></span></div><button class="btn" id="fsub">Submit final answer</button></div><div class="note" id="note"></div></div>
+  <div class="card waiting-card" id="waitingCard" hidden><strong id="waitingTitle"></strong><p id="waitingMessage"></p></div>
 </section>
 
 <section id="end" class="card" hidden>

@@ -18,30 +18,30 @@ function selectorFor(questionBank, mcVariants = {}, frqVariants = {}) {
   });
 }
 
-test("each subject and mode starts with four distinct questions", () => {
+test("each subject and mode starts with five distinct questions", () => {
   const selector = selectorFor(bank);
   for (const unit of Object.keys(bank.units)) {
     for (const mode of Object.keys(modeLevels)) {
       const questions = selector.pick(unit, mode);
-      assert.equal(questions.length, 4);
-      assert.equal(new Set(questions.map(questionKey)).size, 4);
-      assert.equal(questions.filter(question => question.t === "m").length, 2);
+      assert.equal(questions.length, 5);
+      assert.equal(new Set(questions.map(questionKey)).size, 5);
+      assert.equal(questions.filter(question => question.t === "m").length, 3);
       assert.equal(questions.filter(question => question.t === "f").length, 2);
     }
   }
 });
 
-test("one dynamic template cannot collapse a pair into duplicates", () => {
+test("one dynamic template cannot collapse selected questions into duplicates", () => {
   const syntheticBank = {
-    mc: [{ unit: "K", diff: "e" }, { unit: "K", diff: "h" }],
+    mc: [{ unit: "K", diff: "e" }, { unit: "K", diff: "h" }, { unit: "K", diff: "e" }],
     frq: [{ unit: "K", diff: "e" }, { unit: "K", diff: "h" }],
   };
   const selector = selectorFor(syntheticBank, { 0: true }, { 0: true });
 
   const questions = selector.pick("K", "casual");
 
-  assert.equal(new Set(questions.map(questionKey)).size, 4);
-  assert.deepEqual(questions.map(questionKey), ["m:0", "m:1", "f:0", "f:1"]);
+  assert.equal(new Set(questions.map(questionKey)).size, 5);
+  assert.deepEqual(questions.map(questionKey), ["m:0", "m:1", "m:2", "f:0", "f:1"]);
 });
 
 test("selection includes static questions when randomized templates are available", () => {
@@ -49,14 +49,11 @@ test("selection includes static questions when randomized templates are availabl
     mc: Array.from({ length: 4 }, () => ({ unit: "K", diff: "e" })),
     frq: Array.from({ length: 4 }, () => ({ unit: "K", diff: "e" })),
   };
-  const selector = selectorFor(syntheticBank, { 2: true, 3: true }, { 2: true, 3: true });
+  const selector = selectorFor(syntheticBank, { 2: true, 3: true }, { 2: true });
 
   const questions = selector.pick("K", "casual");
-  const used = new Set(questions.map(questionKey));
-  const tiebreaker = selector.pickTiebreaker("K", "casual", used);
 
-  assert.deepEqual(questions.map(questionKey), ["m:2", "m:0", "f:2", "f:0"]);
-  assert.deepEqual(tiebreaker, { t: "m", i: 1 });
+  assert.deepEqual(questions.map(questionKey), ["m:2", "m:3", "m:0", "f:2", "f:0"]);
 });
 
 test("a larger dynamic Kinematics pool does not force the runner question into every match", () => {
@@ -79,21 +76,4 @@ test("a larger dynamic Kinematics pool does not force the runner question into e
 
   assert.ok(firstMatch.some(question => question.t === "m" && question.i === 0));
   assert.ok(!secondMatch.some(question => question.t === "m" && question.i === 0));
-});
-
-test("tiebreakers exclude every question already used and stop when exhausted", () => {
-  const syntheticBank = {
-    mc: Array.from({ length: 3 }, () => ({ unit: "K", diff: "e" })),
-    frq: Array.from({ length: 3 }, () => ({ unit: "K", diff: "e" })),
-  };
-  const selector = selectorFor(syntheticBank);
-  const questions = selector.pick("K", "casual");
-  const used = new Set(questions.map(questionKey));
-  const tie1 = selector.pickTiebreaker("K", "casual", used);
-  used.add(questionKey(tie1));
-  const tie2 = selector.pickTiebreaker("K", "casual", used);
-  used.add(questionKey(tie2));
-
-  assert.equal(used.size, 6);
-  assert.equal(selector.pickTiebreaker("K", "casual", used), null);
 });
