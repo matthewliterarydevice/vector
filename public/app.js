@@ -1,4 +1,5 @@
 import { createAuthClient } from "@neon/auth";
+import { createClipboardDecoyText } from "../clipboard-decoys.js";
 
 const $ = id => document.getElementById(id);
 let ws, role = null, names = {}, units = {}, modes = {}, mine = null, questionIndex = null, deadlineAt = null, graceEndsAt = null, timer = null, ready = false;
@@ -81,6 +82,25 @@ document.addEventListener("pointerdown", () => {
   if (!AudioContextType) return;
   audioContext ||= new AudioContextType();
   if (audioContext.state === "suspended") audioContext.resume();
+});
+
+document.addEventListener("copy", event => {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || !event.clipboardData) return;
+  const range = selection.getRangeAt(0);
+  const questionText = $("q");
+  const choices = $("chs");
+  const isQuizText = node => questionText.contains(node) || choices.contains(node);
+  if (!isQuizText(range.startContainer) || !isQuizText(range.endContainer)) return;
+
+  const displayedTexts = [
+    questionText.textContent,
+    ...Array.from(choices.querySelectorAll(".ch"), button => button.textContent),
+  ];
+  const copiedText = createClipboardDecoyText(selection.toString(), displayedTexts);
+  if (copiedText === selection.toString()) return;
+  event.clipboardData.setData("text/plain", copiedText);
+  event.preventDefault();
 });
 
 function show(id) {

@@ -2,8 +2,8 @@
 
 const QUESTION_TIME_LIMITS_MS = {
   e: 45_000,
-  h: 75_000,
-  a: 100_000,
+  h: 120_000,
+  a: 180_000,
 };
 const GRACE_PERIOD_MS = 12_000;
 
