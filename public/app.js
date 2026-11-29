@@ -717,7 +717,7 @@ function handle(m) {
       let previousCountdown = null;
       const updateCountdown = () => {
         const remaining = Math.max(0, Math.ceil((m.startsAt - Date.now()) / 1000));
-        $("matchCountdown").textContent = remaining || "GO!";
+        $("matchCountdown").textContent = remaining || "";
         if (remaining && remaining !== previousCountdown) {
           playSound("countdown");
           previousCountdown = remaining;
