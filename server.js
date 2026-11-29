@@ -7,6 +7,11 @@ const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 const { createQuestionSelector } = require("./question-selection");
 const { attachTemplates } = require("./template-engine");
+const {
+  completePendingAccountDeletion,
+  createPendingAccountDeletion,
+  deleteAccountData,
+} = require("./account-deletion");
 const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("./bot-timing");
 const { createRaceState, addLaughPenalty, submitAnswer, raceComplete, matchWinner } = require("./match-race");
 const {
@@ -311,6 +316,64 @@ const server = http.createServer(async (req, res) => {
       }
       return json(res, 401, { error: "Not signed in." });
     } catch (error) { return accountRequestError(res, error); }
+  }
+
+  if (url.pathname === "/api/account" && req.method === "DELETE") {
+    (async () => {
+      if (neonAuthEnabled) return json(res, 404, { error: "Use Neon Auth to delete your account." });
+      const userId = (await sessionUser(req))?.id;
+      if (!userId) return json(res, 401, { error: "Sign in to delete your account." });
+
+      await updateAccounts(db => deleteAccountData(db, userId) ? true : NO_ACCOUNT_WRITE);
+      for (const client of wss.clients) {
+        if (client.account?.id === userId) client.close(1000, "Account deleted");
+      }
+      for (const [token, sessionUserId] of sessions) {
+        if (sessionUserId === userId) sessions.delete(token);
+      }
+      res.writeHead(200, cookieHeaders({
+        "Set-Cookie": "vector_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0",
+      }));
+      res.end(JSON.stringify({ ok: true }));
+    })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
+  if (url.pathname === "/api/account/deletion" && req.method === "POST" && neonAuthEnabled) {
+    (async () => {
+      const subject = await authSubjectFromToken(
+        String(req.headers.authorization || "").match(/^Bearer (.+)$/i)?.[1],
+      );
+      if (!subject) return json(res, 401, { error: "Sign in to delete your account." });
+
+      const token = crypto.randomBytes(32).toString("base64url");
+      await updateAccounts(db => {
+        createPendingAccountDeletion(db, subject, token);
+        return token;
+      });
+      return json(res, 201, { token });
+    })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
+  if (url.pathname === "/api/account/deletion/complete" && req.method === "POST" && neonAuthEnabled) {
+    (async () => {
+      const body = await readBody(req);
+      const token = String(body.token || "");
+      if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+        return json(res, 400, { error: "Invalid account deletion confirmation." });
+      }
+
+      const userId = await updateAccounts(db =>
+        completePendingAccountDeletion(db, token) || NO_ACCOUNT_WRITE,
+      );
+      if (!userId) return json(res, 404, { error: "The account deletion request expired or was already completed." });
+      for (const client of wss.clients) {
+        if (client.account?.id === userId) client.close(1000, "Account deleted");
+      }
+      return json(res, 200, { ok: true });
+    })().catch(error => accountRequestError(res, error));
+    return;
   }
 
   if (url.pathname === "/api/profile/claim" && req.method === "POST" && neonAuthEnabled) {
@@ -758,14 +821,20 @@ async function endMatch(r) {
     historySaved = false;
     console.error("Failed to save match result:", error);
   }
-  both(r, {
+  const result = {
     type: "end",
     scores: r.race.scores,
     progress: r.race.progress,
     total: r.total,
     winner,
     historySaved,
-  });
+  };
+  for (const role of ["host", "guest"]) {
+    send(r.players[role].ws, {
+      ...result,
+      questions: questionsForPlayer(r.questionHistory, role),
+    });
+  }
   rooms.delete(r.code);
   [r.players.host.ws, r.players.guest.ws].forEach(w => { if (w) w.room = null; });
 }
@@ -813,8 +882,9 @@ async function recordMatchResult(r) {
       user.history.unshift({
         playedAt: new Date().toISOString(),
         mode: r.mode,
-        opponent: opponent.name,
+        opponent: opponent.accountId && !db.users[opponent.accountId] ? "Deleted player" : opponent.name,
         opponentUsername: opponent.accountId && db.users[opponent.accountId] ? db.users[opponent.accountId].username : null,
+        opponentId: opponent.accountId && db.users[opponent.accountId] ? opponent.accountId : null,
         score: r.race.scores[role],
         opponentScore: r.race.scores[other(role)],
         result,

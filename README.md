@@ -25,6 +25,8 @@ Keep `.env.local` private. The app loads it automatically for local development.
 
 The site can be viewed without signing in. Users must create an email-based Neon Auth account to play or manage a profile. Existing username/password sessions do not transfer to Neon Auth; users must create a Neon Auth login. If legacy profile data is imported, matching profiles are transferred only after the user proves ownership with their existing Vector password. Users can choose a different player username if their first choice is unavailable.
 
+Players can permanently delete their account from the account menu. This removes their profile and match history and anonymizes their opponent references in other players' histories.
+
 ## Optional legacy profile import
 
 Import is manual and is never run by the app. It requires `DATABASE_URL`, and refuses to overwrite a Neon account store that already contains profiles:

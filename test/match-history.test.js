@@ -60,3 +60,13 @@ test("invalid answers are not persisted in the question review", () => {
 
   assert.equal(questionsForPlayer([question], "host")[0].playerAnswer, null);
 });
+
+test("unanswered question reviews still include the correct answer", () => {
+  const question = createQuestionHistoryEntry(
+    { t: "m" },
+    { q: "Prompt", choices: ["A", "B"], answer: 1, diff: "e" },
+  );
+
+  assert.equal(questionsForPlayer([question], "host")[0].correctAnswer, 1);
+  assert.equal(questionsForPlayer([question], "host")[0].playerAnswer, null);
+});

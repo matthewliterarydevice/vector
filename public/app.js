@@ -198,6 +198,16 @@ async function api(path, options = {}) {
   return body;
 }
 
+async function completeAccountDeletion(token) {
+  const response = await fetch("/api/account/deletion/complete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || "Could not complete account deletion.");
+}
+
 function showAccount(user) {
   account = user;
   const signedIn = Boolean(user);
@@ -526,9 +536,10 @@ function handle(m) {
     case "question": {
       playSound("question");
       mine = null;
-      $("note").textContent = opponentFinished
-        ? `${names[opp()]} finished; keep going.`
-        : lastAnswerMessage;
+      $("note").textContent = [
+        lastAnswerMessage,
+        opponentFinished ? `${names[opp()]} finished; keep going.` : "",
+      ].filter(Boolean).join(" ");
       lastAnswerMessage = "";
       questionIndex = m.round;
       currentReviewQuestion = {
@@ -572,6 +583,7 @@ function handle(m) {
       $("laughButton").disabled = true;
       $("fv").disabled = true; $("fsub").disabled = true;
       show("end");
+      if (Array.isArray(m.questions)) reviewQuestions = m.questions;
       renderQuestionReview();
       $("reviewToggle").hidden = reviewQuestions.length === 0;
       $("reviewPanel").hidden = true;
@@ -673,6 +685,7 @@ function setAuthMode(mode) {
   $("email").required = authEnabled && !profileSetupRequired;
   $("password").minLength = authEnabled ? 8 : 6;
   $("authMsg").textContent = "";
+  $("authMsg").classList.remove("success");
 }
 $("loginTab").onclick = () => setAuthMode("login");
 $("registerTab").onclick = () => setAuthMode("register");
@@ -690,6 +703,54 @@ $("logout").onclick = async () => {
     if (ws) ws.close();
     await reconnectAfterAuth();
   } catch (error) { $("authMsg").textContent = error.message; }
+};
+$("deleteAccount").onclick = async () => {
+  if (!window.confirm("Permanently delete your account, profile, and match history? This cannot be undone.")) return;
+  const button = $("deleteAccount");
+  button.disabled = true;
+  $("authMsg").textContent = "";
+  $("authMsg").classList.remove("success");
+  try {
+    if (authEnabled) {
+      if (!await getAuthToken()) throw new Error("Please sign in again before deleting your account.");
+      const { token: deletionToken } = await api("/api/account/deletion", {
+        method: "POST",
+        body: "{}",
+      });
+      const callbackURL = new URL("/", location.origin);
+      callbackURL.searchParams.set("accountDeletion", deletionToken);
+      const { data, error } = await authClient.deleteUser({ callbackURL: callbackURL.toString() });
+      if (error) throw new Error(error.message || "Could not delete the Neon Auth account.");
+      if (data?.message === "Verification email sent") {
+        $("authMsg").textContent = "Check your email to confirm deletion. Your profile and history will be removed afterward.";
+        $("authMsg").classList.add("success");
+        return;
+      }
+      if (!data?.success || data.message !== "User deleted") {
+        throw new Error("Neon Auth did not confirm account deletion.");
+      }
+
+      history.replaceState(null, "", callbackURL.toString());
+      await completeAccountDeletion(deletionToken);
+    } else {
+      await api("/api/account", { method: "DELETE", body: "{}" });
+    }
+
+    authSessionActive = false;
+    profileSetupRequired = false;
+    setAuthMode("login");
+    showAccount(null);
+    if (ws) ws.close();
+    await reconnectAfterAuth();
+    $("accountDropdown").hidden = false;
+    $("accountBtn").setAttribute("aria-expanded", "true");
+    $("authMsg").textContent = "Your account, profile, and match history were deleted.";
+    $("authMsg").classList.add("success");
+  } catch (error) {
+    $("authMsg").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 };
 $("accountBtn").onclick = () => {
   const open = $("accountDropdown").hidden;
@@ -733,7 +794,24 @@ async function initialize() {
     }
     setAuthMode(authMode);
     updateSoundToggle();
+    const deletionToken = new URLSearchParams(location.search).get("accountDeletion");
+    let deletionMessage = "";
+    if (deletionToken) {
+      try {
+        await completeAccountDeletion(deletionToken);
+        history.replaceState(null, "", location.pathname + location.hash);
+        deletionMessage = "Your account, profile, and match history were deleted.";
+      } catch (error) {
+        deletionMessage = error.message;
+      }
+    }
     await refreshAccount();
+    if (deletionMessage) {
+      $("accountDropdown").hidden = false;
+      $("accountBtn").setAttribute("aria-expanded", "true");
+      $("authMsg").textContent = deletionMessage;
+      $("authMsg").classList.toggle("success", deletionMessage.startsWith("Your account,"));
+    }
     await connect();
   } catch (error) {
     $("conn").textContent = "Could not initialize the app.";
