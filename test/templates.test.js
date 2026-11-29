@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const { createRng, seededRandom, instantiate, fromParams, attachTemplates } = require("../template-engine");
 const templates = require("../templates");
 const { createQuestionSelector } = require("../question-selection");
+const { TOPIC_BY_ID, TEMPLATE_TOPIC_BY_ID } = require("../question-topics");
 
 const SAMPLES = 400;
 const freshBank = () => JSON.parse(JSON.stringify(require("../questions.json")));
@@ -13,6 +14,11 @@ test("every template validates and has a unique id", () => {
   assert.doesNotThrow(() => attachTemplates({ bank, mcVariants: {}, frqVariants: {} }));
   const ids = templates.list.map(t => t.id);
   assert.equal(new Set(ids).size, ids.length);
+  assert.equal(TEMPLATE_TOPIC_BY_ID.size, ids.length);
+  for (const template of templates.list) {
+    const topic = TEMPLATE_TOPIC_BY_ID.get(template.id);
+    assert.ok(TOPIC_BY_ID.has(topic), `${template.id}: topic is missing`);
+  }
 });
 
 test("every template's example parameters build a valid question", () => {
@@ -66,6 +72,7 @@ test("riverboat and airplane component-addition scenarios are all Hard", () => {
   };
   const vectorTemplates = templates.list.filter(template => template.id.startsWith("K-river-") || template.id.startsWith("K-plane-wind-"));
   assert.equal(vectorTemplates.length, 10);
+  assert.ok(vectorTemplates.every(template => TEMPLATE_TOPIC_BY_ID.get(template.id) === "K-relative"));
   for (const [id, expectedAnswer] of Object.entries(expectedAnswers)) {
     const template = vectorTemplates.find(candidate => candidate.id === id);
     assert.ok(template, `${id}: scenario is missing`);

@@ -1300,12 +1300,14 @@ function newCode() {
 }
 
 function makeRoom(units, mode, host, guest = null, replayItems = null) {
-  const { pick, pickTiebreaker } = questionSelector;
-  const items = replayItems || pick(units, mode).map(instantiateQuestion);
-  const candidate = replayItems ? null : pickTiebreaker(units, mode, items);
+  const { pickWithTopics, pickTiebreaker } = questionSelector;
+  const selection = replayItems ? null : pickWithTopics(units, mode);
+  const items = replayItems || selection.questions.map(instantiateQuestion);
+  const candidate = replayItems ? null : pickTiebreaker(units, mode, selection.questions, selection.topics);
   const tiebreakerItem = candidate ? instantiateQuestion(candidate) : null;
   const r = {
     code: newCode(), units, mode, items, total: items.length, phase: guest ? "q" : "lobby",
+    focusTopics: selection ? selection.topics : [],
     baseTotal: items.length,
     tiebreakerItem,
     tiebreakerActive: false,
@@ -1346,8 +1348,8 @@ async function startMatch(r) {
   const bot = r.bot ? { difficulty: r.botDifficulty, label: BOT_DIFFICULTIES[r.botDifficulty].label } : null;
   const ghost = r.ghost ? { source: r.ghostSource } : null;
   r.phase = "countdown";
-  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, bot, ghost, remainingMs: MATCH_COUNTDOWN_MS });
-  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, bot, ghost, remainingMs: MATCH_COUNTDOWN_MS });
+  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, bot, ghost, focusTopics: r.focusTopics, remainingMs: MATCH_COUNTDOWN_MS });
+  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, bot, ghost, focusTopics: r.focusTopics, remainingMs: MATCH_COUNTDOWN_MS });
   r.timer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "countdown") return;
     r.startedAt = Date.now();
@@ -1476,7 +1478,7 @@ async function initializeSocket(ws, req) {
       }
       const unit = chooseSubject(units);
       const r = makeRoom(unit, mode, { ws, name, accountId: ws.account.id });
-      send(ws, { type: "created", code: r.code, units: unit, mode, total: r.total, multipleChoice: 3, freeResponse: 2 });
+      send(ws, { type: "created", code: r.code, units: unit, mode, total: r.total, multipleChoice: 3, freeResponse: 2, focusTopics: r.focusTopics });
     }
 
     else if (m.type === "join" && !ws.room) {

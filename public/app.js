@@ -690,11 +690,17 @@ function handle(m) {
       updateMatchControls();
       break;
     case "error": msg(m.message); break;
-    case "created":
+    case "created": {
       role = "host"; show("wait"); $("wcode").textContent = m.code;
       $("wset").textContent = units[m.units] + " \u00b7 " + modes[m.mode] +
         ` · ${m.total} questions (${m.multipleChoice} multiple choice, ${m.freeResponse} free response)`;
+      const focusTopics = m.focusTopics || [];
+      $("wtopics").textContent = focusTopics.length
+        ? `Quiz focus: ${focusTopics.map(topic => topic.label).join(", ")}`
+        : "";
+      $("wtopics").hidden = focusTopics.length === 0;
       break;
+    }
     case "matchup": {
       playSound("vs");
       reviewQuestions = [];
@@ -714,6 +720,11 @@ function handle(m) {
       matchAvatars = m.avatars || {};
       opponentFinished = false;
       $("matchMode").textContent = m.ghost ? "GHOST MATCH" : `${modes[m.mode].toUpperCase()} MATCH`;
+      const focusTopics = m.focusTopics || [];
+      $("matchFocusTopics").textContent = focusTopics.length
+        ? `Quiz focus: ${focusTopics.map(topic => topic.label).join(", ")}`
+        : "";
+      $("matchFocusTopics").hidden = focusTopics.length === 0;
       $("matchHost").textContent = names.host;
       $("matchGuest").textContent = names.guest;
       setMatchupAvatar("Host", m.avatars?.host, names.host);

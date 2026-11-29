@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const bank = require("../questions.json");
 const { createQuestionSelector, questionKey } = require("../question-selection");
+const { TOPIC_BY_ID } = require("../question-topics");
 const { attachTemplates } = require("../template-engine");
 
 const modeLevels = { casual: ["e", "h"], ranked: ["e", "h"] };
@@ -27,8 +28,9 @@ test("each subject and mode starts with five distinct questions", () => {
   const selector = selectorFor(questionBank, mcVariants, frqVariants);
   for (const unit of Object.keys(questionBank.units)) {
     for (const mode of Object.keys(modeLevels)) {
-      const questions = selector.pick(unit, mode);
+      const { questions, topics } = selector.pickWithTopics(unit, mode);
       assert.equal(questions.length, 5);
+      assert.equal(topics.length, 3);
       assert.equal(new Set(questions.map(questionKey)).size, 5);
       assert.equal(questions.filter(question => question.t === "m").length, 3);
       assert.equal(questions.filter(question => question.t === "f").length, 2);
@@ -36,6 +38,11 @@ test("each subject and mode starts with five distinct questions", () => {
       assert.equal(selectedQuestions.filter(question => question.diff === "e").length, 2);
       assert.equal(selectedQuestions.filter(question => question.diff === "h").length, 3);
       assert.ok(selectedQuestions.every(question => question.diff === "e" || question.diff === "h"));
+      assert.equal(new Set(selectedQuestions.map(question => question.topic)).size, 3);
+      assert.deepEqual(
+        new Set(selectedQuestions.map(question => question.topic)),
+        new Set(topics.map(topic => topic.id)),
+      );
     }
   }
 });
@@ -53,14 +60,24 @@ test("each subject and mode has a distinct tiebreaker question", () => {
 
       assert.ok(tiebreaker, `${unit} in ${mode} mode should have a tiebreaker`);
       assert.equal(new Set([...questions, tiebreaker].map(questionKey)).size, 6);
+      assert.ok(questions.some(question => question.topic === tiebreaker.topic));
     }
   }
 });
 
 test("one dynamic template cannot collapse selected questions into duplicates", () => {
   const syntheticBank = {
-    mc: [{ unit: "K", diff: "e" }, { unit: "K", diff: "h" }, { unit: "K", diff: "e" }, { unit: "K", diff: "h" }],
-    frq: [{ unit: "K", diff: "e" }, { unit: "K", diff: "h" }, { unit: "K", diff: "h" }],
+    mc: [
+      { unit: "K", diff: "e", topic: "K-motion" },
+      { unit: "K", diff: "h", topic: "K-motion" },
+      { unit: "K", diff: "e", topic: "K-freefall" },
+      { unit: "K", diff: "h", topic: "K-relative" },
+    ],
+    frq: [
+      { unit: "K", diff: "e", topic: "K-freefall" },
+      { unit: "K", diff: "h", topic: "K-relative" },
+      { unit: "K", diff: "h", topic: "K-relative" },
+    ],
   };
   const selector = selectorFor(syntheticBank, { 0: true }, { 0: true });
 
@@ -76,16 +93,16 @@ test("one dynamic template cannot collapse selected questions into duplicates", 
 test("selection includes static questions when randomized templates are available", () => {
   const syntheticBank = {
     mc: [
-      { unit: "K", diff: "e" },
-      { unit: "K", diff: "e" },
-      { unit: "K", diff: "h" },
-      { unit: "K", diff: "h" },
+      { unit: "K", diff: "e", topic: "K-motion" },
+      { unit: "K", diff: "e", topic: "K-freefall" },
+      { unit: "K", diff: "h", topic: "K-projectile" },
+      { unit: "K", diff: "h", topic: "K-projectile" },
     ],
     frq: [
-      { unit: "K", diff: "e" },
-      { unit: "K", diff: "e" },
-      { unit: "K", diff: "h" },
-      { unit: "K", diff: "h" },
+      { unit: "K", diff: "e", topic: "K-freefall" },
+      { unit: "K", diff: "e", topic: "K-motion" },
+      { unit: "K", diff: "h", topic: "K-projectile" },
+      { unit: "K", diff: "h", topic: "K-relative" },
     ],
   };
   const selector = selectorFor(syntheticBank, { 2: true, 3: true }, { 2: true, 3: true });
@@ -98,17 +115,17 @@ test("selection includes static questions when randomized templates are availabl
 test("selection ignores legacy AP entries and fills the Hard quota", () => {
   const syntheticBank = {
     mc: [
-      { unit: "K", diff: "e" },
-      { unit: "K", diff: "e" },
-      { unit: "K", diff: "h" },
-      { unit: "K", diff: "h" },
-      { unit: "K", diff: "a" },
+      { unit: "K", diff: "e", topic: "K-motion" },
+      { unit: "K", diff: "e", topic: "K-freefall" },
+      { unit: "K", diff: "h", topic: "K-projectile" },
+      { unit: "K", diff: "h", topic: "K-relative" },
+      { unit: "K", diff: "a", topic: "K-projectile" },
     ],
     frq: [
-      { unit: "K", diff: "e" },
-      { unit: "K", diff: "h" },
-      { unit: "K", diff: "h" },
-      { unit: "K", diff: "a" },
+      { unit: "K", diff: "e", topic: "K-motion" },
+      { unit: "K", diff: "h", topic: "K-projectile" },
+      { unit: "K", diff: "h", topic: "K-relative" },
+      { unit: "K", diff: "a", topic: "K-relative" },
     ],
   };
   const selector = selectorFor(syntheticBank);
@@ -128,27 +145,33 @@ test("the active question bank contains only Easy and Hard questions", () => {
   assert.equal("a" in questionBank.difficulties, false);
   for (const question of [...questionBank.mc, ...questionBank.frq]) {
     assert.ok(question.diff === "e" || question.diff === "h", question.q);
+    assert.ok(TOPIC_BY_ID.has(question.topic), `${question.q}: topic is missing or invalid`);
+    assert.ok(question.topic.startsWith(`${question.unit}-`), `${question.q}: topic has wrong subject`);
   }
 });
 
-test("a larger dynamic Kinematics pool does not force the runner question into every match", () => {
+test("a larger dynamic Kinematics pool preserves topic and difficulty balance", () => {
   let multipleChoiceShuffle = 0;
   const shuffle = items => {
     if (items[0]?.t !== "m") return items;
     const offset = (multipleChoiceShuffle++ * 2) % items.length;
     return [...items.slice(offset), ...items.slice(0, offset)];
   };
+  const mcVariants = { 0: true, 1: true, 25: true, 26: true, 46: true, 48: true };
   const selector = createQuestionSelector({
     bank,
     modeLevels,
-    mcVariants: { 0: true, 1: true, 25: true, 26: true, 46: true, 48: true },
+    mcVariants,
     frqVariants: {},
     shuffle,
   });
 
-  const firstMatch = selector.pick("K", "casual");
-  const secondMatch = selector.pick("K", "casual");
+  const questions = selector.pick("K", "casual");
+  const selectedQuestions = questions.map(({ t, i }) => (t === "m" ? bank.mc : bank.frq)[i]);
 
-  assert.ok(firstMatch.some(question => question.t === "m" && question.i === 0));
-  assert.ok(!secondMatch.some(question => question.t === "m" && question.i === 0));
+  assert.equal(questions.length, 5);
+  assert.equal(new Set(selectedQuestions.map(question => question.topic)).size, 3);
+  assert.equal(selectedQuestions.filter(question => question.diff === "e").length, 2);
+  assert.equal(selectedQuestions.filter(question => question.diff === "h").length, 3);
+  assert.ok(questions.some(question => question.t === "m" && mcVariants[question.i]));
 });

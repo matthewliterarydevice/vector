@@ -13,6 +13,9 @@ Open <http://localhost:3000>. Without `DATABASE_URL`, the server uses the local 
 
 Matches use five shared questions (three multiple-choice and two free-response): two Easy and three Hard. Former AP-level questions are now classified as Hard. If the score is tied after five questions, a sixth unique tiebreaker question is played; the first correct answer wins immediately, with no grace period. On other questions, the first correct answer gives the opponent a fresh 15-second grace period, then both advance together. A wrong answer locks that player out for the current question without advancing it; if both players are locked out, the game advances immediately. Leaving the game tab or pasting into a free-response answer field during an unanswered question counts as a wrong answer, and the opponent's laugh reaction is shown. Each question has a hard time limit of 60 seconds for Easy and 120 seconds for Hard. The most correct answers win, with completion time breaking ties. Players can laugh at their opponent, adding 0.5 seconds to their own finish time per laugh. The results screen lets players review each question, their answer, and the correct answer.
 
+Each quiz also selects three subtopics from its subject and draws questions across
+those focus areas. The selected topics are shown before the match starts.
+
 ## Neon and Render
 
 The Neon project is linked to the `production` branch. `neon.ts` enables Neon Auth; Postgres is available on every Neon branch. After `neon deploy`, configure these variables in the Render service's Environment settings, using the values from the local `.env.local` file without committing that file:

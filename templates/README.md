@@ -5,8 +5,9 @@ A template is a question with **random numbers**. Each match gets a fresh versio
 recomputed to match, and nothing you write can ship unless the tests prove it
 produces valid questions.
 
-To add a question you edit **one file** (`templates/K.js`, `F.js`, … one per unit)
-and add one object. Nothing else: no ids to register, no indexes to track.
+To add a question, add one object to its unit file (`templates/K.js`, `F.js`, …
+one per unit) and assign its id to a subtopic in `question-topics.js`. Tests
+verify that every template has exactly one valid subtopic.
 
 ```
 node scripts/preview-templates.js K-catch-up 5    # see 5 samples while you write it
@@ -54,6 +55,7 @@ Players are marked right when they are within `tol` of the answer, so extra deci
 | `id` | unique name, e.g. `"E-spring-launch"` (shown in test errors and by the preview tool) |
 | `unit` | `K F E P R O C W S` (Kinematics, Forces, Energy, Momentum, Rotation, Oscillations, Circuits, Waves/fluids, Electrostatics) |
 | `diff` | `"e"` easy, `"h"` hard. Every quiz selects two Easy and three Hard questions |
+| `question-topics.js` | Assign each template id to one subtopic for its subject |
 | `gen(r)` | returns the random numbers as an object. `r.int(min, max, step)`, `r.pick(list)`, `r.dec(min, max, places)`, `r.chance()`, `r.shuffle(list)` |
 | `ok(p)` | optional. Return false to throw the draw away and re-roll |
 | `example` | optional. A known-good set of numbers; the tests check it builds |

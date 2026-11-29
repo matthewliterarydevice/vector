@@ -1,4 +1,5 @@
 "use strict";
+const { TOPIC_BY_ID, TEMPLATE_TOPIC_BY_ID } = require("./question-topics");
 // study1v1 question templates: engine.
 //
 // You normally never edit this file. To add questions, edit templates/<UNIT>.js
@@ -174,10 +175,11 @@ const squash = s => String(s).replace(/\d[\d,]*(?:\.\d+)?/g, m => String(parseFl
 
 function placeholderFor(t, rng) {
   const sample = (t.example && fromParams(t, t.example, rng)) || instantiate(t, rng);
+  const topic = TEMPLATE_TOPIC_BY_ID.get(t.id);
   if (t.type === "frq") {
-    return { unit: t.unit, diff: t.diff, q: sample.q, answer: sample.answer, unitLabel: t.label, tolerance: t.tol ?? 0.02, template: t.id };
+    return { unit: t.unit, diff: t.diff, topic, q: sample.q, answer: sample.answer, unitLabel: t.label, tolerance: t.tol ?? 0.02, template: t.id };
   }
-  return { unit: t.unit, diff: t.diff, q: sample.q, choices: sample.choices, answer: sample.answer, template: t.id };
+  return { unit: t.unit, diff: t.diff, topic, q: sample.q, choices: sample.choices, answer: sample.answer, template: t.id };
 }
 
 // Adds every template to the question bank and registers its variant function.
@@ -192,6 +194,10 @@ function attachTemplates({ bank, mcVariants, frqVariants, templates = require(".
   const ids = new Set();
   for (const t of templates.list) {
     validateTemplate(t, bank.units, bank.difficulties);
+    const topic = TEMPLATE_TOPIC_BY_ID.get(t.id);
+    if (!topic || TOPIC_BY_ID.get(topic)?.id !== topic || !topic.startsWith(`${t.unit}-`)) {
+      throw new Error(`Template ${t.id}: missing or invalid subject subtopic.`);
+    }
     if (ids.has(t.id)) throw new Error(`Duplicate template id: ${t.id}`);
     ids.add(t.id);
 

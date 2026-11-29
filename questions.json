@@ -24,7 +24,8 @@
         "8 m/s",
         "20 m/s"
       ],
-      "answer": 0
+      "answer": 0,
+      "topic": "K-motion"
     },
     {
       "unit": "K",
@@ -36,7 +37,8 @@
         "2h / v₀",
         "√(2h / g)"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "K-freefall"
     },
     {
       "unit": "K",
@@ -48,7 +50,8 @@
         "12 m",
         "16 m"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "K-motion"
     },
     {
       "unit": "K",
@@ -60,7 +63,8 @@
         "√3 v₀² / (2g)",
         "v₀² / g"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "K-projectile"
     },
     {
       "unit": "F",
@@ -72,7 +76,8 @@
         "g tan θ",
         "g cot θ"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "F-friction"
     },
     {
       "unit": "F",
@@ -84,7 +89,8 @@
         "3μmg",
         "3μmg / 2"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "F-systems"
     },
     {
       "unit": "F",
@@ -96,7 +102,8 @@
         "g / 11",
         "3g / 11"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "F-systems"
     },
     {
       "unit": "E",
@@ -108,7 +115,8 @@
         "3R",
         "3.5R"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "E-conservation"
     },
     {
       "unit": "E",
@@ -120,7 +128,8 @@
         "MgL / 16",
         "MgL / 32"
       ],
-      "answer": 3
+      "answer": 3,
+      "topic": "E-work"
     },
     {
       "unit": "E",
@@ -132,7 +141,8 @@
         "x₀ = 2a, stable",
         "x₀ = a/2, stable"
       ],
-      "answer": 0
+      "answer": 0,
+      "topic": "E-conservation"
     },
     {
       "unit": "P",
@@ -144,7 +154,8 @@
         "60°",
         "90°"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "P-collisions"
     },
     {
       "unit": "P",
@@ -156,7 +167,8 @@
         "mL / (m + M)",
         "L / 2"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "P-center"
     },
     {
       "unit": "P",
@@ -168,7 +180,8 @@
         "√[2mgh / (M + m)]",
         "M √[2gh / (m(M + m))]"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "P-center"
     },
     {
       "unit": "R",
@@ -180,7 +193,8 @@
         "All arrive at the same time",
         "Cylinder, sphere, hoop"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "R-inertia"
     },
     {
       "unit": "R",
@@ -192,7 +206,8 @@
         "2g",
         "0.75g"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "R-angular"
     },
     {
       "unit": "R",
@@ -204,7 +219,8 @@
         "3mv₀ / [(m + 3M)L]",
         "2mv₀ / [(2m + M)L]"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "R-inertia"
     },
     {
       "unit": "O",
@@ -216,7 +232,8 @@
         "(1/2π)√(k / m)",
         "(1/π)√(k / m)"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "O-spring"
     },
     {
       "unit": "O",
@@ -228,7 +245,8 @@
         "2π√(R / 2g)",
         "2π√(3R / 2g)"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "O-pendulum"
     },
     {
       "unit": "O",
@@ -240,7 +258,8 @@
         "√(3k / 2M)",
         "√(2k / M)"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "O-spring"
     },
     {
       "unit": "C",
@@ -252,7 +271,8 @@
         "8×",
         "0.5×"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "C-ohms"
     },
     {
       "unit": "C",
@@ -264,7 +284,8 @@
         "7R / 12",
         "R / 2"
       ],
-      "answer": 0
+      "answer": 0,
+      "topic": "C-networks"
     },
     {
       "unit": "C",
@@ -276,7 +297,8 @@
         "R_L = r",
         "R_L = 2r"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "C-capacitors"
     },
     {
       "unit": "W",
@@ -288,7 +310,8 @@
         "900 kg/m³",
         "1200 kg/m³"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "W-static"
     },
     {
       "unit": "W",
@@ -300,7 +323,8 @@
         "2H / 3",
         "3H / 4"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "W-flow"
     },
     {
       "unit": "W",
@@ -312,7 +336,8 @@
         "2 : 1",
         "4 : 1"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "W-standing"
     },
     {
       "unit": "K",
@@ -324,7 +349,8 @@
         "9.8 m/s² upward",
         "Depends on its mass"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "K-freefall"
     },
     {
       "unit": "K",
@@ -336,7 +362,8 @@
         "36 m",
         "48 m"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "K-motion"
     },
     {
       "unit": "F",
@@ -348,7 +375,8 @@
         "12 m/s²",
         "20 m/s²"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "F-newton"
     },
     {
       "unit": "F",
@@ -360,7 +388,8 @@
         "120 N",
         "468 N"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "F-newton"
     },
     {
       "unit": "F",
@@ -372,7 +401,8 @@
         "equal to",
         "unrelated to"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "F-newton"
     },
     {
       "unit": "E",
@@ -384,7 +414,8 @@
         "100 J",
         "200 J"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "E-conservation"
     },
     {
       "unit": "E",
@@ -396,7 +427,8 @@
         "18 J",
         "36 J"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "E-kinetic"
     },
     {
       "unit": "E",
@@ -408,7 +440,8 @@
         "increases 8×",
         "stays the same"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "E-kinetic"
     },
     {
       "unit": "E",
@@ -420,7 +453,8 @@
         "10 J",
         "20 J"
       ],
-      "answer": 0
+      "answer": 0,
+      "topic": "E-potential"
     },
     {
       "unit": "P",
@@ -432,7 +466,8 @@
         "3 m/s",
         "6 m/s"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "P-collisions"
     },
     {
       "unit": "P",
@@ -444,7 +479,8 @@
         "potential energy",
         "acceleration"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "P-impulse"
     },
     {
       "unit": "R",
@@ -456,7 +492,8 @@
         "toward the center",
         "nowhere (it is zero)"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "R-circular"
     },
     {
       "unit": "R",
@@ -468,7 +505,8 @@
         "40 N·m",
         "0.025 N·m"
       ],
-      "answer": 0
+      "answer": 0,
+      "topic": "R-angular"
     },
     {
       "unit": "O",
@@ -480,7 +518,8 @@
         "the amplitude",
         "all of these equally"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "O-period"
     },
     {
       "unit": "O",
@@ -492,7 +531,8 @@
         "quadruples",
         "is unchanged"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "O-period"
     },
     {
       "unit": "C",
@@ -504,7 +544,8 @@
         "2 Ω",
         "18 Ω"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "C-ohms"
     },
     {
       "unit": "C",
@@ -516,7 +557,8 @@
         "36 W",
         "48 W"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "C-power"
     },
     {
       "unit": "C",
@@ -528,7 +570,8 @@
         "goes out",
         "gets dimmer but stays on"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "C-networks"
     },
     {
       "unit": "W",
@@ -540,7 +583,8 @@
         "7 m/s",
         "10 m/s"
       ],
-      "answer": 3
+      "answer": 3,
+      "topic": "W-wave"
     },
     {
       "unit": "F",
@@ -552,7 +596,8 @@
         "2× as large",
         "4× as large"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "F-gravity"
     },
     {
       "unit": "W",
@@ -564,7 +609,8 @@
         "quadruples",
         "halves"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "W-static"
     },
     {
       "unit": "K",
@@ -576,7 +622,8 @@
         "at the same time",
         "depends on shape only"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "K-freefall"
     },
     {
       "unit": "F",
@@ -588,7 +635,8 @@
         "equal in magnitude to",
         "zero compared with"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "F-friction"
     },
     {
       "unit": "K",
@@ -600,7 +648,8 @@
         "a longer range at 60°",
         "ranges that can’t be compared"
       ],
-      "answer": 0
+      "answer": 0,
+      "topic": "K-projectile"
     },
     {
       "unit": "K",
@@ -612,7 +661,8 @@
         "−3 m",
         "+6 m"
       ],
-      "answer": 0
+      "answer": 0,
+      "topic": "K-motion"
     },
     {
       "unit": "K",
@@ -624,7 +674,8 @@
         "40 m",
         "200 m"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "K-projectile"
     },
     {
       "unit": "F",
@@ -636,7 +687,8 @@
         "5 m/s²",
         "10 m/s²"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "F-systems"
     },
     {
       "unit": "F",
@@ -648,7 +700,8 @@
         "25 N",
         "0 N"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "F-friction"
     },
     {
       "unit": "E",
@@ -660,7 +713,8 @@
         "60 W",
         "120 W"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "E-work"
     },
     {
       "unit": "E",
@@ -672,7 +726,8 @@
         "8 N",
         "16 N"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "E-conservation"
     },
     {
       "unit": "P",
@@ -684,7 +739,8 @@
         "5 N·s",
         "10 N·s"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "P-impulse"
     },
     {
       "unit": "P",
@@ -696,7 +752,8 @@
         "Both momentum and kinetic energy",
         "Neither"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "P-collisions"
     },
     {
       "unit": "R",
@@ -708,7 +765,8 @@
         "is unchanged",
         "quarters"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "R-angular"
     },
     {
       "unit": "R",
@@ -720,7 +778,8 @@
         "halves",
         "is unchanged"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "R-circular"
     },
     {
       "unit": "O",
@@ -732,7 +791,8 @@
         "1/4",
         "1/√2"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "O-kinematics"
     },
     {
       "unit": "O",
@@ -744,7 +804,8 @@
         "increases by a factor of √6",
         "increases by a factor of 6"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "O-period"
     },
     {
       "unit": "C",
@@ -756,7 +817,8 @@
         "20 V",
         "30 V"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "C-networks"
     },
     {
       "unit": "C",
@@ -768,7 +830,8 @@
         "2 V",
         "11 V"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "C-capacitors"
     },
     {
       "unit": "W",
@@ -780,7 +843,8 @@
         "halves",
         "is unchanged"
       ],
-      "answer": 0
+      "answer": 0,
+      "topic": "W-standing"
     },
     {
       "unit": "W",
@@ -792,7 +856,8 @@
         "quadruples",
         "is unchanged"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "W-flow"
     },
     {
       "unit": "K",
@@ -804,7 +869,8 @@
         "v₀ / b²",
         "∞"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "K-motion"
     },
     {
       "unit": "K",
@@ -816,7 +882,8 @@
         "Changing continuously with time",
         "Horizontal"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "K-projectile"
     },
     {
       "unit": "F",
@@ -828,7 +895,8 @@
         "tan θ = ω²R / g",
         "cos θ = ω²R / g"
       ],
-      "answer": 0
+      "answer": 0,
+      "topic": "F-gravity"
     },
     {
       "unit": "F",
@@ -840,7 +908,8 @@
         "Mg / 2",
         "Mg(y / L)²"
       ],
-      "answer": 0
+      "answer": 0,
+      "topic": "F-systems"
     },
     {
       "unit": "F",
@@ -852,7 +921,8 @@
         "3g / 4",
         "√3 g / 2"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "F-newton"
     },
     {
       "unit": "E",
@@ -864,7 +934,8 @@
         "cos⁻¹(3/4)",
         "sin⁻¹(2/3)"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "E-conservation"
     },
     {
       "unit": "E",
@@ -876,7 +947,8 @@
         "2GMm / R",
         "3GMm / (2R)"
       ],
-      "answer": 0
+      "answer": 0,
+      "topic": "E-potential"
     },
     {
       "unit": "P",
@@ -888,7 +960,8 @@
         "3Mg(x / L)",
         "4Mg(x / L)"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "P-conservation"
     },
     {
       "unit": "P",
@@ -900,7 +973,8 @@
         "u / 2",
         "e²u"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "P-conservation"
     },
     {
       "unit": "R",
@@ -912,7 +986,8 @@
         "√[12gh / (3 − 2h/R)²]",
         "√[4gh / (3(1 − 2h/3R)²)]"
       ],
-      "answer": 3
+      "answer": 3,
+      "topic": "R-rolling"
     },
     {
       "unit": "R",
@@ -924,7 +999,8 @@
         "−2J / M",
         "4J / M"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "R-rolling"
     },
     {
       "unit": "R",
@@ -936,7 +1012,8 @@
         "It spins in place without translating",
         "Depends on the ratio r/R"
       ],
-      "answer": 0
+      "answer": 0,
+      "topic": "R-inertia"
     },
     {
       "unit": "O",
@@ -948,7 +1025,8 @@
         "d = L / √12",
         "d = L / √6"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "O-pendulum"
     },
     {
       "unit": "O",
@@ -960,7 +1038,8 @@
         "√(2k / 3m)",
         "√(2k / m)"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "O-spring"
     },
     {
       "unit": "C",
@@ -972,7 +1051,8 @@
         "R(1 + √5) / 2",
         "R(1 + √3) / 2"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "C-capacitors"
     },
     {
       "unit": "C",
@@ -984,7 +1064,8 @@
         "CV₀² / 3",
         "CV₀² / 2"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "C-capacitors"
     },
     {
       "unit": "W",
@@ -996,7 +1077,8 @@
         "(2A₁ / A₂) √(H / g)",
         "(A₁ / 2A₂) √(2H / g)"
       ],
-      "answer": 1
+      "answer": 1,
+      "topic": "W-flow"
     },
     {
       "unit": "W",
@@ -1008,7 +1090,8 @@
         "2√(L / g)",
         "√(L / 2g)"
       ],
-      "answer": 2
+      "answer": 2,
+      "topic": "W-wave"
     }
   ],
   "frq": [
@@ -1018,7 +1101,8 @@
       "q": "A particle starts from rest at x = 0 and moves along the x-axis with an acceleration that varies with position as a(x) = 8 − 2x (in m/s², with x in meters). What is the maximum speed reached by the particle?",
       "answer": 8,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "K-motion"
     },
     {
       "unit": "K",
@@ -1026,7 +1110,8 @@
       "q": "A ball is thrown vertically upward from the ground at 25 m/s. Ignoring air resistance and using g = 10 m/s², how long after launch does it pass a height of 30 m on its way down?",
       "answer": 3,
       "unitLabel": "s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "K-freefall"
     },
     {
       "unit": "F",
@@ -1034,7 +1119,8 @@
       "q": "A 5 kg block sits on a 37° incline (sin 37° = 0.6, cos 37° = 0.8, g = 10 m/s²). The coefficient of static friction between the block and the incline is 0.5. What is the minimum horizontal force F (directed purely horizontally into the incline) required to prevent the block from sliding down?",
       "answer": 10,
       "unitLabel": "N",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "F-friction"
     },
     {
       "unit": "F",
@@ -1042,7 +1128,8 @@
       "q": "A triangular wedge of mass 4 kg and angle 30° rests on a frictionless horizontal floor. A 2 kg block is placed on the frictionless inclined face of the wedge and released from rest (g = 10 m/s²). What is the horizontal acceleration of the wedge?",
       "answer": 1.81,
       "unitLabel": "m/s²",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "F-friction"
     },
     {
       "unit": "E",
@@ -1050,7 +1137,8 @@
       "q": "A 1.0 kg bead is threaded onto a fixed vertical circular wire hoop of radius 0.5 m. A massless spring of unstretched length 0.5 m and spring constant k = 80 N/m has one end fixed at the very bottom of the hoop and the other attached to the bead. The bead is released from rest at the top of the hoop and slides frictionlessly to the bottom (g = 10 m/s²). What is the speed of the bead at the bottom?",
       "answer": 5.48,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "E-potential"
     },
     {
       "unit": "P",
@@ -1058,7 +1146,8 @@
       "q": "A 2 kg puck sliding at 10 m/s on frictionless ice strikes a stationary 2 kg puck off-center. After the collision, the first puck moves at 6 m/s at an angle of 53° (cos 53° = 0.6, sin 53° = 0.8) from its original direction. What is the speed of the second puck after the collision?",
       "answer": 8,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "P-collisions"
     },
     {
       "unit": "P",
@@ -1066,7 +1155,8 @@
       "q": "A 10 kg cannon sits on a frictionless horizontal track and fires a 2 kg shell at an angle of 60° above the horizontal with a muzzle speed of 30 m/s relative to the ground. What is the recoil speed of the cannon?",
       "answer": 3,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "P-impulse"
     },
     {
       "unit": "R",
@@ -1074,15 +1164,17 @@
       "q": "A uniform solid sphere of mass 2 kg and radius 0.2 m is given a pure backspin of ω₀ = 50 rad/s and placed gently onto a rough horizontal floor (μ_k = 0.2, g = 10 m/s²) with zero initial linear velocity. What is its final translational speed once it begins rolling without slipping?",
       "answer": 2.86,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "R-rolling"
     },
     {
       "unit": "R",
       "diff": "h",
       "q": "A uniform rod of mass 6 kg and length 1.0 m lies at rest on a frictionless horizontal table. A 1 kg putty ball moving at 12 m/s perpendicular to the rod strikes and sticks to one end of the rod. What is the angular speed of the combined system immediately after the collision?",
-      "answer": 8.0,
+      "answer": 8,
       "unitLabel": "rad/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "R-inertia"
     },
     {
       "unit": "O",
@@ -1090,7 +1182,8 @@
       "q": "A U-tube of uniform cross-sectional area contains a liquid of total length 0.8 m. The liquid is displaced slightly from equilibrium so that one column rises while the other falls, and then released. Ignoring viscosity, what is the period of small oscillations? (g = 10 m/s², π = 3.14)",
       "answer": 1.26,
       "unitLabel": "s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "O-period"
     },
     {
       "unit": "C",
@@ -1098,7 +1191,8 @@
       "q": "In a bridge circuit, a 12 V ideal battery is connected across nodes A and B. Between A and C is a 2 Ω resistor; between C and B is a 4 Ω resistor; between A and D is a 4 Ω resistor; between D and B is a 2 Ω resistor; and between C and D is a 2 Ω bridge resistor. What is the total current drawn from the 12 V battery?",
       "answer": 4.5,
       "unitLabel": "A",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "C-networks"
     },
     {
       "unit": "C",
@@ -1106,7 +1200,8 @@
       "q": "A 10 V ideal battery is connected in series with a 5 Ω resistor, a 15 Ω resistor, and an uncharged 20 μF capacitor. After the capacitor is fully charged, a switch disconnects the battery and leaves the capacitor discharging solely through the 15 Ω resistor. How much total energy (in μJ) is dissipated in the 15 Ω resistor during the discharge phase?",
       "answer": 1000,
       "unitLabel": "μJ",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "C-capacitors"
     },
     {
       "unit": "W",
@@ -1114,7 +1209,8 @@
       "q": "A solid cube of wood of side length 0.2 m and density 600 kg/m³ floats at the interface between a layer of oil (density 800 kg/m³) on top and water (density 1000 kg/m³) below. How many centimeters of the cube's height are submerged in the water layer?",
       "answer": 0,
       "unitLabel": "cm",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "W-static"
     },
     {
       "unit": "W",
@@ -1122,7 +1218,8 @@
       "q": "A Venturi meter has a main pipe diameter of 10 cm and a narrow throat diameter of 5 cm. Water (ρ = 1000 kg/m³) flows steadily through the pipe, and a pressure gauge measures a pressure drop of 15,000 Pa between the main pipe and the throat. What is the flow speed of the water in the main 10 cm section?",
       "answer": 1.41,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "W-flow"
     },
     {
       "unit": "K",
@@ -1130,7 +1227,8 @@
       "q": "A particle moves along the x-axis with acceleration a(t) = 6t − 2 (in m/s²). At t = 0, its position is x = 4 m and its velocity is v = −3 m/s. What is its position x at t = 3 s?",
       "answer": 13,
       "unitLabel": "m",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "K-motion"
     },
     {
       "unit": "F",
@@ -1138,7 +1236,8 @@
       "q": "A 2 kg block rests on top of a 5 kg block on a frictionless horizontal table. The coefficient of static friction between the two blocks is 0.4, and kinetic friction is 0.3 (g = 10 m/s²). If a horizontal force of 35 N is applied to the bottom 5 kg block, what is the acceleration of the 5 kg block?",
       "answer": 5.8,
       "unitLabel": "m/s²",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "F-systems"
     },
     {
       "unit": "F",
@@ -1146,7 +1245,8 @@
       "q": "A conical pendulum consists of a 0.5 kg bob attached to a 1.0 m string swinging in a horizontal circle such that the string makes a 37° angle with the vertical (cos 37° = 0.8, sin 37° = 0.6, g = 10 m/s²). What is the speed of the bob?",
       "answer": 2.12,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "F-gravity"
     },
     {
       "unit": "E",
@@ -1154,7 +1254,8 @@
       "q": "A 2 kg block is pushed against a horizontal spring (k = 800 N/m), compressing it by 0.25 m, and then released. It slides 1.5 m across a rough horizontal floor (μ_k = 0.25) before reaching the base of a frictionless 30° incline (g = 10 m/s²). How far up the incline (distance along the ramp) does the block travel before stopping?",
       "answer": 1.75,
       "unitLabel": "m",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "E-potential"
     },
     {
       "unit": "E",
@@ -1162,7 +1263,8 @@
       "q": "A particle moves along the x-axis subject to a conservative force F(x) = −4x + 12 (in N, with x in meters). If its kinetic energy is 10 J at x = 1 m, what is its maximum kinetic energy as it oscillates?",
       "answer": 18,
       "unitLabel": "J",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "E-conservation"
     },
     {
       "unit": "P",
@@ -1170,7 +1272,8 @@
       "q": "A 0.02 kg bullet moving horizontally at 400 m/s strikes and embeds itself in a 1.98 kg wooden block suspended by 2.0 m long strings (a ballistic pendulum). To what maximum vertical height does the block rise? (g = 10 m/s²)",
       "answer": 0.8,
       "unitLabel": "m",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "P-conservation"
     },
     {
       "unit": "P",
@@ -1178,7 +1281,8 @@
       "q": "A 4 kg ball moving east at 6 m/s collides elastically head-on with a 2 kg ball moving west at 3 m/s. What is the speed of the 2 kg ball immediately after the collision?",
       "answer": 9,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "P-conservation"
     },
     {
       "unit": "R",
@@ -1186,7 +1290,8 @@
       "q": "A solid cylinder of mass 4 kg and radius 0.5 m rolls without slipping down a 30° incline (g = 10 m/s²). What is the magnitude of the static friction force acting on the cylinder?",
       "answer": 6.67,
       "unitLabel": "N",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "R-rolling"
     },
     {
       "unit": "R",
@@ -1194,7 +1299,8 @@
       "q": "A uniform thin rod of mass 3 kg and length 2 m is pivoted frictionlessly at one end and released from rest from a horizontal position (g = 10 m/s²). What is the angular speed of the rod when it passes through the vertical position?",
       "answer": 3.87,
       "unitLabel": "rad/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "R-angular"
     },
     {
       "unit": "O",
@@ -1202,7 +1308,8 @@
       "q": "A 2 kg block rests on a horizontal plate oscillating vertically in simple harmonic motion with a frequency of 2 Hz (use π² = 10). What is the maximum amplitude of oscillation before the block loses contact with the plate? (g = 10 m/s²)",
       "answer": 0.0625,
       "unitLabel": "m",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "O-kinematics"
     },
     {
       "unit": "O",
@@ -1210,7 +1317,8 @@
       "q": "A uniform meter stick (length 1.0 m) is pivoted at the 20 cm mark and swings as a physical pendulum with small oscillations (g = 10 m/s², π = 3.14). What is its period of oscillation?",
       "answer": 1.54,
       "unitLabel": "s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "O-pendulum"
     },
     {
       "unit": "C",
@@ -1218,7 +1326,8 @@
       "q": "Two batteries are connected in parallel with the same polarity: Battery 1 has ε₁ = 12 V and internal resistance r₁ = 2 Ω; Battery 2 has ε₂ = 6 V and internal resistance r₂ = 1 Ω. They drive a 4 Ω external resistor. What is the current through the 4 Ω resistor?",
       "answer": 1.71,
       "unitLabel": "A",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "C-capacitors"
     },
     {
       "unit": "C",
@@ -1226,15 +1335,17 @@
       "q": "An uncharged 5 μF capacitor is connected in series with a 200 kΩ resistor and a 12 V ideal battery. How much charge (in μC) is on the capacitor 1.0 s after the switch is closed? (Use e⁻¹ = 0.368)",
       "answer": 37.9,
       "unitLabel": "μC",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "C-capacitors"
     },
     {
       "unit": "W",
       "diff": "h",
       "q": "A U-tube open at both ends contains mercury (ρ = 13,600 kg/m³). Water (ρ = 1,000 kg/m³) is poured into the right arm until the water column is 27.2 cm high. How much does the mercury level rise in the left arm from its initial equilibrium position?",
-      "answer": 1.0,
+      "answer": 1,
       "unitLabel": "cm",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "W-static"
     },
     {
       "unit": "W",
@@ -1242,7 +1353,8 @@
       "q": "A 1.5 m wire of mass 0.03 kg is tied at both ends and stretched with a tension of 200 N. What is the frequency of its third harmonic?",
       "answer": 100,
       "unitLabel": "Hz",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "W-standing"
     },
     {
       "unit": "K",
@@ -1250,7 +1362,8 @@
       "q": "A car starts from rest and accelerates uniformly at 2.5 m/s² for 8 s. How far does it travel?",
       "answer": 80,
       "unitLabel": "m",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "K-motion"
     },
     {
       "unit": "K",
@@ -1258,7 +1371,8 @@
       "q": "A ball is launched horizontally at 12 m/s from a cliff 45 m high (g = 10 m/s²). How far from the base of the cliff does it land?",
       "answer": 36,
       "unitLabel": "m",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "K-projectile"
     },
     {
       "unit": "F",
@@ -1266,7 +1380,8 @@
       "q": "A 4 kg block is pulled along a horizontal floor by a 30 N horizontal force. The coefficient of kinetic friction is 0.5 (g = 10 m/s²). What is the block’s acceleration?",
       "answer": 2.5,
       "unitLabel": "m/s²",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "F-friction"
     },
     {
       "unit": "F",
@@ -1274,7 +1389,8 @@
       "q": "A 3 kg block and a 2 kg block sit on a frictionless table, joined by a light string. A 10 N horizontal force pulls the 3 kg block directly away from the 2 kg block. What is the tension in the string?",
       "answer": 4,
       "unitLabel": "N",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "F-systems"
     },
     {
       "unit": "E",
@@ -1282,7 +1398,8 @@
       "q": "A 2 kg block slides from rest down a frictionless ramp starting 1.8 m above the bottom (g = 10 m/s²). What is its speed at the bottom?",
       "answer": 6,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "E-conservation"
     },
     {
       "unit": "E",
@@ -1290,7 +1407,8 @@
       "q": "A 0.5 kg ball dropped from 2 m rebounds to 1.25 m after hitting the floor (g = 10 m/s²). How much mechanical energy is lost in the bounce?",
       "answer": 3.75,
       "unitLabel": "J",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "E-conservation"
     },
     {
       "unit": "P",
@@ -1298,7 +1416,8 @@
       "q": "A 3 kg cart moving at 4 m/s collides with a 1 kg cart at rest and they stick together. What is their final speed?",
       "answer": 3,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "P-collisions"
     },
     {
       "unit": "P",
@@ -1306,7 +1425,8 @@
       "q": "A 1 kg ball moving at 5 m/s hits a stationary 4 kg ball head-on and rebounds at 3 m/s. What is the 4 kg ball’s speed afterward?",
       "answer": 2,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "P-center"
     },
     {
       "unit": "R",
@@ -1314,7 +1434,8 @@
       "q": "A 2 N force acts perpendicular to a rod, 1.5 m from the pivot. The rod’s moment of inertia is 0.75 kg·m². What is its angular acceleration?",
       "answer": 4,
       "unitLabel": "rad/s²",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "R-angular"
     },
     {
       "unit": "R",
@@ -1322,7 +1443,8 @@
       "q": "A 1200 kg car travels at 15 m/s around a flat circular curve of radius 50 m. What friction force is required?",
       "answer": 5400,
       "unitLabel": "N",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "R-circular"
     },
     {
       "unit": "O",
@@ -1330,7 +1452,8 @@
       "q": "A 2 kg mass hangs on a spring with k = 200 N/m. What is the period of oscillation? (Use π = 3.14.)",
       "answer": 0.628,
       "unitLabel": "s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "O-period"
     },
     {
       "unit": "O",
@@ -1338,7 +1461,8 @@
       "q": "A 0.4 kg mass on a spring (k = 160 N/m) oscillates with amplitude 0.1 m. What is its maximum speed?",
       "answer": 2,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "O-spring"
     },
     {
       "unit": "C",
@@ -1346,7 +1470,8 @@
       "q": "Resistors of 4 Ω, 6 Ω and 12 Ω are connected in parallel across a 12 V battery. What is the total current from the battery?",
       "answer": 6,
       "unitLabel": "A",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "C-networks"
     },
     {
       "unit": "C",
@@ -1354,7 +1479,8 @@
       "q": "A 9 V battery with 1 Ω internal resistance is connected in series to a 2 Ω and a 6 Ω resistor. What is the current?",
       "answer": 1,
       "unitLabel": "A",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "C-capacitors"
     },
     {
       "unit": "W",
@@ -1362,7 +1488,8 @@
       "q": "A 1.2 m string fixed at both ends vibrates in its second harmonic. The wave speed on the string is 48 m/s. What is the frequency?",
       "answer": 40,
       "unitLabel": "Hz",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "W-standing"
     },
     {
       "unit": "W",
@@ -1370,7 +1497,8 @@
       "q": "Water flows at 2 m/s through a pipe section of area 0.03 m², then into a section of area 0.01 m². What is its speed in the narrow section?",
       "answer": 6,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "W-flow"
     },
     {
       "unit": "F",
@@ -1378,7 +1506,8 @@
       "q": "A 2 kg box is pushed horizontally with a 10 N force across a level floor. Kinetic friction is 5 N. What is the box's acceleration?",
       "answer": 2.5,
       "unitLabel": "m/s²",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "F-friction"
     },
     {
       "unit": "E",
@@ -1386,7 +1515,8 @@
       "q": "A 2 kg object is lifted 3 m vertically near Earth's surface. What is its increase in gravitational potential energy? (g = 10 m/s²)",
       "answer": 60,
       "unitLabel": "J",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "E-work"
     },
     {
       "unit": "P",
@@ -1394,7 +1524,8 @@
       "q": "A 2 kg cart moving at 3 m/s collides with a stationary 1 kg cart, and they stick together. What is their speed immediately after the collision?",
       "answer": 2,
       "unitLabel": "m/s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "P-collisions"
     },
     {
       "unit": "R",
@@ -1402,7 +1533,8 @@
       "q": "A 4 N force acts perpendicular to a wrench 0.5 m from its pivot. What is the magnitude of the torque about the pivot?",
       "answer": 2,
       "unitLabel": "N·m",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "R-angular"
     },
     {
       "unit": "O",
@@ -1410,7 +1542,8 @@
       "q": "A 1 kg mass is attached to a spring with spring constant 100 N/m. What is the period of oscillation? (Use π = 3.14.)",
       "answer": 0.628,
       "unitLabel": "s",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "O-pendulum"
     },
     {
       "unit": "C",
@@ -1418,7 +1551,8 @@
       "q": "A 6 Ω resistor is connected across a 12 V ideal battery. What current flows through the resistor?",
       "answer": 2,
       "unitLabel": "A",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "C-ohms"
     },
     {
       "unit": "W",
@@ -1426,7 +1560,8 @@
       "q": "A 2 m string fixed at both ends has a wave speed of 20 m/s. What is the frequency of its fundamental mode?",
       "answer": 5,
       "unitLabel": "Hz",
-      "tolerance": 0.02
+      "tolerance": 0.02,
+      "topic": "W-wave"
     }
   ]
 }

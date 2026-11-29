@@ -1,5 +1,7 @@
 "use strict";
 
+const { TOPICS_BY_UNIT } = require("./question-topics");
+
 function questionKey(item) {
   return `${item.t}:${item.i}`;
 }
@@ -7,13 +9,14 @@ function questionKey(item) {
 function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shuffle }) {
   const variants = { m: mcVariants, f: frqVariants };
 
-  function candidates(type, units, levels, used) {
+  function candidates(type, unit, levels, used, topics) {
     const questions = type === "m" ? bank.mc : bank.frq;
     return questions
       .map((question, index) => ({ t: type, i: index, question }))
       .filter(item =>
-        units.includes(item.question.unit) &&
+        item.question.unit === unit &&
         levels.includes(item.question.diff) &&
+        topics.includes(item.question.topic) &&
         !used.has(questionKey(item)));
   }
 
@@ -32,51 +35,118 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
     return weighted;
   }
 
-  function pick(units, mode) {
-    const levels = modeLevels[mode];
-    if (!levels) throw new Error(`Unknown game mode: ${mode}`);
-    const orderedCandidates = (type, difficultyLevels) => {
-      if (!difficultyLevels.length) return [];
-      const pool = candidates(type, units, difficultyLevels, new Set());
-      const dynamicPool = pool.filter(item => variants[type][item.i]);
-      const staticPool = pool.filter(item => !variants[type][item.i]);
-      return [
-        ...weightedCandidates(dynamicPool, difficultyLevels),
-        ...weightedCandidates(staticPool, difficultyLevels),
-      ];
-    };
-
-    const easyLevels = levels.filter(level => level === "e");
-    const hardLevels = levels.filter(level => level === "h");
-    const easyMc = orderedCandidates("m", easyLevels);
-    const easyFrq = orderedCandidates("f", easyLevels);
-    const challengeMc = orderedCandidates("m", hardLevels);
-    const challengeFrq = orderedCandidates("f", hardLevels);
-    for (const easyMcCount of shuffle([0, 1, 2])) {
-      const easyFrqCount = 2 - easyMcCount;
-      const challengeMcCount = 3 - easyMcCount;
-      const challengeFrqCount = 2 - easyFrqCount;
-      if (easyMc.length < easyMcCount || easyFrq.length < easyFrqCount ||
-          challengeMc.length < challengeMcCount || challengeFrq.length < challengeFrqCount) continue;
-
-      return [
-        ...easyMc.slice(0, easyMcCount),
-        ...challengeMc.slice(0, challengeMcCount),
-        ...easyFrq.slice(0, easyFrqCount),
-        ...challengeFrq.slice(0, challengeFrqCount),
-      ].map(({ t, i }) => ({ t, i }));
-    }
-
-    throw new Error(`Not enough distinct questions for a 2 Easy, 3 Hard quiz in ${units} (${mode} mode).`);
+  function orderedCandidates(type, unit, level, topics, used = new Set()) {
+    const pool = candidates(type, unit, [level], used, topics);
+    const dynamicPool = pool.filter(item => variants[type][item.i]);
+    const staticPool = pool.filter(item => !variants[type][item.i]);
+    return [
+      ...weightedCandidates(dynamicPool, [level]),
+      ...weightedCandidates(staticPool, [level]),
+    ];
   }
 
-  function pickTiebreaker(units, mode, selected) {
+  function topicTriples(unit) {
+    const topics = TOPICS_BY_UNIT[unit];
+    if (!topics) throw new Error(`Unknown subject: ${unit}`);
+    const triples = [];
+    for (let first = 0; first < topics.length - 2; first++) {
+      for (let second = first + 1; second < topics.length - 1; second++) {
+        for (let third = second + 1; third < topics.length; third++) {
+          triples.push([topics[first], topics[second], topics[third]]);
+        }
+      }
+    }
+    return shuffle(triples);
+  }
+
+  function selectQuestions(unit, levels, topicIds) {
+    const easyLevels = levels.filter(level => level === "e");
+    const hardLevels = levels.filter(level => level === "h");
+    if (!easyLevels.length || !hardLevels.length) {
+      throw new Error(`Quiz requires Easy and Hard questions in ${unit}.`);
+    }
+
+    for (const easyMcCount of shuffle([0, 1, 2])) {
+      const counts = [
+        ["m", "e", easyMcCount],
+        ["m", "h", 3 - easyMcCount],
+        ["f", "e", 2 - easyMcCount],
+        ["f", "h", easyMcCount],
+      ];
+      const slots = [];
+      for (const [type, level, count] of counts) {
+        const pool = orderedCandidates(type, unit, level, topicIds);
+        for (let index = 0; index < count; index++) slots.push(pool);
+      }
+      if (slots.some(pool => !pool.length)) continue;
+      slots.sort((left, right) => left.length - right.length);
+
+      const selected = [];
+      const used = new Set();
+      const selectedTopics = new Set();
+      function chooseNext(index) {
+        if (topicIds.length - selectedTopics.size > slots.length - index) return false;
+        if (index === slots.length) return topicIds.every(topic => selectedTopics.has(topic));
+        const remainingTopics = new Set(slots.slice(index).flatMap(pool => pool.map(item => item.question.topic)));
+        if (topicIds.some(topic => !selectedTopics.has(topic) && !remainingTopics.has(topic))) return false;
+
+        for (const item of slots[index]) {
+          const key = questionKey(item);
+          if (used.has(key)) continue;
+          used.add(key);
+          selected.push(item);
+          selectedTopics.add(item.question.topic);
+          if (chooseNext(index + 1)) return true;
+          selected.pop();
+          used.delete(key);
+          selectedTopics.clear();
+          for (const prior of selected) selectedTopics.add(prior.question.topic);
+        }
+        return false;
+      }
+
+      if (chooseNext(0)) return shuffle(selected);
+    }
+    return null;
+  }
+
+  function pickWithTopics(units, mode) {
     const levels = modeLevels[mode];
     if (!levels) throw new Error(`Unknown game mode: ${mode}`);
+    const unitKeys = [...new Set(String(units))];
+    if (unitKeys.length !== 1) throw new Error("Quiz selection requires exactly one subject.");
+    const unit = unitKeys[0];
+
+    for (const focusTopics of topicTriples(unit)) {
+      const topicIds = focusTopics.map(topic => topic.id);
+      const questions = selectQuestions(unit, levels, topicIds);
+      if (questions) {
+        return {
+          questions: questions.map(({ t, i, question }) => ({ t, i, topic: question.topic })),
+          topics: focusTopics,
+        };
+      }
+    }
+    throw new Error(`Not enough questions across three subtopics for a 2 Easy, 3 Hard quiz in ${unit} (${mode} mode).`);
+  }
+
+  function pick(units, mode) {
+    return pickWithTopics(units, mode).questions;
+  }
+
+  function pickTiebreaker(units, mode, selected, focusTopics) {
+    const levels = modeLevels[mode];
+    if (!levels) throw new Error(`Unknown game mode: ${mode}`);
+    const unitKeys = [...new Set(String(units))];
+    if (unitKeys.length !== 1) throw new Error("Tiebreaker selection requires exactly one subject.");
+    const unit = unitKeys[0];
+    const topicIds = focusTopics?.length
+      ? focusTopics.map(topic => typeof topic === "string" ? topic : topic.id)
+      : [...new Set(selected.map(item => item.topic).filter(Boolean))];
     const used = new Set(selected.map(questionKey));
     const pool = [
-      ...candidates("m", units, levels, used),
-      ...candidates("f", units, levels, used),
+      ...candidates("m", unit, levels, used, topicIds),
+      ...candidates("f", unit, levels, used, topicIds),
     ];
     const dynamicPool = pool.filter(item => variants[item.t][item.i]);
     const staticPool = pool.filter(item => !variants[item.t][item.i]);
@@ -85,10 +155,10 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
       ...weightedCandidates(staticPool, levels),
     ]
       .filter(item => !used.has(questionKey(item)))
-      .map(({ t, i }) => ({ t, i }))[0] || null;
+      .map(({ t, i, question }) => ({ t, i, topic: question.topic }))[0] || null;
   }
 
-  return { pick, pickTiebreaker };
+  return { pick, pickWithTopics, pickTiebreaker };
 }
 
 module.exports = { createQuestionSelector, questionKey };
