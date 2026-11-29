@@ -13,8 +13,8 @@ function getQuestionTimeLimit(difficulty) {
   return durationMs;
 }
 
-function getGracePeriodMs(deadlineAt, now = Date.now()) {
-  return Math.min(GRACE_PERIOD_MS, Math.max(0, deadlineAt - now));
+function getGracePeriodMs() {
+  return GRACE_PERIOD_MS;
 }
 
 module.exports = {

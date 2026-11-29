@@ -187,7 +187,7 @@ function hideRoundTransition() {
   $("roundTransition").hidden = true;
 }
 
-function showRoundTransition(nextQuestion, total, scores, durationMs) {
+function showRoundTransition(nextQuestion, total, scores, durationMs, tiebreaker = false) {
   clearInterval(roundTransitionTimer);
   setGameAvatar("Break1", matchAvatars[role], names[role]);
   setGameAvatar("Break2", matchAvatars[opp()], names[opp()]);
@@ -195,7 +195,9 @@ function showRoundTransition(nextQuestion, total, scores, durationMs) {
   $("roundPlayer2").textContent = names[opp()];
   $("roundScore1").textContent = scores[role];
   $("roundScore2").textContent = scores[opp()];
-  $("roundNextQuestion").textContent = `QUESTION ${nextQuestion} / ${total}`;
+  $("roundNextQuestion").textContent = tiebreaker
+    ? `TIEBREAKER · QUESTION ${nextQuestion} / ${total}`
+    : `QUESTION ${nextQuestion} / ${total}`;
   $("roundTransition").hidden = false;
   const nextAt = Date.now() + durationMs;
   const updateCountdown = () => {
@@ -772,7 +774,7 @@ function handle(m) {
       $("waitingCard").hidden = true;
       $("clock").hidden = true;
       $("laughButton").disabled = true;
-      showRoundTransition(m.nextQuestion, m.total, m.scores, m.durationMs);
+      showRoundTransition(m.nextQuestion, m.total, m.scores, m.durationMs, m.tiebreaker);
       break;
     case "sudden_death":
       startSuddenDeathCountdown(m.durationMs, m.remainingRole);
@@ -806,7 +808,7 @@ function handle(m) {
         correctAnswer: null,
       };
       reviewQuestions.push(currentReviewQuestion);
-      $("rd").textContent = "Q " + (m.round + 1) + "/" + m.total;
+      $("rd").textContent = m.tiebreaker ? "TIEBREAKER" : "Q " + (m.round + 1) + "/" + m.total;
       const questionType = m.t === "m" ? "MC" : "FRQ";
       $("qt").textContent = [m.subject, questionType, m.difficulty].filter(Boolean).join(" - ");
       $("q").textContent = m.text;

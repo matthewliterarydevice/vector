@@ -10,6 +10,7 @@ const {
   questionResolved,
   advanceQuestion,
   raceComplete,
+  shouldPlayTiebreaker,
   matchWinner,
 } = require("../match-race");
 
@@ -97,4 +98,19 @@ test("the match completes only after both players finish all questions", () => {
   assert.equal(state.finishedAt.host, 5000);
   assert.equal(state.finishedAt.guest, 6000);
   assert.equal(raceComplete(state, 5), true);
+});
+
+test("a tiebreaker is only needed when both players finish tied", () => {
+  const state = createRaceState();
+  state.progress = { host: 5, guest: 5 };
+  state.scores = { host: 3, guest: 3 };
+
+  assert.equal(shouldPlayTiebreaker(state, 5, true), true);
+  assert.equal(shouldPlayTiebreaker(state, 5, false), false);
+
+  state.scores.guest = 2;
+  assert.equal(shouldPlayTiebreaker(state, 5, true), false);
+  state.progress.guest = 4;
+  state.scores.guest = 3;
+  assert.equal(shouldPlayTiebreaker(state, 5, true), false);
 });

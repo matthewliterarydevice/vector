@@ -16,8 +16,6 @@ test("question time limits increase by difficulty tier", () => {
   assert.throws(() => getQuestionTimeLimit("unknown"), /Unknown question difficulty/);
 });
 
-test("grace period is capped by the remaining question deadline", () => {
-  assert.equal(getGracePeriodMs(30000, 10000), 15000);
-  assert.equal(getGracePeriodMs(10500, 10000), 500);
-  assert.equal(getGracePeriodMs(9000, 10000), 0);
+test("a correct opponent answer grants the full grace period", () => {
+  assert.equal(getGracePeriodMs(), 15000);
 });

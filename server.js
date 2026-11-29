@@ -23,6 +23,7 @@ const {
   questionResolved,
   advanceQuestion,
   raceComplete,
+  shouldPlayTiebreaker,
   matchWinner,
 } = require("./match-race");
 const { getGracePeriodMs, getQuestionTimeLimit } = require("./question-timing");
@@ -919,7 +920,7 @@ const frqVariants = {
 // Question templates (templates/*.js): adds randomized questions to the bank and makes every question eligible.
 attachTemplates({ bank, mcVariants, frqVariants });
 
-const { pick } = createQuestionSelector({
+const questionSelector = createQuestionSelector({
   bank,
   modeLevels: MODE_LEVELS,
   mcVariants,
@@ -1018,6 +1019,16 @@ function resolveQuestion(r, questionIndex) {
   r.graceEndsAt = null;
 
   advanceQuestion(r.race, r.total, Date.now() - r.startedAt);
+  if (shouldPlayTiebreaker(r.race, r.total, r.tiebreakerItem !== null)) {
+    clearTimeout(r.suddenDeathTimer);
+    r.suddenDeathTimer = null;
+    r.items.push(r.tiebreakerItem);
+    r.questionHistory.push(createQuestionHistoryEntry(r.tiebreakerItem, entry(r.tiebreakerItem)));
+    r.tiebreakerItem = null;
+    r.tiebreakerActive = true;
+    r.total++;
+    r.race.finishedAt = { host: null, guest: null };
+  }
   sendProgress(r);
   if (raceComplete(r.race, r.total)) {
     void endMatch(r);
@@ -1030,6 +1041,7 @@ function resolveQuestion(r, questionIndex) {
     total: r.total,
     scores: { ...r.race.scores },
     durationMs: BETWEEN_QUESTIONS_MS,
+    tiebreaker: r.tiebreakerActive,
   });
   r.breakTimer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "break") return;
@@ -1049,14 +1061,11 @@ function lockPendingPlayers(r, questionIndex) {
 }
 
 function startGracePeriod(r, questionIndex) {
-  const graceMs = getGracePeriodMs(r.questionDeadlineAt);
+  const graceMs = getGracePeriodMs();
+  clearTimeout(r.questionTimer);
+  r.questionTimer = null;
   r.graceEndsAt = Date.now() + graceMs;
   sendRoundState(r);
-  if (graceMs === 0) {
-    lockPendingPlayers(r, questionIndex);
-    resolveQuestion(r, questionIndex);
-    return;
-  }
   r.graceTimer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "q" ||
         r.questionIndex !== questionIndex || questionResolved(r.race)) return;
@@ -1109,6 +1118,7 @@ function sendQuestion(r) {
       subject: bank.units[r.units], difficulty: bank.difficulties[b.diff],
       durationMs, deadlineAt: r.questionDeadlineAt,
       remainingMs: Math.max(0, r.questionDeadlineAt - Date.now()),
+      tiebreaker: r.tiebreakerActive && round === r.baseTotal,
       ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
     });
   }
@@ -1284,9 +1294,15 @@ function newCode() {
 }
 
 function makeRoom(units, mode, host, guest = null, replayItems = null) {
+  const { pick, pickTiebreaker } = questionSelector;
   const items = replayItems || pick(units, mode).map(instantiateQuestion);
+  const candidate = replayItems ? null : pickTiebreaker(units, mode, items);
+  const tiebreakerItem = candidate ? instantiateQuestion(candidate) : null;
   const r = {
     code: newCode(), units, mode, items, total: items.length, phase: guest ? "q" : "lobby",
+    baseTotal: items.length,
+    tiebreakerItem,
+    tiebreakerActive: false,
     bot: Boolean(guest && guest.isBot), botDifficulty: guest && guest.difficulty,
     ghost: Boolean(guest && guest.isGhost),
     race: createRaceState(),

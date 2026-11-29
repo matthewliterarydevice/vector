@@ -66,7 +66,25 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
     ];
   }
 
-  return { pick };
+  function pickTiebreaker(units, mode, selected) {
+    const levels = modeLevels[mode];
+    if (!levels) throw new Error(`Unknown game mode: ${mode}`);
+    const used = new Set(selected.map(questionKey));
+    const pool = [
+      ...candidates("m", units, levels, used),
+      ...candidates("f", units, levels, used),
+    ];
+    const dynamicPool = pool.filter(item => variants[item.t][item.i]);
+    const staticPool = pool.filter(item => !variants[item.t][item.i]);
+    return [
+      ...weightedCandidates(dynamicPool, levels),
+      ...weightedCandidates(staticPool, levels),
+    ]
+      .filter(item => !used.has(questionKey(item)))
+      .map(({ t, i }) => ({ t, i }))[0] || null;
+  }
+
+  return { pick, pickTiebreaker };
 }
 
 module.exports = { createQuestionSelector, questionKey };
