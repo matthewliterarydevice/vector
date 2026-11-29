@@ -2,7 +2,7 @@ import { createAuthClient } from "@neon/auth";
 
 const $ = id => document.getElementById(id);
 
-const difficultyLabels = { e: "Easy", h: "Hard", a: "AP exam" };
+const difficultyLabels = { e: "Easy", h: "Hard", a: "Hard" };
 
 function answerText(question, value) {
   if (value == null) return "No answer submitted";

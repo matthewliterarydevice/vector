@@ -35,6 +35,7 @@ function selectGhostMatch(history, random = Math.random) {
     match,
     questions: match.questions.map(question => ({
       ...question,
+      difficulty: question.difficulty === "a" ? "h" : question.difficulty,
       choices: Array.isArray(question.choices) ? question.choices.slice() : [],
     })),
   };

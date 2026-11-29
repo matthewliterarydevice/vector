@@ -53,7 +53,7 @@ Players are marked right when they are within `tol` of the answer, so extra deci
 | `type` | `"mc"` or `"frq"` |
 | `id` | unique name, e.g. `"E-spring-launch"` (shown in test errors and by the preview tool) |
 | `unit` | `K F E P R O C W S` (Kinematics, Forces, Energy, Momentum, Rotation, Oscillations, Circuits, Waves/fluids, Electrostatics) |
-| `diff` | `"e"` easy, `"h"` hard, `"a"` AP-level. Casual mode uses e+h, ranked uses h+a |
+| `diff` | `"e"` easy, `"h"` hard. Every quiz selects two Easy and three Hard questions |
 | `gen(r)` | returns the random numbers as an object. `r.int(min, max, step)`, `r.pick(list)`, `r.dec(min, max, places)`, `r.chance()`, `r.shuffle(list)` |
 | `ok(p)` | optional. Return false to throw the draw away and re-roll |
 | `example` | optional. A known-good set of numbers; the tests check it builds |

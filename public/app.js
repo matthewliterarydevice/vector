@@ -317,7 +317,7 @@ function renderDirectoryPlayer(player) {
   link.href = `/profile/${encodeURIComponent(player.username)}`;
   link.textContent = player.username;
   const stats = document.createElement("span");
-  stats.textContent = `${player.stats.games} casual games · ${player.stats.wins} win${player.stats.wins === 1 ? "" : "s"}` +
+  stats.textContent = `${player.stats.games} games · ${player.stats.wins} win${player.stats.wins === 1 ? "" : "s"}` +
     (player.stats.rankedGames ? ` · ${player.stats.rating} Elo` : " · unranked");
   details.append(link, stats);
   identity.append(avatar, details);

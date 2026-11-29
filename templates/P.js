@@ -49,13 +49,13 @@ module.exports = [
     correct: "the first ball is at rest and the second moves with the first ball’s original velocity",
     wrong: ["both balls move forward at half the original speed", "the first ball rebounds and the second moves forward more slowly", "the balls stick together and move at half the original speed"] },
 
-  { type: "mc", id: "P-bat-force", unit: "P", diff: "a",
+  { type: "mc", id: "P-bat-force", unit: "P", diff: "h",
     gen: r => ({ m: r.pick([0.1, 0.15, 0.2, 0.25, 0.5]), v: r.pick([20, 30, 40, 50]), t: r.pick([2, 4, 5, 8, 10]) }),
     ok: p => isInt(p.m * 2 * p.v / (p.t / 1000)), example: { m: 0.15, v: 40, t: 5 },
     text: p => `A ${f2(p.m)} kg ball moving at +${p.v} m/s is struck by a bat and leaves at −${p.v} m/s. The contact lasts ${f1(p.t)} ms. The magnitude of the average force on the ball is:`,
     answer: p => p.m * 2 * p.v / (p.t / 1000), wrong: p => [p.m * p.v / (p.t / 1000), 4 * p.m * p.v / (p.t / 1000), 2 * p.m * p.v], suffix: "N" },
 
-  { type: "mc", id: "P-center-of-mass", unit: "P", diff: "a",
+  { type: "mc", id: "P-center-of-mass", unit: "P", diff: "h",
     gen: r => ({ m1: r.pick([1, 2]), m2: r.pick([2, 3, 4, 5]), d: r.pick([2, 3, 4, 5, 6, 8]) }),
     ok: p => p.m2 > p.m1 && dp(p.m2 * p.d / (p.m1 + p.m2), 2), example: { m1: 1, m2: 3, d: 4 },
     text: p => `A ${f1(p.m1)} kg mass is at x = 0 and a ${f1(p.m2)} kg mass is at x = ${f1(p.d)} m. The center of mass of the pair is at x =`,
@@ -85,7 +85,7 @@ module.exports = [
     text: p => `A ${f2(p.m)} kg ball hits the floor at ${f1(p.v1)} m/s and rebounds at ${f1(p.v2)} m/s. The contact lasts ${p.t.toFixed(3)} s. What is the magnitude of the average force of the floor on the ball? (Ignore gravity during the contact.)`,
     answer: p => p.m * (p.v1 + p.v2) / p.t },
 
-  { type: "frq", id: "P-elastic-target-speed", unit: "P", diff: "a", label: "m/s",
+  { type: "frq", id: "P-elastic-target-speed", unit: "P", diff: "h", label: "m/s",
     gen: r => ({ m1: r.pick([2, 3, 4, 5, 6]), m2: r.pick([1, 2, 3]), v: r.pick([3, 4, 5, 6, 8]) }),
     ok: p => dp(2 * p.m1 * p.v / (p.m1 + p.m2), 2), example: { m1: 3, m2: 1, v: 4 },
     text: p => `A ${f1(p.m1)} kg block moving at ${f1(p.v)} m/s collides head-on and elastically with a ${f1(p.m2)} kg block initially at rest. What is the ${f1(p.m2)} kg block’s speed after the collision?`,
@@ -132,20 +132,29 @@ module.exports = [
     text: p => `A stationary ${n(p.m1 + p.m2)} kg object explodes into a ${n(p.m1)} kg piece and a ${n(p.m2)} kg piece. The ${n(p.m1)} kg piece moves at ${p.v1} m/s. What is the speed of the ${n(p.m2)} kg piece?`,
     answer: p => p.m1 * p.v1 / p.m2 },
 
-  { type: "frq", id: "P-stick-then-slide", unit: "P", diff: "a", label: "m",
+  { type: "frq", id: "P-stick-then-slide", unit: "P", diff: "h", label: "m",
     gen: r => ({ m1: r.pick([1, 2, 3, 4]), m2: r.pick([1, 2, 3, 4]), v: r.pick([4, 6, 8, 10, 12]), mu: r.pick([0.2, 0.25, 0.4, 0.5]) }),
     ok: p => dp((p.m1 * p.v / (p.m1 + p.m2)) ** 2 / (20 * p.mu), 2),
     text: p => `A ${n(p.m1)} kg block moving at ${p.v} m/s collides with and sticks to a stationary ${n(p.m2)} kg block on a rough floor (μk = ${f2(p.mu)}, g = 10 m/s²). How far do the stuck-together blocks slide before stopping?`,
     answer: p => (p.m1 * p.v / (p.m1 + p.m2)) ** 2 / (20 * p.mu) },
 
-  { type: "frq", id: "P-two-dimensional-stick", unit: "P", diff: "a", label: "m/s",
+  { type: "frq", id: "P-two-dimensional-stick", unit: "P", diff: "h", label: "m/s",
     gen: r => { const [a, b] = r.pick([[3, 4], [6, 8], [5, 12], [9, 12], [8, 15]]); return { m: r.pick([1, 2, 3]), a, b }; },
     text: p => `Two identical ${n(p.m)} kg carts collide and stick together. Just before the collision one moves east at ${p.a} m/s and the other moves north at ${p.b} m/s. What is the speed of the combined carts just after the collision?`,
     answer: p => Math.sqrt(p.a * p.a + p.b * p.b) / 2 },
 
-  { type: "frq", id: "P-skaters-separation", unit: "P", diff: "a", label: "m",
+  { type: "frq", id: "P-skaters-separation", unit: "P", diff: "h", label: "m",
     gen: r => ({ m1: r.pick([40, 50, 60, 80]), m2: r.pick([40, 60, 80, 100]), v1: r.pick([1, 1.5, 2, 3]), t: r.pick([2, 3, 4, 5]) }),
     ok: p => p.m1 !== p.m2 && dp((p.v1 + p.m1 * p.v1 / p.m2) * p.t, 2),
     text: p => `Two skaters, ${p.m1} kg and ${p.m2} kg, stand at rest on frictionless ice and push off each other. The ${p.m1} kg skater glides away at ${n(p.v1)} m/s. How far apart are the skaters ${p.t} s after the push?`,
     answer: p => (p.v1 + p.m1 * p.v1 / p.m2) * p.t },
+
+  { type: "frq", id: "P-solve-initial-velocity-from-impulse", unit: "P", diff: "h", label: "m/s",
+    gen: r => {
+      const m = r.pick([1, 2, 3, 4]), vi = r.pick([2, 3, 4, 5]), J = r.pick([4, 6, 8, 10, 12]);
+      return { m, vi, J, vf: vi + J / m };
+    },
+    example: { m: 2, vi: 3, J: 8, vf: 7 },
+    text: p => `From J = m(vf − vi), find the initial velocity vi if a ${p.m} kg object ends at ${n(p.vf)} m/s after receiving an ${p.J} N·s impulse in its direction of motion.`,
+    answer: p => p.vf - p.J / p.m },
 ];

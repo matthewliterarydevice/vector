@@ -31,14 +31,14 @@ module.exports = [
     correct: p => `${sci(9000 * p.Q / (p.r * p.r))} N/C`,
     wrong: p => { const E = 9000 * p.Q / (p.r * p.r); return [`${sci(E * p.r)} N/C`, `${sci(E * p.r * p.r)} N/C`, `${sci(E * p.r * 1e-6)} N/C`]; } },
 
-  { type: "mc", id: "S-force-on-charge", unit: "S", diff: "a",
+  { type: "mc", id: "S-force-on-charge", unit: "S", diff: "h",
     gen: r => ({ q: r.pick([1, 2, 3, 4, 5, 6]), E: r.pick([200, 250, 400, 500, 600, 800]) }),
     ok: p => sciExact(p.q * 1e-6 * p.E), example: { q: 3, E: 500 },
     text: p => `A ${f1(p.q)} μC charge is placed in a uniform electric field of ${p.E} N/C. The force on the charge is:`,
     correct: p => `${sci(p.q * 1e-6 * p.E)} N`,
     wrong: p => { const F = p.q * 1e-6 * p.E; return [`${sci(F * 1e-3)} N`, `${sci(p.E / (p.q * 1e-6))} N`, `${sci(F * 1e3)} N`]; } },
 
-  { type: "mc", id: "S-field-null-point", unit: "S", diff: "a",
+  { type: "mc", id: "S-field-null-point", unit: "S", diff: "h",
     gen: NULL_POINT, example: { k: 2, u: 1, q2: 1, q1: 4, d: 3, x: 2 },
     text: p => `Two point charges, +${f1(p.q1)} μC and +${f1(p.q2)} μC, are ${f1(p.d)} m apart. Along the line between them, where is the net electric field zero?`,
     correct: p => `${f1(p.x)} m from the +${f1(p.q1)} μC charge`,
@@ -62,12 +62,12 @@ module.exports = [
     text: p => `A ${f1(p.q)} μC charge is placed in a uniform electric field of ${p.E} N/C. What is the magnitude of the force on it, in newtons?`,
     answer: p => p.q * 1e-6 * p.E },
 
-  { type: "frq", id: "S-null-point-frq", unit: "S", diff: "a", label: "m",
+  { type: "frq", id: "S-null-point-frq", unit: "S", diff: "h", label: "m",
     gen: NULL_POINT, example: { k: 2, u: 1, q2: 1, q1: 4, d: 3, x: 2 },
     text: p => `Two charges, +${f1(p.q1)} μC and +${f1(p.q2)} μC, are ${f1(p.d)} m apart. Along the line between them, at what distance from the +${f1(p.q1)} μC charge is the net electric field zero?`,
     answer: p => p.x },
 
-  { type: "frq", id: "S-coulomb-distance-frq", unit: "S", diff: "a", label: "m",
+  { type: "frq", id: "S-coulomb-distance-frq", unit: "S", diff: "h", label: "m",
     gen: r => {
       const q = r.pick([1, 2, 3]), rr = r.pick([0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
       return { q, r: rr, F: rnd(9e-3 * q * q / (rr * rr)) };
@@ -118,20 +118,26 @@ module.exports = [
     text: p => `A ${p.m.toFixed(3)} kg ball carrying ${f1(p.q)} μC of charge hovers motionless in a uniform vertical electric field (g = 10 m/s²). What is the magnitude of the field?`,
     answer: p => 10 * p.m / (p.q * 1e-6) },
 
-  { type: "frq", id: "S-share-then-force", unit: "S", diff: "a", label: "N",
+  { type: "frq", id: "S-share-then-force", unit: "S", diff: "h", label: "N",
     gen: r => ({ q1: r.pick([2, 4, 6, 8]), q2: r.pick([0, 2, 4, 10]), d: r.pick([0.3, 0.5, 1]) }),
     ok: p => dp(9e-3 * ((p.q1 + p.q2) / 2) ** 2 / (p.d * p.d), 3),
     text: p => `Two identical conducting spheres carry ${p.q1} μC and ${p.q2} μC. They are touched together and then placed ${n(p.d)} m apart. What is the magnitude of the electric force between them? (k = 9 × 10⁹ N·m²/C²)`,
     answer: p => 9e-3 * ((p.q1 + p.q2) / 2) ** 2 / (p.d * p.d) },
 
-  { type: "frq", id: "S-midpoint-field", unit: "S", diff: "a", label: "N/C",
+  { type: "frq", id: "S-midpoint-field", unit: "S", diff: "h", label: "N/C",
     gen: r => ({ q1: r.pick([1, 2, 3, 4]), q2: r.pick([1, 2, 3, 4]), d: r.pick([2, 4, 6]) }),
     ok: p => dp(9000 * (p.q1 + p.q2) / (p.d * p.d / 4), 2),
     text: p => `A +${p.q1} μC charge and a −${p.q2} μC charge are ${p.d} m apart. What is the magnitude of the net electric field at the midpoint between them? (k = 9 × 10⁹ N·m²/C²)`,
     answer: p => 9000 * (p.q1 + p.q2) / (p.d * p.d / 4) },
 
-  { type: "frq", id: "S-corner-charge-force", unit: "S", diff: "a", label: "N", tol: 0.03,
+  { type: "frq", id: "S-corner-charge-force", unit: "S", diff: "h", label: "N", tol: 0.03,
     gen: r => ({ q: r.pick([1, 2, 3, 4]), a: r.pick([0.3, 0.6, 1, 1.5]) }),
     text: p => `Three identical +${p.q} μC charges sit at three corners of a square of side ${n(p.a)} m. What is the magnitude of the net electric force on the charge at the corner between the other two? (k = 9 × 10⁹ N·m²/C²)`,
     answer: p => rnd(Math.SQRT2 * 9e-3 * p.q * p.q / (p.a * p.a), 3) },
+
+  { type: "frq", id: "S-solve-charge-from-field", unit: "S", diff: "h", label: "μC",
+    gen: rng => { const q = rng.pick([1, 2, 3, 4, 5]), r = rng.pick([2, 3, 4, 5, 6]); return { q, r, E: 9000 * q / (r * r) }; },
+    example: { q: 2, r: 3, E: 2000 },
+    text: p => `Using E = (9.0 × 10³)q/r², with q in μC, find q if the electric field is ${n(p.E)} N/C at a distance of ${p.r} m.`,
+    answer: p => p.E * p.r * p.r / 9000 },
 ];

@@ -45,13 +45,13 @@ module.exports = [
     text: p => `A ${f1(p.m1)} kg block and a ${f1(p.m2)} kg block touch on a frictionless table. A ${p.F} N horizontal force pushes the ${f1(p.m1)} kg block toward the ${f1(p.m2)} kg block. The force the ${f1(p.m1)} kg block exerts on the ${f1(p.m2)} kg block is:`,
     answer: p => p.m2 * p.a, wrong: p => [p.m1 * p.a, p.F, p.a], suffix: "N" },
 
-  { type: "mc", id: "F-incline-constant-v", unit: "F", diff: "a",
+  { type: "mc", id: "F-incline-constant-v", unit: "F", diff: "h",
     gen: r => ({ deg: r.pick([20, 25, 30, 35, 40, 50]) }), example: { deg: 30 },
     text: p => `A block slides down a ${p.deg}° incline at constant speed. The coefficient of kinetic friction between block and incline is:`,
     answer: p => Math.tan(p.deg * Math.PI / 180),
     wrong: p => [Math.tan(p.deg * Math.PI / 180) / 2, Math.sin(p.deg * Math.PI / 180), Math.cos(p.deg * Math.PI / 180)], fmt: f2 },
 
-  { type: "mc", id: "F-wall-friction", unit: "F", diff: "a",
+  { type: "mc", id: "F-wall-friction", unit: "F", diff: "h",
     gen: r => ({ m: r.pick([1, 2, 3, 4]), N: r.pick([40, 50, 60, 80, 100]), mu: r.pick([0.4, 0.5, 0.6]) }),
     ok: p => p.mu * p.N > 11.5 * p.m && p.N !== 10 * p.m, example: { m: 2, N: 50, mu: 0.5 },
     text: p => `A ${f1(p.m)} kg block is pressed against a vertical wall by a ${p.N} N horizontal force and stays at rest. The coefficient of static friction is ${f2(p.mu)} (g = 10 m/s²). The friction force on the block is:`,
@@ -83,7 +83,7 @@ module.exports = [
     text: p => `A planet has ${p.M === 1 ? "the same mass as Earth" : `${WORD[p.M]} Earth’s mass`} and ${p.R === 1 ? "the same radius as Earth" : `${WORD[p.R]} Earth’s radius`}. If g at Earth’s surface is 10 m/s², what is the free-fall acceleration at the planet’s surface?`,
     answer: p => 10 * p.M / (p.R * p.R) },
 
-  { type: "frq", id: "F-incline-accel", unit: "F", diff: "a", label: "m/s²",
+  { type: "frq", id: "F-incline-accel", unit: "F", diff: "h", label: "m/s²",
     gen: r => ({ m: r.pick([2, 3, 4, 5, 6, 8]), mu: r.pick([0.1, 0.2, 0.25, 0.3, 0.5]), ...r.pick(TRI) }),
     ok: p => 10 * (p.s - p.mu * p.c) > 0.5, example: { m: 5, mu: 0.25, deg: 37, s: 0.6, c: 0.8 },
     text: p => `A ${f1(p.m)} kg block slides down a ${p.deg}° incline with μk = ${f2(p.mu)} (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}, g = 10 m/s²). What is its acceleration down the incline?`,
@@ -127,20 +127,29 @@ module.exports = [
     text: p => `A ${p.m} kg bucket is lifted by a rope with an upward acceleration of ${n(p.a)} m/s² (g = 10 m/s²). What is the tension in the rope?`,
     answer: p => p.m * (10 + p.a) },
 
-  { type: "frq", id: "F-pull-up-incline", unit: "F", diff: "a", label: "N",
+  { type: "frq", id: "F-pull-up-incline", unit: "F", diff: "h", label: "N",
     gen: r => ({ m: r.pick([2, 3, 4, 5, 8]), mu: r.pick([0.1, 0.2, 0.25, 0.5]), ...r.pick(TRI) }),
     text: p => `A ${p.m} kg block is pulled up a ${p.deg}° incline at constant speed by a force parallel to the incline. The coefficient of kinetic friction is ${f2(p.mu)} (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}, g = 10 m/s²). What is the magnitude of the pulling force?`,
     answer: p => 10 * p.m * (p.s + p.mu * p.c) },
 
-  { type: "frq", id: "F-three-blocks", unit: "F", diff: "a", label: "N",
+  { type: "frq", id: "F-three-blocks", unit: "F", diff: "h", label: "N",
     gen: r => ({ m1: r.pick([1, 2, 3, 4]), m2: r.pick([1, 2, 3, 4]), m3: r.pick([1, 2, 3, 4]), F: r.pick([12, 18, 20, 24, 30, 36]) }),
     ok: p => dp(p.m3 * p.F / (p.m1 + p.m2 + p.m3), 2),
     text: p => `Three blocks of ${p.m1} kg, ${p.m2} kg and ${p.m3} kg sit in contact in a row on a frictionless table. A ${p.F} N horizontal force pushes on the ${p.m1} kg block. What force does the ${p.m2} kg block exert on the ${p.m3} kg block?`,
     answer: p => p.m3 * p.F / (p.m1 + p.m2 + p.m3) },
 
-  { type: "frq", id: "F-incline-pulley", unit: "F", diff: "a", label: "m/s²",
+  { type: "frq", id: "F-incline-pulley", unit: "F", diff: "h", label: "m/s²",
     gen: r => ({ m1: r.pick([2, 3, 4, 5, 6]), m2: r.pick([2, 3, 4, 5, 6, 8]) }),
     ok: p => 10 * p.m2 - 5 * p.m1 > 0 && dp((10 * p.m2 - 5 * p.m1) / (p.m1 + p.m2), 2),
     text: p => `A ${p.m1} kg block on a frictionless 30° incline is connected by a light string over a frictionless pulley at the top of the incline to a ${p.m2} kg block hanging vertically (g = 10 m/s², sin 30° = 0.50). What is the acceleration of the blocks?`,
     answer: p => (10 * p.m2 - 5 * p.m1) / (p.m1 + p.m2) },
+
+  { type: "frq", id: "F-solve-mass-from-friction-equation", unit: "F", diff: "h", label: "kg",
+    gen: r => {
+      const m = r.pick([5, 10, 15, 20]), mu = r.pick([0.1, 0.2, 0.3]), a = r.pick([1, 2, 3]);
+      return { m, mu, a, F: m * (a + 10 * mu) };
+    },
+    example: { m: 10, mu: 0.2, a: 2, F: 40 },
+    text: p => `Using Fₐₚₚ − μₖmg = ma with g = 10 m/s², solve for m if Fₐₚₚ = ${p.F} N, μₖ = ${f1(p.mu)}, and a = ${f1(p.a)} m/s².`,
+    answer: p => p.F / (p.a + 10 * p.mu) },
 ];

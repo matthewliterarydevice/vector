@@ -38,14 +38,14 @@ module.exports = [
     correct: p => ({ 2: "doubles", 3: "triples" })[p.f],
     wrong: p => ({ 2: ["quadruples", "is unchanged", "is cut in half"], 3: ["increases by a factor of 9", "is unchanged", "is reduced to one-third"] })[p.f] },
 
-  { type: "mc", id: "O-ke-at-half-amplitude", unit: "O", diff: "a",
+  { type: "mc", id: "O-ke-at-half-amplitude", unit: "O", diff: "h",
     gen: r => ({ m: r.pick([0.1, 0.2, 0.25, 0.5]), k: r.pick([40, 80, 100, 200]), A: r.pick([0.05, 0.1, 0.2]) }),
     ok: p => dp(0.375 * p.k * p.A * p.A, 3), example: { m: 0.2, k: 80, A: 0.1 },
     text: p => `A ${f2(p.m)} kg mass on a spring with k = ${p.k} N/m oscillates with amplitude ${f2(p.A)} m. When its displacement is ${(p.A / 2).toFixed(3)} m, its kinetic energy is:`,
     answer: p => 0.375 * p.k * p.A * p.A,
     wrong: p => [0.125 * p.k * p.A * p.A, 0.5 * p.k * p.A * p.A, 0.25 * p.k * p.A * p.A], suffix: "J" },
 
-  { type: "mc", id: "O-vertical-spring-period", unit: "O", diff: "a",
+  { type: "mc", id: "O-vertical-spring-period", unit: "O", diff: "h",
     gen: r => ({ s: r.pick([0.1, 0.4, 0.9, 1.6]) }), example: { s: 0.4 },
     text: p => `A mass hangs at rest from a vertical spring, stretching it ${f2(p.s)} m (g = 10 m/s²). If it is pulled down slightly and released, its period is closest to (use π = 3.14):`,
     answer: p => 6.28 * Math.sqrt(p.s / 10), wrong: p => [3.14 * Math.sqrt(p.s / 10), 12.56 * Math.sqrt(p.s / 10), p.s], fmt: f2, suffix: "s" },
@@ -71,7 +71,7 @@ module.exports = [
     text: p => `A mass–spring system oscillates with amplitude ${f2(p.A)} m and angular frequency ${p.w} rad/s. What is its maximum speed?`,
     answer: p => p.A * p.w },
 
-  { type: "frq", id: "O-max-acceleration", unit: "O", diff: "a", label: "m/s²",
+  { type: "frq", id: "O-max-acceleration", unit: "O", diff: "h", label: "m/s²",
     gen: r => ({ m: r.pick([0.25, 0.5, 1, 2]), k: r.pick([20, 25, 40, 50, 100]), A: r.pick([0.05, 0.1, 0.2, 0.25]) }),
     ok: p => dp(p.k * p.A / p.m, 2), example: { m: 0.5, k: 50, A: 0.2 },
     text: p => `A ${f2(p.m)} kg mass on a spring (k = ${p.k} N/m) oscillates with amplitude ${f2(p.A)} m. What is the magnitude of its maximum acceleration?`,
@@ -114,7 +114,7 @@ module.exports = [
     text: p => `A simple pendulum swings with a frequency of ${n(p.f0)} Hz. Its length is cut to one-${p.k === 4 ? "quarter" : "ninth"} of the original length. What is its new frequency?`,
     answer: p => p.f0 * Math.sqrt(p.k) },
 
-  { type: "frq", id: "O-speed-at-position", unit: "O", diff: "a", label: "m/s",
+  { type: "frq", id: "O-speed-at-position", unit: "O", diff: "h", label: "m/s",
     gen: r => {
       const [A, x, y] = r.pick([[0.1, 0.06, 0.08], [0.05, 0.03, 0.04], [0.2, 0.12, 0.16], [0.25, 0.15, 0.2]]);
       const w = r.pick([5, 10, 20]), m = r.pick([0.25, 0.5, 1, 2]);
@@ -124,14 +124,23 @@ module.exports = [
     text: p => `A ${n(p.m)} kg mass on a spring (k = ${n(p.k)} N/m) oscillates with amplitude ${f2(p.A)} m. What is its speed when it is ${f2(p.x)} m from the equilibrium position?`,
     answer: p => p.w * p.y },
 
-  { type: "frq", id: "O-vertical-max-spring-force", unit: "O", diff: "a", label: "N",
+  { type: "frq", id: "O-vertical-max-spring-force", unit: "O", diff: "h", label: "N",
     gen: r => ({ m: r.pick([0.5, 1, 2]), k: r.pick([50, 100, 200]), A: r.pick([0.02, 0.05, 0.1]) }),
     text: p => `A ${n(p.m)} kg mass hangs at rest from a vertical spring with k = ${p.k} N/m. It is pulled down an additional ${f2(p.A)} m and released. What is the maximum force the spring exerts on the mass? (g = 10 m/s²)`,
     answer: p => 10 * p.m + p.k * p.A },
 
-  { type: "frq", id: "O-max-accel-from-speed", unit: "O", diff: "a", label: "m/s²",
+  { type: "frq", id: "O-max-accel-from-speed", unit: "O", diff: "h", label: "m/s²",
     gen: r => ({ v: r.pick([1, 2, 3, 4]), A: r.pick([0.1, 0.2, 0.25, 0.5]) }),
     ok: p => dp(p.v * p.v / p.A, 2),
     text: p => `A mass in simple harmonic motion has an amplitude of ${f2(p.A)} m and a maximum speed of ${n(p.v)} m/s. What is its maximum acceleration?`,
     answer: p => p.v * p.v / p.A },
+
+  { type: "frq", id: "O-solve-spring-constant-from-period", unit: "O", diff: "h", label: "N/m",
+    gen: r => {
+      const m = r.pick([0.5, 1, 2]), k = r.pick([50, 100, 200]);
+      return { m, k, T: 6.28 * Math.sqrt(m / k) };
+    },
+    example: { m: 0.5, k: 50, T: 0.628 },
+    text: p => `Rearrange T = 2π√(m/k) to find k for a ${n(p.m)} kg mass with period ${f3(p.T)} s (use π = 3.14).`,
+    answer: p => 4 * 3.14 * 3.14 * p.m / (p.T * p.T) },
 ];

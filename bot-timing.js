@@ -5,7 +5,6 @@ const BOT_DIFFICULTIES = {
     delays: {
       e: { min: 6000, max: 6000 },
       h: { min: 8000, max: 8000 },
-      a: { min: 10000, max: 10000 },
     },
   },
   medium: {
@@ -14,7 +13,6 @@ const BOT_DIFFICULTIES = {
     delays: {
       e: { min: 4000, max: 4000 },
       h: { min: 6000, max: 6000 },
-      a: { min: 8000, max: 8000 },
     },
   },
   hard: {
@@ -23,7 +21,6 @@ const BOT_DIFFICULTIES = {
     delays: {
       e: { min: 2000, max: 2000 },
       h: { min: 4000, max: 4000 },
-      a: { min: 6000, max: 6000 },
     },
   },
 };

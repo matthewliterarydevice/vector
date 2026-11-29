@@ -43,13 +43,13 @@ module.exports = [
     correct: p => ({ 30: "(√3/2)v", 45: "v/√2", 60: "v/2" })[p.deg],
     wrong: p => (p.deg === 60 ? ["zero", "v", "v/√2"] : ["zero", "v", "v/2"]) },
 
-  { type: "mc", id: "K-catch-up", unit: "K", diff: "a",
+  { type: "mc", id: "K-catch-up", unit: "K", diff: "h",
     gen: r => ({ a: r.pick([1, 2, 3, 4, 5]), v: r.pick([10, 15, 20, 24, 30]) }),
     ok: p => isInt(2 * p.v / p.a) && 2 * p.v / p.a <= 40, example: { a: 2, v: 20 },
     text: p => `At t = 0, car A passes a point moving at a constant ${p.v} m/s. At that instant car B starts from rest at the same point and accelerates at a constant ${f1(p.a)} m/s². At what time does B catch A?`,
     answer: p => 2 * p.v / p.a, wrong: p => [p.v / p.a, p.v / (2 * p.a), 4 * p.v / p.a], suffix: "s" },
 
-  { type: "mc", id: "K-reversal-distance", unit: "K", diff: "a",
+  { type: "mc", id: "K-reversal-distance", unit: "K", diff: "h",
     gen: r => {
       const a = r.pick([1, 2, 2.5, 4]), v1 = r.pick([4, 5, 6, 8, 10, 12]), tau = r.pick([1, 2]);
       return { a, v1, tau, ts: v1 / a, v2: a * tau, T: v1 / a + tau };
@@ -84,7 +84,7 @@ module.exports = [
     text: p => `A plane flying horizontally at ${p.vx} m/s at an altitude of ${5 * p.t * p.t} m releases a package (g = 10 m/s², no air resistance). How far horizontally from the release point does the package land?`,
     answer: p => p.vx * p.t },
 
-  { type: "frq", id: "K-kick-range", unit: "K", diff: "a", label: "m",
+  { type: "frq", id: "K-kick-range", unit: "K", diff: "h", label: "m",
     gen: r => ({ v0: r.pick([10, 15, 20, 25, 30]), ...r.pick(TRI) }), example: { v0: 20, deg: 37, s: 0.6, c: 0.8 },
     text: p => `A ball is kicked from level ground at ${p.v0} m/s at ${p.deg}° above the horizontal (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}, g = 10 m/s²). How far does it travel horizontally before landing?`,
     answer: p => p.v0 * p.c * (2 * p.v0 * p.s / 10) },
@@ -134,12 +134,12 @@ module.exports = [
     text: p => `Two cars start ${(p.v1 + p.v2) * p.t} m apart on a straight road and drive toward each other at ${p.v1} m/s and ${p.v2} m/s. How long until they meet?`,
     answer: p => p.t },
 
-  { type: "frq", id: "K-max-height-angle", unit: "K", diff: "a", label: "m",
+  { type: "frq", id: "K-max-height-angle", unit: "K", diff: "h", label: "m",
     gen: r => ({ v0: r.pick([10, 15, 20, 25, 30]), ...r.pick(TRI) }),
     text: p => `A ball is launched from level ground at ${p.v0} m/s at ${p.deg}° above the horizontal (sin ${p.deg}° = ${f2(p.s)}, g = 10 m/s²). What maximum height above the ground does it reach?`,
     answer: p => (p.v0 * p.s) ** 2 / 20 },
 
-  { type: "frq", id: "K-speed-at-height", unit: "K", diff: "a", label: "m/s",
+  { type: "frq", id: "K-speed-at-height", unit: "K", diff: "h", label: "m/s",
     gen: r => {
       const v0 = r.pick([15, 20, 25, 30]), v = r.pick([5, 10, 15, 20]);
       return { v0, v, h: rnd((v0 * v0 - v * v) / 20, 4) };
@@ -148,38 +148,38 @@ module.exports = [
     text: p => `A ball is thrown straight up at ${p.v0} m/s (g = 10 m/s², no air resistance). What is its speed when it is ${n(p.h)} m above the launch point?`,
     answer: p => p.v },
 
-  { type: "frq", id: "K-accelerate-then-brake", unit: "K", diff: "a", label: "m",
+  { type: "frq", id: "K-accelerate-then-brake", unit: "K", diff: "h", label: "m",
     gen: r => ({ a1: r.pick([1, 2, 3, 4]), t1: r.pick([4, 5, 6, 8, 10]), a2: r.pick([2, 4, 5]) }),
     ok: p => dp(0.5 * p.a1 * p.t1 ** 2 + (p.a1 * p.t1) ** 2 / (2 * p.a2), 1),
     text: p => `A car starts from rest and accelerates uniformly at ${n(p.a1)} m/s² for ${p.t1} s. The driver then brakes with a constant deceleration of ${n(p.a2)} m/s² until the car stops. What total distance does the car travel?`,
     answer: p => 0.5 * p.a1 * p.t1 ** 2 + (p.a1 * p.t1) ** 2 / (2 * p.a2) },
 
   // ------------------------------------------------------------------ river and airplane vector addition
-  { type: "frq", id: "K-river-direct-drift", unit: "K", diff: "a", label: "m",
+  { type: "frq", id: "K-river-direct-drift", unit: "K", diff: "h", label: "m",
     gen: r => ({ v: r.pick([5, 6, 8, 10]), current: r.pick([1, 1.5, 2, 2.5, 3]), width: r.pick([100, 150, 200, 250]) }),
     example: { v: 8, current: 2, width: 160 },
     text: p => `A boat moves at ${f1(p.v)} m/s relative to the water and points straight across a ${p.width} m wide river. The river flows downstream at ${f1(p.current)} m/s. How far downstream does the boat land?`,
     answer: p => p.current * p.width / p.v },
 
-  { type: "frq", id: "K-river-direct-track-angle", unit: "K", diff: "a", label: "°",
+  { type: "frq", id: "K-river-direct-track-angle", unit: "K", diff: "h", label: "°",
     gen: r => ({ v: r.pick([5, 6, 8, 10]), current: r.pick([1, 1.5, 2, 2.5, 3]) }),
     example: { v: 8, current: 2 },
     text: p => `A boat points straight across a river at ${f1(p.v)} m/s relative to the water while the river flows downstream at ${f1(p.current)} m/s. At what angle downstream from straight across does the boat actually move?`,
     answer: p => Math.atan2(p.current, p.v) * 180 / Math.PI },
 
-  { type: "frq", id: "K-river-straight-crossing-angle", unit: "K", diff: "a", label: "°",
+  { type: "frq", id: "K-river-straight-crossing-angle", unit: "K", diff: "h", label: "°",
     gen: r => ({ v: r.pick([8, 10, 12, 15]), current: r.pick([3, 4, 5, 6]) }),
     example: { v: 10, current: 6 },
     text: p => `A river flows downstream at ${f1(p.current)} m/s, and a boat moves at ${p.v} m/s relative to the water. At what angle upstream from straight across must the boat point to travel straight across?`,
     answer: p => Math.asin(p.current / p.v) * 180 / Math.PI },
 
-  { type: "frq", id: "K-river-compensated-cross-time", unit: "K", diff: "a", label: "s",
+  { type: "frq", id: "K-river-compensated-cross-time", unit: "K", diff: "h", label: "s",
     gen: r => ({ v: r.pick([8, 10, 12, 15]), current: r.pick([3, 4, 5, 6]), width: r.pick([120, 180, 240, 300]) }),
     example: { v: 10, current: 6, width: 240 },
     text: p => `A ${p.width} m wide river flows downstream at ${f1(p.current)} m/s. A boat moves at ${p.v} m/s relative to the water and is aimed upstream just enough to travel straight across. How long does the crossing take?`,
     answer: p => p.width / Math.sqrt(p.v * p.v - p.current * p.current) },
 
-  { type: "frq", id: "K-river-angled-drift", unit: "K", diff: "a", label: "m",
+  { type: "frq", id: "K-river-angled-drift", unit: "K", diff: "h", label: "m",
     gen: r => {
       const v = r.pick([8, 10, 12]);
       const current = r.pick(({ 8: [6, 7], 10: [7, 8, 9], 12: [8, 9, 10] })[v]);
@@ -189,33 +189,42 @@ module.exports = [
     text: p => `A boat moves at ${p.v} m/s relative to the water and points ${p.deg}° upstream from straight across a ${p.width} m wide river. The current is ${p.current} m/s downstream (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}). How far downstream does it land?`,
     answer: p => (p.current - p.v * p.s) * p.width / (p.v * p.c) },
 
-  { type: "frq", id: "K-plane-wind-crosswind-track", unit: "K", diff: "a", label: "°",
+  { type: "frq", id: "K-plane-wind-crosswind-track", unit: "K", diff: "h", label: "°",
     gen: r => ({ air: r.pick([120, 160, 200, 240]), wind: r.pick([20, 30, 40, 50]) }),
     example: { air: 200, wind: 40 },
     text: p => `An airplane points due north with an airspeed of ${p.air} m/s while a wind blows ${p.wind} m/s due east. At what angle east of north is its ground track?`,
     answer: p => Math.atan2(p.wind, p.air) * 180 / Math.PI },
 
-  { type: "frq", id: "K-plane-wind-crosswind-speed", unit: "K", diff: "a", label: "m/s",
+  { type: "frq", id: "K-plane-wind-crosswind-speed", unit: "K", diff: "h", label: "m/s",
     gen: r => ({ air: r.pick([120, 150, 180, 200]), wind: r.pick([20, 30, 40, 50]) }),
     example: { air: 150, wind: 40 },
     text: p => `An airplane points due north at ${p.air} m/s through the air while a ${p.wind} m/s wind blows due east. What is the airplane's ground speed?`,
     answer: p => Math.sqrt(p.air * p.air + p.wind * p.wind) },
 
-  { type: "frq", id: "K-plane-wind-corrected-heading", unit: "K", diff: "a", label: "°",
+  { type: "frq", id: "K-plane-wind-corrected-heading", unit: "K", diff: "h", label: "°",
     gen: r => ({ air: r.pick([200, 250, 300]), wind: r.pick([30, 40, 50, 60]) }),
     example: { air: 250, wind: 50 },
     text: p => `An airplane must travel due north while a ${p.wind} m/s wind blows due east. If its airspeed is ${p.air} m/s, how many degrees west of north should it head?`,
     answer: p => Math.asin(p.wind / p.air) * 180 / Math.PI },
 
-  { type: "frq", id: "K-plane-wind-head-crosswind-track", unit: "K", diff: "a", label: "°",
+  { type: "frq", id: "K-plane-wind-head-crosswind-track", unit: "K", diff: "h", label: "°",
     gen: r => ({ air: r.pick([200, 250, 300]), headwind: r.pick([20, 40, 60]), crosswind: r.pick([15, 20, 30, 40]) }),
     example: { air: 250, headwind: 50, crosswind: 30 },
     text: p => `An airplane points due north with an airspeed of ${p.air} m/s. The wind has a ${p.headwind} m/s southward component and a ${p.crosswind} m/s eastward component. At what angle east of north is the ground track?`,
     answer: p => Math.atan2(p.crosswind, p.air - p.headwind) * 180 / Math.PI },
 
-  { type: "frq", id: "K-plane-wind-oblique-resultant", unit: "K", diff: "a", label: "m/s",
+  { type: "frq", id: "K-plane-wind-oblique-resultant", unit: "K", diff: "h", label: "m/s",
     gen: r => ({ air: r.pick([200, 250, 300]), ...r.pick(TRI), west: r.pick([10, 20, 30]), north: r.pick([10, 20, 30]) }),
     example: { air: 250, deg: 37, s: 0.6, c: 0.8, west: 20, north: 10 },
     text: p => `An airplane's air velocity is ${p.air} m/s at ${p.deg}° east of north (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}). Wind blows ${p.west} m/s westward and ${p.north} m/s northward. What is the airplane's ground speed?`,
     answer: p => Math.hypot(p.air * p.s - p.west, p.air * p.c + p.north) },
+
+  { type: "frq", id: "K-solve-acceleration-from-displacement", unit: "K", diff: "h", label: "m/s²",
+    gen: r => {
+      const vi = r.pick([4, 6, 8, 10]), t = r.pick([2, 3, 4, 5]), a = r.pick([1, 2, 3]);
+      return { vi, t, a, dx: vi * t + 0.5 * a * t * t };
+    },
+    example: { vi: 4, t: 3, a: 2, dx: 21 },
+    text: p => `Using Δx = vᵢt + ½at², find a if an object moves ${n(p.dx)} m from an initial velocity of ${p.vi} m/s in ${p.t} s.`,
+    answer: p => 2 * (p.dx - p.vi * p.t) / (p.t * p.t) },
 ];

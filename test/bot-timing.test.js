@@ -7,11 +7,11 @@ const { getQuestionTimeLimit } = require("../question-timing");
 
 test("bot delays increase with question difficulty and decrease with bot difficulty", () => {
   const expectedDelays = {
-    easy: { e: 6000, h: 8000, a: 10000 },
-    medium: { e: 4000, h: 6000, a: 8000 },
-    hard: { e: 2000, h: 4000, a: 6000 },
+    easy: { e: 6000, h: 8000 },
+    medium: { e: 4000, h: 6000 },
+    hard: { e: 2000, h: 4000 },
   };
-  const questionDifficulties = ["e", "h", "a"];
+  const questionDifficulties = ["e", "h"];
   const botDifficulties = ["easy", "medium", "hard"];
 
   for (const [level, difficulty] of Object.entries(BOT_DIFFICULTIES)) {
@@ -38,7 +38,7 @@ test("bot delays increase with question difficulty and decrease with bot difficu
   for (const botDifficulty of botDifficulties) {
     const delays = questionDifficulties.map(questionDifficulty =>
       expectedDelays[botDifficulty][questionDifficulty]);
-    assert.ok(delays[0] < delays[1] && delays[1] < delays[2]);
+    assert.ok(delays[0] < delays[1]);
   }
   for (const questionDifficulty of questionDifficulties) {
     const delays = botDifficulties.map(botDifficulty =>

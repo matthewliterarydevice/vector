@@ -81,7 +81,7 @@ const pool = DATABASE_URL
   : null;
 const sessions = new Map();
 const MODES = { casual: "Casual", ranked: "Ranked" };
-const MODE_LEVELS = { casual: ["e", "h"], ranked: ["h", "a"] };
+const MODE_LEVELS = { casual: ["e", "h"], ranked: ["e", "h"] };
 const DEFAULT_STATS = { games: 0, wins: 0, losses: 0, draws: 0, rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000 };
 const PLAYER_PAGE_SIZE = 30;
 const LEADERBOARD_SIZE = 50;

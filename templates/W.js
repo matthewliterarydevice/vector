@@ -38,12 +38,12 @@ module.exports = [
     text: p => `A completely submerged object of volume ${p.V.toFixed(4)} m³ is in water (ρ = 1000 kg/m³, g = 10 m/s²). The buoyant force on it is:`,
     answer: p => 1e4 * p.V, wrong: p => [1e3 * p.V, 1e5 * p.V, 1e6 * p.V], suffix: "N" },
 
-  { type: "mc", id: "W-beat-frequency", unit: "W", diff: "a",
+  { type: "mc", id: "W-beat-frequency", unit: "W", diff: "h",
     gen: r => ({ f0: r.pick([256, 264, 300, 440, 512]), d: r.pick([2, 3, 4, 5, 6, 8]) }), example: { f0: 256, d: 4 },
     text: p => `Two tuning forks sounded together have frequencies of ${p.f0} Hz and ${p.f0 + p.d} Hz. The beat frequency heard is:`,
     answer: p => p.d, wrong: p => [p.d / 2, p.f0 + p.d / 2, 2 * p.f0 + p.d], suffix: "Hz" },
 
-  { type: "mc", id: "W-bernoulli", unit: "W", diff: "a",
+  { type: "mc", id: "W-bernoulli", unit: "W", diff: "h",
     text: "An ideal fluid flows steadily through a horizontal pipe. Where the fluid moves faster, its pressure is:",
     correct: "lower", wrong: ["higher", "the same", "zero"] },
 
@@ -70,7 +70,7 @@ module.exports = [
     text: p => `What is the gauge pressure at the bottom of a ${f1(p.h)} m deep pool? (ρ = 1000 kg/m³, g = 10 m/s²)`,
     answer: p => 1e4 * p.h },
 
-  { type: "frq", id: "W-hydraulic-lift", unit: "W", diff: "a", label: "N",
+  { type: "frq", id: "W-hydraulic-lift", unit: "W", diff: "h", label: "N",
     gen: r => ({ A1: r.pick([0.001, 0.002, 0.004, 0.005]), A2: r.pick([0.02, 0.04, 0.05, 0.1]), F2: r.pick([1000, 2000, 2500, 4000, 5000]) }),
     ok: p => dp(p.F2 * p.A1 / p.A2, 2) && p.F2 * p.A1 / p.A2 >= 10, example: { A1: 0.002, A2: 0.05, F2: 2500 },
     text: p => `A hydraulic lift has a small piston of area ${p.A1.toFixed(4)} m² and a large piston of area ${p.A2.toFixed(3)} m². What force must be applied to the small piston to support ${p.F2} N on the large piston?`,
@@ -114,19 +114,28 @@ module.exports = [
     text: p => `A pipe closed at one end is ${p.L.toFixed(3)} m long. If the speed of sound is 340 m/s, what is its fundamental frequency?`,
     answer: p => 340 / (4 * p.L) },
 
-  { type: "frq", id: "W-oil-on-water-pressure", unit: "W", diff: "a", label: "Pa",
+  { type: "frq", id: "W-oil-on-water-pressure", unit: "W", diff: "h", label: "Pa",
     gen: r => ({ rho1: r.pick([800, 900]), h1: r.pick([0.2, 0.5, 1]), h2: r.pick([1, 2, 3]) }),
     text: p => `A tank holds ${n(p.h2)} m of water (ρ = 1000 kg/m³) covered by a ${n(p.h1)} m layer of oil (ρ = ${p.rho1} kg/m³). What is the gauge pressure at the bottom of the tank? (g = 10 m/s²)`,
     answer: p => 10 * p.rho1 * p.h1 + 1e4 * p.h2 },
 
-  { type: "frq", id: "W-hydraulic-distance", unit: "W", diff: "a", label: "cm",
+  { type: "frq", id: "W-hydraulic-distance", unit: "W", diff: "h", label: "cm",
     gen: r => ({ d1: r.pick([20, 40, 50]), ratio: r.pick([5, 10, 20, 25]) }),
     ok: p => dp(p.d1 / p.ratio, 2),
     text: p => `In a hydraulic lift, the large piston has ${p.ratio} times the area of the small piston. The small piston is pushed down ${p.d1} cm. How far does the large piston rise, in centimeters?`,
     answer: p => p.d1 / p.ratio },
 
-  { type: "frq", id: "W-open-pipe-third-harmonic", unit: "W", diff: "a", label: "Hz",
+  { type: "frq", id: "W-open-pipe-third-harmonic", unit: "W", diff: "h", label: "Hz",
     gen: r => ({ L: r.pick([0.5, 0.85, 1.0, 1.7]) }),
     text: p => `A pipe open at both ends is ${n(p.L)} m long (speed of sound 340 m/s). What is the frequency of its third harmonic?`,
     answer: p => 3 * 340 / (2 * p.L) },
+
+  { type: "frq", id: "W-solve-string-length-from-frequency", unit: "W", diff: "h", label: "m",
+    gen: r => {
+      const L = r.pick([0.5, 0.75, 0.8, 1, 1.2, 1.5]), v = r.pick([30, 40, 50, 60]), harmonic = r.pick([2, 3, 4]);
+      return { L, v, harmonic, f: harmonic * v / (2 * L) };
+    },
+    example: { L: 0.8, v: 40, harmonic: 3, f: 75 },
+    text: p => `A string fixed at both ends has harmonic frequency fn = ${p.harmonic}v/(2L). Find L if the wave speed is ${p.v} m/s and the ${ORD[p.harmonic]} harmonic is ${n(p.f)} Hz.`,
+    answer: p => p.harmonic * p.v / (2 * p.f) },
 ];

@@ -47,18 +47,18 @@ module.exports = [
     text: p => `A wheel starts from rest with a constant angular acceleration of ${f1(p.a)} rad/s². Its angular displacement after ${f1(p.t)} s is:`,
     answer: p => 0.5 * p.a * p.t * p.t, wrong: p => [p.a * p.t, p.a * p.t * p.t, p.a * p.t / 2], suffix: "rad" },
 
-  { type: "mc", id: "R-vertical-circle-bottom", unit: "R", diff: "a",
+  { type: "mc", id: "R-vertical-circle-bottom", unit: "R", diff: "h",
     gen: r => ({ m: r.pick([1, 2, 3, 4]), r: r.pick([0.5, 1, 1.5, 2]), v: r.pick([3, 4, 5, 6]) }),
     ok: p => p.v * p.v / p.r > 12, example: { m: 2, r: 1, v: 4 },
     text: p => `A ${f1(p.m)} kg ball on a string swings in a vertical circle of radius ${f1(p.r)} m. At the bottom of the circle its speed is ${f1(p.v)} m/s (g = 10 m/s²). The tension in the string there is:`,
     answer: p => p.m * (10 + p.v * p.v / p.r), wrong: p => [p.m * p.v * p.v / p.r, p.m * (p.v * p.v / p.r - 10), 10 * p.m], suffix: "N" },
 
-  { type: "mc", id: "R-bucket-min-speed", unit: "R", diff: "a",
+  { type: "mc", id: "R-bucket-min-speed", unit: "R", diff: "h",
     gen: r => { const v = r.pick([3, 4, 5, 6, 7]); return { v, r: rnd(v * v / 10) }; }, example: { v: 5, r: 2.5 },
     text: p => `A bucket of water is swung in a vertical circle of radius ${n(p.r)} m. What is the minimum speed at the top for the water to stay in the bucket (g = 10 m/s²)?`,
     answer: p => p.v, wrong: p => [p.v / 2, 2 * p.v, p.v * p.v], suffix: "m/s" },
 
-  { type: "mc", id: "R-coin-turntable", unit: "R", diff: "a",
+  { type: "mc", id: "R-coin-turntable", unit: "R", diff: "h",
     gen: r => {
       const w = r.pick([3, 4, 5, 6, 8]), mu = r.pick([0.4, 0.5, 0.6, 0.8, 0.9]);
       return { w, mu, r: rnd(mu * 10 / (w * w)) };
@@ -94,7 +94,7 @@ module.exports = [
     text: p => `A wheel starts from rest with a constant angular acceleration of ${f1(p.a)} rad/s². How many radians does it turn in the first ${f1(p.t)} s?`,
     answer: p => 0.5 * p.a * p.t * p.t },
 
-  { type: "frq", id: "R-loop-min-speed", unit: "R", diff: "a", label: "m/s",
+  { type: "frq", id: "R-loop-min-speed", unit: "R", diff: "h", label: "m/s",
     gen: r => { const v = r.pick([3, 4, 5, 6, 7, 8]); return { v, r: rnd(v * v / 10) }; }, example: { v: 6, r: 3.6 },
     text: p => `What minimum speed must a roller-coaster car have at the top of a vertical loop of radius ${f1(p.r)} m to stay in contact with the track (g = 10 m/s²)?`,
     answer: p => p.v },
@@ -138,13 +138,13 @@ module.exports = [
     text: p => `A disk with a moment of inertia of ${n(p.I1)} kg·m² spins at ${p.w1} rad/s. It is dropped onto a stationary disk (${n(p.I2)} kg·m²) on the same axis and the two stick together. What is their final angular speed?`,
     answer: p => p.I1 * p.w1 / (p.I1 + p.I2) },
 
-  { type: "frq", id: "R-top-of-circle-tension", unit: "R", diff: "a", label: "N",
+  { type: "frq", id: "R-top-of-circle-tension", unit: "R", diff: "h", label: "N",
     gen: r => ({ m: r.pick([0.5, 1, 2]), r: r.pick([0.5, 1, 1.5, 2]), v: r.pick([4, 5, 6, 8]) }),
     ok: p => p.m * p.v * p.v / p.r - 10 * p.m > 0.5 && dp(p.m * p.v * p.v / p.r - 10 * p.m, 2),
     text: p => `A ${n(p.m)} kg ball on a string moves in a vertical circle of radius ${n(p.r)} m. At the top of the circle its speed is ${p.v} m/s (g = 10 m/s²). What is the tension in the string at that point?`,
     answer: p => p.m * p.v * p.v / p.r - 10 * p.m },
 
-  { type: "frq", id: "R-hanging-block-pulley", unit: "R", diff: "a", label: "m/s²",
+  { type: "frq", id: "R-hanging-block-pulley", unit: "R", diff: "h", label: "m/s²",
     gen: r => {
       const m = r.pick([1, 2, 3, 4]), k = r.pick([1, 2, 3, 4, 6]), R = r.pick([0.2, 0.25, 0.4, 0.5]);
       return { m, k, R, I: rnd(k * R * R, 4) };
@@ -153,9 +153,21 @@ module.exports = [
     text: p => `A ${n(p.m)} kg block hangs from a light string wrapped around a pulley of radius ${n(p.R)} m and moment of inertia ${n(p.I)} kg·m² (g = 10 m/s², frictionless axle, string does not slip). What is the acceleration of the block?`,
     answer: p => 10 * p.m / (p.m + p.k) },
 
-  { type: "frq", id: "R-curve-max-speed", unit: "R", diff: "a", label: "m/s",
+  { type: "frq", id: "R-curve-max-speed", unit: "R", diff: "h", label: "m/s",
     gen: r => ({ v: r.pick([10, 12, 15, 20]), mu: r.pick([0.4, 0.5, 0.6, 0.8]) }),
     ok: p => dp(p.v * p.v / (10 * p.mu), 1),
     text: p => `A flat circular road has a radius of ${n(p.v * p.v / (10 * p.mu))} m. The coefficient of static friction between the tires and the road is ${f2(p.mu)} (g = 10 m/s²). What is the maximum speed at which a car can take the curve without sliding?`,
     answer: p => p.v },
+
+  { type: "frq", id: "R-solve-radius-from-centripetal-acceleration", unit: "R", diff: "h", label: "m",
+    gen: r => { const v = r.pick([6, 8, 10, 12]), radius = r.pick([2, 3, 4, 5, 6]); return { v, radius, ac: v * v / radius }; },
+    example: { v: 8, radius: 4, ac: 16 },
+    text: p => `Rearrange ac = v²/r to find r for an object moving at ${p.v} m/s with centripetal acceleration ${n(p.ac)} m/s².`,
+    answer: p => p.v * p.v / p.ac },
+
+  { type: "frq", id: "R-solve-inertia-from-torque", unit: "R", diff: "h", label: "kg·m²",
+    gen: r => { const I = r.pick([0.5, 1, 1.5, 2, 3, 4]), alpha = r.pick([2, 3, 4, 5, 6]); return { I, alpha, torque: I * alpha }; },
+    example: { I: 1.5, alpha: 4, torque: 6 },
+    text: p => `Using τ = Iα, find I for a wheel with net torque ${n(p.torque)} N·m and angular acceleration ${n(p.alpha)} rad/s².`,
+    answer: p => p.torque / p.alpha },
 ];

@@ -51,7 +51,7 @@ test("questions requiring intermediate results are rated hard", () => {
   }
 });
 
-test("riverboat and airplane component-addition scenarios are all AP-level", () => {
+test("riverboat and airplane component-addition scenarios are all Hard", () => {
   const expectedAnswers = {
     "K-river-direct-drift": 40,
     "K-river-direct-track-angle": 14.036243467926479,
@@ -69,10 +69,35 @@ test("riverboat and airplane component-addition scenarios are all AP-level", () 
   for (const [id, expectedAnswer] of Object.entries(expectedAnswers)) {
     const template = vectorTemplates.find(candidate => candidate.id === id);
     assert.ok(template, `${id}: scenario is missing`);
-    assert.equal(template.diff, "a", `${id}: scenario should be AP exam difficulty`);
+    assert.equal(template.diff, "h", `${id}: scenario should be Hard`);
     const generated = fromParams(template, template.example);
     assert.ok(generated, `${id}: example parameters were rejected`);
     assert.ok(Math.abs(generated.answer - expectedAnswer) < 0.001, `${id}: incorrect component calculation`);
+  }
+});
+
+test("equation-rearrangement questions cover the included physics units", () => {
+  const expectedAnswers = {
+    "K-solve-acceleration-from-displacement": 2,
+    "F-solve-mass-from-friction-equation": 10,
+    "E-solve-mass-from-kinetic-energy": 2,
+    "P-solve-initial-velocity-from-impulse": 3,
+    "R-solve-radius-from-centripetal-acceleration": 4,
+    "R-solve-inertia-from-torque": 1.5,
+    "O-solve-spring-constant-from-period": 50,
+    "C-solve-resistance-from-power": 8,
+    "W-solve-string-length-from-frequency": 0.8,
+    "S-solve-charge-from-field": 2,
+  };
+  const derivationTemplates = templates.list.filter(template => template.id.includes("-solve-"));
+  assert.equal(derivationTemplates.length, 10);
+  for (const [id, expectedAnswer] of Object.entries(expectedAnswers)) {
+    const template = derivationTemplates.find(candidate => candidate.id === id);
+    assert.ok(template, `${id}: equation-rearrangement question is missing`);
+    assert.equal(template.diff, "h", `${id}: equation-rearrangement question should be Hard`);
+    const generated = fromParams(template, template.example);
+    assert.ok(generated, `${id}: example parameters were rejected`);
+    assert.ok(Math.abs(generated.answer - expectedAnswer) < 0.001, `${id}: incorrect rearranged answer`);
   }
 });
 
@@ -122,7 +147,7 @@ test("after attaching, every question is dynamic and templates reach matches", (
   bank.mc.forEach((_, i) => assert.equal(typeof mcVariants[i], "function", `mc ${i} has no variant`));
   bank.frq.forEach((_, i) => assert.equal(typeof frqVariants[i], "function", `frq ${i} has no variant`));
 
-  const modeLevels = { casual: ["e", "h"], ranked: ["h", "a"] };
+  const modeLevels = { casual: ["e", "h"], ranked: ["e", "h"] };
   const { pick } = createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shuffle: list => createRng().shuffle(list) });
   for (const unit of Object.keys(bank.units)) {
     for (const mode of ["casual", "ranked"]) {

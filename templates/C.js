@@ -45,12 +45,12 @@ module.exports = [
     answer: p => p.V / (p.R1 + p.R2) * p.R2,
     wrong: p => [p.V / (p.R1 + p.R2), p.V / 2, p.V / (p.R1 + p.R2) * p.R1], suffix: "V" },
 
-  { type: "mc", id: "C-mixed-current", unit: "C", diff: "a",
+  { type: "mc", id: "C-mixed-current", unit: "C", diff: "h",
     gen: mixedGen([2, 3, 4, 5, 6, 8, 10], [1, 2, 3]), ok: p => p.V <= 60, example: { Rs: 6, a: 4, b: 12, Rp: 3, I: 2, V: 18 },
     text: p => `A ${f1(p.Rs)} Ω resistor is in series with a parallel pair of a ${f1(p.a)} Ω and a ${f1(p.b)} Ω resistor. The combination is connected to ${aan(p.V)} ${p.V} V ideal battery. The current through the ${f1(p.a)} Ω resistor is:`,
     answer: p => p.I * p.Rp / p.a, wrong: p => [p.I, p.I * p.Rp / p.b, p.I * p.Rp / p.Rs], fmt: n2, suffix: "A" },
 
-  { type: "mc", id: "C-power-vs-voltage", unit: "C", diff: "a",
+  { type: "mc", id: "C-power-vs-voltage", unit: "C", diff: "h",
     gen: r => ({ f: r.pick([2, 3]) }), example: { f: 2 },
     text: p => `The voltage across a fixed resistor is ${p.f === 2 ? "doubled" : "tripled"}. The power dissipated in the resistor:`,
     correct: p => ({ 2: "quadruples", 3: "increases by a factor of 9" })[p.f],
@@ -79,7 +79,7 @@ module.exports = [
     text: p => `A ${f1(p.R1)} Ω resistor and a ${n(p.R2)} Ω resistor are connected in series across ${aan(p.V)} ${p.V} V battery. What is the voltage across the ${n(p.R2)} Ω resistor?`,
     answer: p => p.I * p.R2 },
 
-  { type: "frq", id: "C-mixed-current-frq", unit: "C", diff: "a", label: "A",
+  { type: "frq", id: "C-mixed-current-frq", unit: "C", diff: "h", label: "A",
     gen: mixedGen([3, 4, 5, 6, 8, 10], [1, 2, 3, 4]), ok: p => p.V <= 60, example: { Rs: 5, a: 12, b: 4, Rp: 3, I: 3, V: 24 },
     text: p => `A ${f1(p.Rs)} Ω resistor is in series with a parallel pair of ${aan(p.a)} ${n(p.a)} Ω and a ${f1(p.b)} Ω resistor, all connected to ${aan(p.V)} ${p.V} V ideal battery. What current flows through the ${n(p.a)} Ω resistor?`,
     answer: p => p.I * p.Rp / p.a },
@@ -126,20 +126,26 @@ module.exports = [
     text: p => `A ${p.a} Ω resistor and a ${p.b} Ω resistor are connected in parallel across a battery. The current through the ${p.b} Ω resistor is ${n(p.Ib)} A. What total current does the battery supply?`,
     answer: p => p.Ib * (1 + p.b / p.a) },
 
-  { type: "frq", id: "C-ladder-equivalent", unit: "C", diff: "a", label: "Ω",
+  { type: "frq", id: "C-ladder-equivalent", unit: "C", diff: "h", label: "Ω",
     gen: r => { const [a, b, Rp] = r.pick(MIX); return { a, b, Rp, R1: r.pick([1, 2, 3, 4]), R3: r.pick([1, 2, 3, 4]) }; },
     text: p => `A ${p.R1} Ω resistor is in series with a parallel pair of a ${p.a} Ω and a ${p.b} Ω resistor, and that combination is in series with a ${p.R3} Ω resistor. What is the equivalent resistance of the whole circuit?`,
     answer: p => p.R1 + p.Rp + p.R3 },
 
-  { type: "frq", id: "C-three-parallel-power", unit: "C", diff: "a", label: "W",
+  { type: "frq", id: "C-three-parallel-power", unit: "C", diff: "h", label: "W",
     gen: r => { const [a, b, c] = r.shuffle([...r.pick(TRIPLES)]); return { a, b, c, V: r.pick([6, 12, 24]) }; },
     ok: p => dp(p.V * p.V * (1 / p.a + 1 / p.b + 1 / p.c), 2),
     text: p => `Resistors of ${p.a} Ω, ${p.b} Ω and ${p.c} Ω are connected in parallel across a ${p.V} V battery. What total power is dissipated in the three resistors?`,
     answer: p => p.V * p.V * (1 / p.a + 1 / p.b + 1 / p.c) },
 
-  { type: "frq", id: "C-series-branch-power", unit: "C", diff: "a", label: "W",
+  { type: "frq", id: "C-series-branch-power", unit: "C", diff: "h", label: "W",
     gen: r => { const [a, b, Rp] = r.pick(MIX), Rs = r.pick([2, 3, 4, 5, 6, 8, 10]), I = r.pick([1, 2, 3]); return { Rs, a, b, Rp, I, V: I * (Rs + Rp) }; },
     ok: p => p.V <= 60,
     text: p => `A ${p.Rs} Ω resistor is in series with a parallel pair of a ${p.a} Ω and a ${p.b} Ω resistor across ${aan(p.V)} ${p.V} V ideal battery. What power is dissipated in the ${p.Rs} Ω resistor?`,
     answer: p => p.I * p.I * p.Rs },
+
+  { type: "frq", id: "C-solve-resistance-from-power", unit: "C", diff: "h", label: "Ω",
+    gen: r => { const V = r.pick([12, 18, 24, 30, 36]), R = r.pick([4, 6, 8, 10, 12, 15]); return { V, R, P: V * V / R }; },
+    example: { V: 24, R: 8, P: 72 },
+    text: p => `Using P = V²/R, find R for a resistor with ${p.V} V across it that dissipates ${n(p.P)} W.`,
+    answer: p => p.V * p.V / p.P },
 ];

@@ -35,35 +35,39 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
   function pick(units, mode) {
     const levels = modeLevels[mode];
     if (!levels) throw new Error(`Unknown game mode: ${mode}`);
-    const used = new Set();
-    const selectQuestions = (type, count) => {
-      const pool = candidates(type, units, levels, used);
+    const orderedCandidates = (type, difficultyLevels) => {
+      if (!difficultyLevels.length) return [];
+      const pool = candidates(type, units, difficultyLevels, new Set());
       const dynamicPool = pool.filter(item => variants[type][item.i]);
       const staticPool = pool.filter(item => !variants[type][item.i]);
-      if (pool.length < count) {
-        const label = type === "m" ? "multiple-choice" : "free-response";
-        throw new Error(`Not enough distinct ${label} questions for ${units} in ${mode} mode.`);
-      }
-      const selected = [];
-      const selectedKeys = new Set();
-      for (const item of [
-        ...weightedCandidates(dynamicPool, levels),
-        ...weightedCandidates(staticPool, levels),
-      ]) {
-        const key = questionKey(item);
-        if (selectedKeys.has(key)) continue;
-        selected.push(item);
-        selectedKeys.add(key);
-        if (selected.length === count) break;
-      }
-      selected.forEach(item => used.add(questionKey(item)));
-      return selected.map(({ i }) => i);
+      return [
+        ...weightedCandidates(dynamicPool, difficultyLevels),
+        ...weightedCandidates(staticPool, difficultyLevels),
+      ];
     };
 
-    return [
-      ...selectQuestions("m", 3).map(i => ({ t: "m", i })),
-      ...selectQuestions("f", 2).map(i => ({ t: "f", i })),
-    ];
+    const easyLevels = levels.filter(level => level === "e");
+    const hardLevels = levels.filter(level => level === "h");
+    const easyMc = orderedCandidates("m", easyLevels);
+    const easyFrq = orderedCandidates("f", easyLevels);
+    const challengeMc = orderedCandidates("m", hardLevels);
+    const challengeFrq = orderedCandidates("f", hardLevels);
+    for (const easyMcCount of shuffle([0, 1, 2])) {
+      const easyFrqCount = 2 - easyMcCount;
+      const challengeMcCount = 3 - easyMcCount;
+      const challengeFrqCount = 2 - easyFrqCount;
+      if (easyMc.length < easyMcCount || easyFrq.length < easyFrqCount ||
+          challengeMc.length < challengeMcCount || challengeFrq.length < challengeFrqCount) continue;
+
+      return [
+        ...easyMc.slice(0, easyMcCount),
+        ...challengeMc.slice(0, challengeMcCount),
+        ...easyFrq.slice(0, easyFrqCount),
+        ...challengeFrq.slice(0, challengeFrqCount),
+      ].map(({ t, i }) => ({ t, i }));
+    }
+
+    throw new Error(`Not enough distinct questions for a 2 Easy, 3 Hard quiz in ${units} (${mode} mode).`);
   }
 
   function pickTiebreaker(units, mode, selected) {
