@@ -730,8 +730,9 @@ function handle(m) {
       show("matchup");
       clearInterval(countdownTimer);
       let previousCountdown = null;
+      const countdownDeadline = performance.now() + m.remainingMs;
       const updateCountdown = () => {
-        const remaining = Math.max(0, Math.ceil((m.startsAt - Date.now()) / 1000));
+        const remaining = Math.max(0, Math.ceil((countdownDeadline - performance.now()) / 1000));
         $("matchCountdown").textContent = remaining || "";
         if (remaining && remaining !== previousCountdown) {
           playSound("countdown");

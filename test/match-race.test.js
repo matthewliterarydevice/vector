@@ -114,3 +114,12 @@ test("a tiebreaker is only needed when both players finish tied", () => {
   state.scores.guest = 3;
   assert.equal(shouldPlayTiebreaker(state, 5, true), false);
 });
+
+test("the first correct tiebreaker answer breaks a tied score", () => {
+  const state = createRaceState();
+  state.progress = { host: 5, guest: 5 };
+  state.scores = { host: 3, guest: 3 };
+
+  assert.equal(submitAnswer(state, "guest", true, 6, 50000), true);
+  assert.equal(matchWinner(state), "guest");
+});

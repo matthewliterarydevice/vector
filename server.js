@@ -50,6 +50,7 @@ const { createRemoteJWKSet, jwtVerify } = require("jose");
 const SUDDEN_DEATH_MS = 30_000;
 const SUDDEN_DEATH_START_DELAY_MS = 1_500;
 const BETWEEN_QUESTIONS_MS = 4_500;
+const MATCH_COUNTDOWN_MS = 5_000;
 const bank = JSON.parse(fs.readFileSync(path.join(__dirname, "questions.json"), "utf8"));
 const PUB = path.join(__dirname, "public");
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
@@ -1259,7 +1260,12 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
       name: r.players[other(role)].name,
     });
   }
-  if (ok && !questionResolved(r.race) && r.graceEndsAt === null) {
+  const tiebreakerRound = r.tiebreakerActive && questionIndex === r.baseTotal;
+  if (tiebreakerRound && ok) {
+    void endMatch(r);
+    return;
+  }
+  if (ok && !tiebreakerRound && !questionResolved(r.race) && r.graceEndsAt === null) {
     startGracePeriod(r, questionIndex);
   } else {
     sendRoundState(r);
@@ -1339,10 +1345,9 @@ async function startMatch(r) {
   };
   const bot = r.bot ? { difficulty: r.botDifficulty, label: BOT_DIFFICULTIES[r.botDifficulty].label } : null;
   const ghost = r.ghost ? { source: r.ghostSource } : null;
-  const startsAt = Date.now() + 5000;
   r.phase = "countdown";
-  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, bot, ghost, startsAt });
-  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, bot, ghost, startsAt });
+  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, bot, ghost, remainingMs: MATCH_COUNTDOWN_MS });
+  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, bot, ghost, remainingMs: MATCH_COUNTDOWN_MS });
   r.timer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "countdown") return;
     r.startedAt = Date.now();
@@ -1351,7 +1356,7 @@ async function startMatch(r) {
     r.phase = "q";
     sendProgress(r);
     sendQuestion(r);
-  }, 5000);
+  }, MATCH_COUNTDOWN_MS);
 }
 
 function startMatchSafely(r) {
