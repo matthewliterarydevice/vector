@@ -8,6 +8,8 @@ let authEnabled = false, authClient = null, authSessionActive = false, profileSe
 let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, opponentFinished = false, lastAnswerMessage = "";
 let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false;
 let laughReactionTimer = null, roundTransitionTimer = null, nextTimerTickAt = null;
+let questionStartingScores = { host: 0, guest: 0 };
+let roundTransitionQuestionIndex = null, pendingRubyRewards = new Map();
 let soundEnabled = true;
 let playerOffset = 0, playerRequestId = 0, playerSearchTimer = null;
 let queueActivityTimer = null;
@@ -20,7 +22,9 @@ async function getAuthToken() {
 }
 
 function updateSoundToggle() {
-  $("soundToggle").textContent = `Sound: ${soundEnabled ? "On" : "Off"}`;
+  const label = soundEnabled ? "Mute sound" : "Unmute sound";
+  $("soundToggle").setAttribute("aria-label", label);
+  $("soundToggle").title = label;
   $("soundToggle").setAttribute("aria-pressed", String(soundEnabled));
 }
 
@@ -186,20 +190,127 @@ function hideRoundTransition() {
   clearInterval(roundTransitionTimer);
   roundTransitionTimer = null;
   $("roundTransition").hidden = true;
+  roundTransitionQuestionIndex = null;
 }
 
-function showRoundTransition(nextQuestion, total, scores, durationMs, tiebreaker = false) {
+function applyRubyBalance(balance) {
+  const displayedBalance = Math.max(Number($("statRubies").textContent) || 0, balance);
+  $("statRubies").textContent = String(displayedBalance);
+  if (account) account.stats.rubies = Math.max(Number(account.stats.rubies) || 0, displayedBalance);
+  const wallet = $("rubyWallet");
+  wallet.classList.remove("ruby-arrived");
+  void wallet.offsetWidth;
+  wallet.classList.add("ruby-arrived");
+}
+
+function animateRubyReward(reward, sourceAvatar) {
+  const target = $("rubyCounterIcon");
+  const sourceRect = sourceAvatar?.getBoundingClientRect();
+  const targetRect = target.getBoundingClientRect();
+  if (!sourceRect?.width || !targetRect.width ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      typeof Element.prototype.animate !== "function") {
+    applyRubyBalance(reward.balance);
+    return;
+  }
+
+  const startX = sourceRect.left + sourceRect.width / 2;
+  const startY = sourceRect.top + sourceRect.height / 2;
+  const endX = targetRect.left + targetRect.width / 2;
+  const endY = targetRect.top + targetRect.height / 2;
+  const ruby = document.createElement("span");
+  ruby.className = "ruby-gem ruby-flight";
+  ruby.setAttribute("aria-hidden", "true");
+  ruby.style.left = `${startX - 9}px`;
+  ruby.style.top = `${startY - 10}px`;
+  document.body.append(ruby);
+
+  const flight = ruby.animate([
+    { transform: "translate(0, 0) scale(1)", opacity: 1 },
+    { transform: `translate(${endX - startX}px, ${endY - startY}px) scale(.4)`, opacity: .9 },
+  ], { duration: 850, easing: "cubic-bezier(.22,.61,.36,1)", fill: "forwards" });
+  const finish = () => {
+    ruby.remove();
+    applyRubyBalance(reward.balance);
+  };
+  flight.addEventListener("finish", finish, { once: true });
+  flight.addEventListener("cancel", finish, { once: true });
+}
+
+function tryAnimateRubyReward(questionIndex) {
+  const reward = pendingRubyRewards.get(questionIndex);
+  if (!reward || $("roundTransition").hidden || roundTransitionQuestionIndex !== questionIndex) return false;
+  pendingRubyRewards.delete(questionIndex);
+  const position = role === "host" ? "Break1" : "Break2";
+  animateRubyReward(reward, $(`gameAvatar${position}`).parentElement);
+  return true;
+}
+
+function receiveRubyReward(reward) {
+  if (!account || !Number.isSafeInteger(reward.questionIndex) || !Number.isSafeInteger(reward.balance)) return;
+  pendingRubyRewards.set(reward.questionIndex, reward);
+  if (tryAnimateRubyReward(reward.questionIndex)) return;
+  if (!$("game").hidden && questionIndex === reward.questionIndex) return;
+
+  pendingRubyRewards.delete(reward.questionIndex);
+  const source = !$("game").hidden
+    ? $(`gameAvatar${role === "host" ? 1 : 2}`).parentElement
+    : $("accountBtn");
+  animateRubyReward(reward, source);
+}
+
+function flushPendingRubyRewards() {
+  const source = !$("game").hidden
+    ? $(`gameAvatar${role === "host" ? 1 : 2}`).parentElement
+    : $("accountBtn");
+  for (const [questionIndex, reward] of pendingRubyRewards) {
+    pendingRubyRewards.delete(questionIndex);
+    animateRubyReward(reward, source);
+  }
+}
+
+function animateRoundScore(element, from, to) {
+  const start = Number.isFinite(from) ? from : to;
+  element.textContent = String(start);
+  if (start === to || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    element.textContent = String(to);
+    return;
+  }
+  const startedAt = performance.now();
+  const duration = 600;
+  const update = now => {
+    const progress = Math.min(1, (now - startedAt) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    element.textContent = String(Math.round(start + (to - start) * eased));
+    if (progress < 1) requestAnimationFrame(update);
+  };
+  requestAnimationFrame(update);
+}
+
+function showRoundTransition(nextQuestion, total, scores, previousScores, correctAnswers, durationMs, tiebreaker = false) {
   clearInterval(roundTransitionTimer);
   setGameAvatar("Break1", matchAvatars[role], names[role]);
   setGameAvatar("Break2", matchAvatars[opp()], names[opp()]);
   $("roundPlayer1").textContent = names[role];
   $("roundPlayer2").textContent = names[opp()];
-  $("roundScore1").textContent = scores[role];
-  $("roundScore2").textContent = scores[opp()];
+  for (const [index, playerRole] of [[1, role], [2, opp()]]) {
+    const player = $(`roundScore${index}`).parentElement;
+    const correct = correctAnswers[playerRole];
+    const result = $(`roundResult${index}`);
+    player.classList.toggle("scored", correct);
+    result.className = `round-player-result ${correct ? "correct" : "incorrect"}`;
+    result.textContent = correct ? "CORRECT" : "INCORRECT";
+    animateRoundScore(
+      $(`roundScore${index}`),
+      previousScores[playerRole],
+      scores[playerRole],
+    );
+  }
   $("roundNextQuestion").textContent = tiebreaker
     ? `TIEBREAKER · QUESTION ${nextQuestion} / ${total}`
     : `QUESTION ${nextQuestion} / ${total}`;
   $("roundTransition").hidden = false;
+  requestAnimationFrame(() => tryAnimateRubyReward(roundTransitionQuestionIndex));
   const nextAt = Date.now() + durationMs;
   const updateCountdown = () => {
     const remaining = Math.max(0, nextAt - Date.now());
@@ -411,8 +522,15 @@ async function completeAccountDeletion(token) {
 }
 
 function showAccount(user) {
+  const previousRubies = user && account?.id === user.id
+    ? Number(account.stats?.rubies) || 0
+    : 0;
   account = user;
   const signedIn = Boolean(user);
+  $("statRubies").textContent = user
+    ? String(Math.max(Number(user.stats.rubies) || 0, previousRubies))
+    : "0";
+  if (user) user.stats.rubies = Number($("statRubies").textContent);
   $("signedOutView").hidden = signedIn;
   $("signedInView").hidden = !signedIn;
   $("guestAuthNotice").hidden = true;
@@ -426,6 +544,7 @@ function showAccount(user) {
     $("statWins").textContent = user.stats.wins;
     $("statLosses").textContent = user.stats.losses;
     $("statDraws").textContent = user.stats.draws;
+    $("statRubies").textContent = user.stats.rubies;
     $("statRating").textContent = user.stats.rating;
     $("rankedRecord").textContent = `${user.stats.rankedWins} wins \u00b7 ${user.stats.rankedLosses} losses`;
     $("guestNote").hidden = !user.isGuest;
@@ -707,6 +826,16 @@ function handle(m) {
       updateMatchControls();
       break;
     case "error": msg(m.message); break;
+    case "ruby_error":
+      if (!$("game").hidden) {
+        $("gameReaction").textContent = m.message;
+        $("gameReaction").hidden = false;
+      } else if (!$("end").hidden) {
+        $("res").textContent += ` · ${m.message}`;
+      } else {
+        msg(m.message);
+      }
+      break;
     case "created": {
       role = "host"; show("wait"); $("wcode").textContent = m.code;
       $("wset").textContent = units[m.units] + " \u00b7 " + modes[m.mode] +
@@ -785,6 +914,7 @@ function handle(m) {
       setGameAvatar(1, matchAvatars[role], names[role]);
       setGameAvatar(2, matchAvatars[opp()], names[opp()]);
       $("s1").textContent = 0; $("s2").textContent = 0;
+      questionStartingScores = { host: 0, guest: 0 };
       ownMatchFinished = false;
       $("questionCard").hidden = false; $("waitingCard").hidden = true; $("clock").hidden = false;
       clearSuddenDeath();
@@ -804,7 +934,16 @@ function handle(m) {
       $("waitingCard").hidden = true;
       $("clock").hidden = true;
       $("laughButton").disabled = true;
-      showRoundTransition(m.nextQuestion, m.total, m.scores, m.durationMs, m.tiebreaker);
+      roundTransitionQuestionIndex = questionIndex;
+      showRoundTransition(
+        m.nextQuestion,
+        m.total,
+        m.scores,
+        questionStartingScores,
+        m.correctAnswers,
+        m.durationMs,
+        m.tiebreaker,
+      );
       break;
     case "sudden_death":
       startSuddenDeathCountdown(m.durationMs, m.remainingRole);
@@ -817,6 +956,10 @@ function handle(m) {
       break;
     case "question": {
       hideRoundTransition();
+      questionStartingScores = {
+        [role]: Number($("s1").textContent) || 0,
+        [opp()]: Number($("s2").textContent) || 0,
+      };
       $("questionCard").hidden = false;
       $("waitingCard").hidden = true;
       $("laughButton").disabled = false;
@@ -915,6 +1058,9 @@ function handle(m) {
       if (m.timedOut) lastAnswerMessage = "";
       break;
     }
+    case "ruby_balance":
+      receiveRubyReward(m);
+      break;
     case "rematch_requested":
       $("rematchBtn").hidden = false;
       $("rematchBtn").disabled = false;
@@ -946,6 +1092,7 @@ function handle(m) {
     case "end": {
       playSound(m.winner ? (m.winner === role ? "win" : "loss") : "question");
       clearInterval(timer);
+      flushPendingRubyRewards();
       hideRoundTransition();
       clearSuddenDeath();
       clearTimeout(laughReactionTimer);

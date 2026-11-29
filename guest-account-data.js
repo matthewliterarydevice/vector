@@ -1,6 +1,6 @@
 "use strict";
 
-const CASUAL_STATS = ["games", "wins", "losses", "draws"];
+const CASUAL_STATS = ["games", "wins", "losses", "draws", "rubies"];
 
 function findGuestAccountBySessionHash(db, sessionHash) {
   if (!sessionHash) return null;

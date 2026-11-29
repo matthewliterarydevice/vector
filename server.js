@@ -15,6 +15,7 @@ const {
 const { renameAccountUsername } = require("./account-username");
 const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("./bot-timing");
 const { recordMatchStats } = require("./match-stats");
+const { awardRubies, randomRubyReward } = require("./ruby-rewards");
 const {
   createRaceState,
   addLaughPenalty,
@@ -82,7 +83,7 @@ const pool = DATABASE_URL
 const sessions = new Map();
 const MODES = { casual: "Casual", ranked: "Ranked" };
 const MODE_LEVELS = { casual: ["e", "h"], ranked: ["e", "h"] };
-const DEFAULT_STATS = { games: 0, wins: 0, losses: 0, draws: 0, rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000 };
+const DEFAULT_STATS = { games: 0, wins: 0, losses: 0, draws: 0, rubies: 0, rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000 };
 const PLAYER_PAGE_SIZE = 30;
 const LEADERBOARD_SIZE = 50;
 
@@ -1030,6 +1031,10 @@ function sendTimeoutResult(r, role, questionIndex) {
 function resolveQuestion(r, questionIndex) {
   if (rooms.get(r.code) !== r || r.phase !== "q" ||
       r.questionIndex !== questionIndex || !questionResolved(r.race)) return;
+  const correctAnswers = {
+    host: r.race.answers.host === "correct",
+    guest: r.race.answers.guest === "correct",
+  };
   clearTimeout(r.questionTimer);
   clearTimeout(r.graceTimer);
   clearTimeout(r.botTimer);
@@ -1062,6 +1067,7 @@ function resolveQuestion(r, questionIndex) {
     nextQuestion: r.race.progress.host + 1,
     total: r.total,
     scores: { ...r.race.scores },
+    correctAnswers,
     durationMs: BETWEEN_QUESTIONS_MS,
     tiebreaker: r.tiebreakerActive,
   });
@@ -1199,6 +1205,24 @@ async function endMatch(r) {
   [r.players.host.ws, r.players.guest.ws].forEach(w => { if (w) w.room = null; });
 }
 
+function awardCorrectAnswerRubies(player, questionIndex, amount) {
+  void updateAccounts(db => {
+    const user = db.users[player.accountId];
+    if (!user) return NO_ACCOUNT_WRITE;
+    user.stats = userStats(user);
+    return { amount, balance: awardRubies(user.stats, amount) };
+  }).then(reward => {
+    if (reward === null) throw new Error("Player account no longer exists.");
+    send(player.ws, { type: "ruby_balance", ...reward, questionIndex });
+  }).catch(error => {
+    console.error("Failed to award Ruby:", error);
+    send(player.ws, {
+      type: "ruby_error",
+      message: "Your Ruby reward could not be saved. Please try again later.",
+    });
+  });
+}
+
 async function recordMatchResult(r) {
   if (!r.players.guest) return;
   const winner = matchWinner(r.race);
@@ -1270,6 +1294,7 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
   if (role === "guest" && r.bot) clearTimeout(r.botTimer);
   const elapsedMs = Date.now() - r.startedAt;
   if (!submitAnswer(r.race, role, ok, r.total, elapsedMs)) return;
+  const rubyReward = ok && r.players[role].accountId ? randomRubyReward() : null;
   send(r.players[role].ws, {
     type: "answer_result",
     questionIndex,
@@ -1281,6 +1306,7 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
     ...(it.t === "f" ? { tolerance: b.tolerance } : {}),
   });
   send(r.players[other(role)].ws, { type: "opponent_answer", correct: ok });
+  if (rubyReward !== null) awardCorrectAnswerRubies(r.players[role], questionIndex, rubyReward);
   if (cheatViolation) {
     send(r.players[role].ws, {
       type: "laugh",

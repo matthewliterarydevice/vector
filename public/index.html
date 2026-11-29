@@ -42,7 +42,14 @@
 <header class="top">
   <div>
     <a class="brand brand-link" href="/" aria-label="study1v1 home"><img class="brand-mark" src="/logo-mark.svg" width="34" height="34" alt=""><span class="brand-wordmark">study<span class="brand-duel">1v1</span></span></a>
-    <button class="sound-toggle" id="soundToggle" type="button" aria-pressed="false">Sound: On</button>
+    <button class="sound-toggle" id="soundToggle" type="button" aria-label="Mute sound" title="Mute sound" aria-pressed="true">
+      <svg class="sound-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path class="speaker-body" d="M3 9v6h4l5 4V5L7 9H3z"></path>
+        <path class="sound-waves" d="M16 9a5 5 0 0 1 0 6M19 5a10 10 0 0 1 0 14"></path>
+        <path class="sound-muted" d="m16 9 5 6m0-6-5 6"></path>
+      </svg>
+    </button>
+    <div class="ruby-wallet" id="rubyWallet" role="status" aria-live="polite" aria-label="Ruby balance" title="Ruby balance"><span class="ruby-gem" id="rubyCounterIcon" aria-hidden="true"></span><strong id="statRubies">0</strong></div>
     <div class="account-menu">
       <button class="avatar-button" id="accountBtn" aria-label="Open account menu" aria-expanded="false"><span id="avatarFallback">?</span><img id="avatarImage" alt="" hidden></button>
       <div class="account-dropdown" id="accountDropdown" hidden>
@@ -174,12 +181,12 @@
       <div class="round-transition-scoreboard">
         <div class="round-transition-player">
           <div class="game-avatar round-transition-avatar"><span id="gameFallbackBreak1"></span><img id="gameAvatarBreak1" alt="" hidden></div>
-          <strong id="roundPlayer1"></strong><b id="roundScore1">0</b>
+          <strong id="roundPlayer1"></strong><b id="roundScore1">0</b><span class="round-player-result" id="roundResult1"></span>
         </div>
         <span class="round-transition-versus">VS</span>
         <div class="round-transition-player">
           <div class="game-avatar round-transition-avatar"><span id="gameFallbackBreak2"></span><img id="gameAvatarBreak2" alt="" hidden></div>
-          <strong id="roundPlayer2"></strong><b id="roundScore2">0</b>
+          <strong id="roundPlayer2"></strong><b id="roundScore2">0</b><span class="round-player-result" id="roundResult2"></span>
         </div>
       </div>
       <div class="round-next">
