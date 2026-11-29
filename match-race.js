@@ -55,6 +55,11 @@ function raceComplete(state, total) {
   return state.progress.host >= total && state.progress.guest >= total;
 }
 
+function shouldPlayTiebreaker(state, total, hasTiebreaker) {
+  return hasTiebreaker && raceComplete(state, total) &&
+    state.scores.host === state.scores.guest;
+}
+
 function matchWinner(state) {
   if (state.scores.host !== state.scores.guest) {
     return state.scores.host > state.scores.guest ? "host" : "guest";
@@ -73,5 +78,6 @@ module.exports = {
   questionResolved,
   advanceQuestion,
   raceComplete,
+  shouldPlayTiebreaker,
   matchWinner,
 };
