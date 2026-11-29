@@ -8,6 +8,7 @@ let authEnabled = false, authClient = null, authSessionActive = false, profileSe
 let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, opponentFinished = false, lastAnswerMessage = "";
 let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false;
 let laughReactionTimer = null, roundTransitionTimer = null, nextTimerTickAt = null;
+let questionDurationMs = 0, questionTimerStarted = false;
 let soundEnabled = true;
 let playerOffset = 0, playerRequestId = 0, playerSearchTimer = null;
 try { soundEnabled = localStorage.getItem("vector_sound") !== "off"; } catch {}
@@ -762,6 +763,7 @@ function handle(m) {
       $("laughPenalty").textContent = "Costs 0.5 seconds on your finish time per laugh";
       $("note").textContent = ""; questionIndex = null; mine = null; lastAnswerMessage = "";
       deadlineAt = null; graceEndsAt = null;
+      questionDurationMs = 0; questionTimerStarted = false;
       break;
     case "progress":
       updateGameProgress(m.progress, m.scores, m.total);
@@ -792,6 +794,8 @@ function handle(m) {
       mine = null;
       deadlineAt = m.deadlineAt;
       graceEndsAt = null;
+      questionDurationMs = m.durationMs;
+      questionTimerStarted = false;
       $("clock").hidden = false;
       $("note").textContent = "";
       lastAnswerMessage = "";
@@ -821,9 +825,11 @@ function handle(m) {
       clearInterval(timer);
       const updateQuestionClock = () => {
         const deadline = graceEndsAt ?? deadlineAt;
-        const remaining = Math.max(0, deadline - Date.now());
+        const remaining = questionTimerStarted
+          ? Math.max(0, deadline - Date.now())
+          : questionDurationMs;
         $("clock").textContent = fmt(remaining);
-        if (remaining > 0 && mine === null && document.visibilityState === "visible") {
+        if (questionTimerStarted && remaining > 0 && mine === null && document.visibilityState === "visible") {
           const tickInterval = Math.max(0.22, Math.min(1, remaining / 10_000));
           const now = Date.now();
           if (nextTimerTickAt === null) {
@@ -839,6 +845,8 @@ function handle(m) {
       break;
     }
     case "round_state": {
+      if (m.round !== questionIndex) break;
+      deadlineAt = m.deadlineAt;
       graceEndsAt = m.graceEndsAt;
       const opponentAnswer = m.answers[opp()];
       if (m.answers[role] === "locked") {
@@ -882,8 +890,12 @@ function handle(m) {
       break;
     }
     case "opponent_answer":
-      $("clock").classList.add("opponent-answered");
-      playSound(m.correct ? "opponentCorrect" : "opponentIncorrect");
+      if (m.questionIndex === questionIndex) {
+        questionTimerStarted = true;
+        nextTimerTickAt = null;
+        $("clock").classList.add("opponent-answered");
+        playSound(m.correct ? "opponentCorrect" : "opponentIncorrect");
+      }
       break;
     case "end": {
       playSound(m.winner ? (m.winner === role ? "win" : "loss") : "question");
