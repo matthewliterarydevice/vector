@@ -890,7 +890,7 @@ function answer(v) {
   if (currentReviewQuestion) currentReviewQuestion.playerAnswer = v;
   [...$("chs").children].forEach((b, i) => { b.disabled = true; if (i === v) b.classList.add("sel"); });
   $("fv").disabled = true; $("fsub").disabled = true;
-  $("note").textContent = "Answer sent\u2026";
+  $("note").textContent = "";
   send({ type: "answer", questionIndex, value: v });
 }
 
