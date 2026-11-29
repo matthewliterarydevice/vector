@@ -5,7 +5,7 @@ let ws, role = null, names = {}, units = {}, modes = {}, mine = null, questionIn
 let account = null, authMode = "login", queued = false, countdownTimer = null;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
 let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, opponentFinished = false, lastAnswerMessage = "";
-let suddenDeathInterval = null;
+let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false;
 let laughReactionTimer = null;
 let soundEnabled = true;
 try { soundEnabled = localStorage.getItem("vector_sound") !== "off"; } catch {}
@@ -105,12 +105,18 @@ function setGameAvatar(position, src, name) {
 function clearSuddenDeath() {
   clearInterval(suddenDeathInterval);
   suddenDeathInterval = null;
+  suddenDeathActive = false;
   $("suddenDeathCard").hidden = true;
+  $("clock").hidden = ownMatchFinished;
 }
 
-function startSuddenDeathCountdown(durationMs) {
+function startSuddenDeathCountdown(durationMs, remainingRole) {
   clearSuddenDeath();
-  $("suddenDeathMessage").textContent = "Finish your remaining questions before time runs out.";
+  suddenDeathActive = true;
+  $("clock").hidden = true;
+  $("suddenDeathMessage").textContent = role === remainingRole
+    ? "Finish your remaining questions before time runs out."
+    : `${names[remainingRole]} has until this timer expires to finish.`;
   $("suddenDeathCard").hidden = false;
   const deadline = performance.now() + durationMs;
   const update = () => {
@@ -138,11 +144,11 @@ function updateGameProgress(progress, score, total) {
   $("p2").textContent = `${otherProgress}/${total} done`;
   $("s1").textContent = score;
   opponentFinished = otherProgress >= total;
-  const ownFinished = ownProgress >= total;
-  $("questionCard").hidden = ownFinished;
-  $("waitingCard").hidden = !ownFinished;
-  $("clock").hidden = ownFinished;
-  if (ownFinished) {
+  ownMatchFinished = ownProgress >= total;
+  $("questionCard").hidden = ownMatchFinished;
+  $("waitingCard").hidden = !ownMatchFinished;
+  $("clock").hidden = ownMatchFinished || suddenDeathActive;
+  if (ownMatchFinished) {
     clearInterval(timer);
     $("waitingTitle").textContent = `You finished ${ownProgress}/${total}`;
     $("waitingMessage").textContent = `Waiting for ${names[otherRole]} to finish.`;
@@ -496,6 +502,7 @@ function handle(m) {
       setGameAvatar(2, matchAvatars[opp()], names[opp()]);
       $("s1").textContent = 0;
       $("p1").textContent = `0/${m.total} done`; $("p2").textContent = `0/${m.total} done`;
+      ownMatchFinished = false;
       $("questionCard").hidden = false; $("waitingCard").hidden = true; $("clock").hidden = false;
       clearSuddenDeath();
       clearTimeout(laughReactionTimer);
@@ -508,7 +515,7 @@ function handle(m) {
       updateGameProgress(m.progress, m.score, m.total);
       break;
     case "sudden_death":
-      startSuddenDeathCountdown(m.durationMs);
+      startSuddenDeathCountdown(m.durationMs, m.remainingRole);
       break;
     case "laugh":
       showLaughReaction(m.name);

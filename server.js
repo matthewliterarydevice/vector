@@ -720,10 +720,13 @@ function sendProgress(r) {
 function startSuddenDeath(r, finishedRole) {
   const remainingRole = other(finishedRole);
   if (r.race.progress[remainingRole] >= r.total || r.suddenDeathTimer) return;
-  send(r.players[remainingRole].ws, {
-    type: "sudden_death",
-    durationMs: SUDDEN_DEATH_MS,
-  });
+  for (const role of ["host", "guest"]) {
+    send(r.players[role].ws, {
+      type: "sudden_death",
+      durationMs: SUDDEN_DEATH_MS,
+      remainingRole,
+    });
+  }
   r.suddenDeathTimer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase === "done") return;
     if (!raceComplete(r.race, r.total)) void endMatch(r);
