@@ -2,17 +2,44 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { createRaceState, addLaughPenalty, submitAnswer, raceComplete, matchWinner } = require("../match-race");
+const {
+  createRaceState,
+  addLaughPenalty,
+  submitAnswer,
+  lockAnswer,
+  questionResolved,
+  advanceQuestion,
+  raceComplete,
+  matchWinner,
+} = require("../match-race");
 
-test("players advance independently and incorrect answers still count as completed", () => {
+test("wrong answers lock a player out without advancing either player", () => {
   const state = createRaceState();
 
-  submitAnswer(state, "host", true, 5, 1000);
-  submitAnswer(state, "host", false, 5, 2000);
+  assert.equal(submitAnswer(state, "host", false, 5, 1000), true);
+  assert.equal(submitAnswer(state, "host", true, 5, 2000), false);
+  assert.equal(state.answers.host, "locked");
+  assert.equal(questionResolved(state), false);
+  assert.deepEqual(state.progress, { host: 0, guest: 0 });
+  assert.equal(state.scores.host, 0);
 
-  assert.deepEqual(state.progress, { host: 2, guest: 0 });
-  assert.deepEqual(state.scores, { host: 1, guest: 0 });
-  assert.equal(raceComplete(state, 5), false);
+  assert.equal(submitAnswer(state, "guest", true, 5, 3000), true);
+  assert.equal(questionResolved(state), true);
+  assert.equal(advanceQuestion(state, 5, 3000), true);
+  assert.deepEqual(state.progress, { host: 1, guest: 1 });
+  assert.deepEqual(state.scores, { host: 0, guest: 1 });
+  assert.deepEqual(state.answers, { host: null, guest: null });
+});
+
+test("both locked-out players can advance immediately", () => {
+  const state = createRaceState();
+
+  assert.equal(lockAnswer(state, "host", 5, 1000), true);
+  assert.equal(lockAnswer(state, "guest", 5, 1500), true);
+  assert.equal(questionResolved(state), true);
+  assert.equal(advanceQuestion(state, 5, 1500), true);
+  assert.deepEqual(state.progress, { host: 1, guest: 1 });
+  assert.deepEqual(state.scores, { host: 0, guest: 0 });
 });
 
 test("most correct answers win; finish time breaks ties", () => {
@@ -46,6 +73,8 @@ test("laughing adds half a second to the player's finish time", () => {
 
   for (let index = 0; index < 5; index++) {
     submitAnswer(state, "host", true, 5, (index + 1) * 1000);
+    submitAnswer(state, "guest", false, 5, (index + 1) * 1000);
+    advanceQuestion(state, 5, (index + 1) * 1000);
   }
   assert.equal(state.finishedAt.host, 6000);
   assert.equal(state.laughPenaltyMs.host, 1000);
@@ -61,13 +90,11 @@ test("the match completes only after both players finish all questions", () => {
   const state = createRaceState();
   for (let index = 0; index < 5; index++) {
     submitAnswer(state, "host", true, 5, (index + 1) * 1000);
-  }
-
-  assert.equal(state.finishedAt.host, 5000);
-  assert.equal(state.finishedAt.guest, null);
-  assert.equal(raceComplete(state, 5), false);
-  for (let index = 0; index < 5; index++) {
+    assert.equal(raceComplete(state, 5), false);
     submitAnswer(state, "guest", true, 5, (index + 2) * 1000);
+    advanceQuestion(state, 5, (index + 2) * 1000);
   }
+  assert.equal(state.finishedAt.host, 5000);
+  assert.equal(state.finishedAt.guest, 6000);
   assert.equal(raceComplete(state, 5), true);
 });

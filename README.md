@@ -11,7 +11,7 @@ npm start
 
 Open <http://localhost:3000>. Without `DATABASE_URL`, the server uses the local `accounts.json` store. If Neon variables are present in `.env.local`, the app uses Neon Postgres and Neon Auth instead.
 
-Matches use five distinct questions per player (three multiple-choice and two free-response). Players advance independently after every answer. During a match, players see only their own correct-answer count and their opponent's progress. The most correct answers win, with completion time breaking ties. When one player finishes first, the other gets 30 seconds to finish their remaining questions, and both players see the countdown. Players can laugh at their opponent, adding 0.5 seconds to their own finish time per laugh. The results screen lets players review each question, their answer, and the correct answer.
+Matches use five shared questions (three multiple-choice and two free-response). A wrong answer locks that player out for the current question without advancing it; if both players are locked out, the game advances immediately. The first correct answer gives the other player a 12-second grace period, then both advance together. Each question also has a hard time limit of 45 seconds for Easy, 75 seconds for Hard, and 100 seconds for AP exam questions. When a match selects from multiple difficulty tiers, it favors the less difficult tier. The most correct answers win, with completion time breaking ties. Players can laugh at their opponent, adding 0.5 seconds to their own finish time per laugh. The results screen lets players review each question, their answer, and the correct answer.
 
 ## Neon and Render
 

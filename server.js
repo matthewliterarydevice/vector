@@ -13,7 +13,17 @@ const {
   deleteAccountData,
 } = require("./account-deletion");
 const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("./bot-timing");
-const { createRaceState, addLaughPenalty, submitAnswer, raceComplete, matchWinner } = require("./match-race");
+const {
+  createRaceState,
+  addLaughPenalty,
+  submitAnswer,
+  lockAnswer,
+  questionResolved,
+  advanceQuestion,
+  raceComplete,
+  matchWinner,
+} = require("./match-race");
+const { getGracePeriodMs, getQuestionTimeLimit } = require("./question-timing");
 const {
   createQuestionHistoryEntry,
   recordPlayerAnswer,
@@ -735,12 +745,13 @@ const { pick } = createQuestionSelector({
 
 function scheduleBotAnswer(r, role) {
   const questionIndex = r.race.progress[role];
-  if (questionIndex >= r.total || r.phase !== "q") return;
+  if (questionIndex >= r.total || r.phase !== "q" || r.race.answers[role] !== null) return;
   const difficulty = BOT_DIFFICULTIES[r.botDifficulty];
   const it = r.items[questionIndex];
   const delay = getBotAnswerDelay(difficulty, entry(it).diff, randInt);
   r.botTimer = setTimeout(() => {
-    if (rooms.get(r.code) !== r || r.phase !== "q" || r.race.progress[role] !== questionIndex) return;
+    if (rooms.get(r.code) !== r || r.phase !== "q" ||
+        r.race.progress[role] !== questionIndex || r.race.answers[role] !== null) return;
     const question = entry(it);
     let answer;
     if (Math.random() < difficulty.accuracy) answer = question.answer;
@@ -781,6 +792,78 @@ function sendProgress(r) {
   }
 }
 
+function sendRoundState(r) {
+  const message = {
+    type: "round_state",
+    round: r.questionIndex,
+    answers: { ...r.race.answers },
+    deadlineAt: r.questionDeadlineAt,
+    graceEndsAt: r.graceEndsAt,
+  };
+  for (const role of ["host", "guest"]) send(r.players[role].ws, message);
+}
+
+function sendTimeoutResult(r, role, questionIndex) {
+  const it = r.items[questionIndex], b = entry(it);
+  send(r.players[role].ws, {
+    type: "answer_result",
+    questionIndex,
+    correct: false,
+    timedOut: true,
+    finished: questionIndex === r.total - 1,
+    answer: b.answer,
+    unit: b.unitLabel || null,
+    ...(it.t === "f" ? { tolerance: b.tolerance } : {}),
+  });
+}
+
+function resolveQuestion(r, questionIndex) {
+  if (rooms.get(r.code) !== r || r.phase !== "q" ||
+      r.questionIndex !== questionIndex || !questionResolved(r.race)) return;
+  clearTimeout(r.questionTimer);
+  clearTimeout(r.graceTimer);
+  clearTimeout(r.botTimer);
+  r.questionTimer = null;
+  r.graceTimer = null;
+  r.botTimer = null;
+  r.graceEndsAt = null;
+
+  advanceQuestion(r.race, r.total, Date.now() - r.startedAt);
+  sendProgress(r);
+  if (raceComplete(r.race, r.total)) {
+    void endMatch(r);
+    return;
+  }
+  sendQuestion(r);
+}
+
+function lockPendingPlayers(r, questionIndex) {
+  for (const role of ["host", "guest"]) {
+    if (r.race.answers[role] !== null) continue;
+    if (lockAnswer(r.race, role, r.total, Date.now() - r.startedAt)) {
+      sendTimeoutResult(r, role, questionIndex);
+    }
+  }
+  sendRoundState(r);
+}
+
+function startGracePeriod(r, questionIndex) {
+  const graceMs = getGracePeriodMs(r.questionDeadlineAt);
+  r.graceEndsAt = Date.now() + graceMs;
+  sendRoundState(r);
+  if (graceMs === 0) {
+    lockPendingPlayers(r, questionIndex);
+    resolveQuestion(r, questionIndex);
+    return;
+  }
+  r.graceTimer = setTimeout(() => {
+    if (rooms.get(r.code) !== r || r.phase !== "q" ||
+        r.questionIndex !== questionIndex || questionResolved(r.race)) return;
+    lockPendingPlayers(r, questionIndex);
+    resolveQuestion(r, questionIndex);
+  }, graceMs);
+}
+
 function startSuddenDeath(r, finishedRole) {
   const remainingRole = other(finishedRole);
   if (r.race.progress[remainingRole] >= r.total || r.suddenDeathTimer) return;
@@ -804,23 +887,37 @@ function startSuddenDeath(r, finishedRole) {
   }, SUDDEN_DEATH_START_DELAY_MS);
 }
 
-function sendQuestion(r, role) {
-  const round = r.race.progress[role];
-  if (round >= r.total) return;
+function sendQuestion(r) {
+  const round = r.race.progress.host;
+  if (round >= r.total || r.race.progress.guest !== round) return;
   r.phase = "q";
   const it = r.items[round], b = entry(it), t = it.t;
-  send(r.players[role].ws, {
-    type: "question", round, total: r.total, t, text: b.q, mode: r.mode,
-    subject: bank.units[r.units], difficulty: bank.difficulties[b.diff],
-    ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
-  });
-  if (r.bot && role === "guest") scheduleBotAnswer(r, role);
+  const durationMs = getQuestionTimeLimit(b.diff);
+  r.questionIndex = round;
+  r.questionDeadlineAt = Date.now() + durationMs;
+  r.graceEndsAt = null;
+  r.questionTimer = setTimeout(() => {
+    if (rooms.get(r.code) !== r || r.phase !== "q" || r.questionIndex !== round) return;
+    lockPendingPlayers(r, round);
+    resolveQuestion(r, round);
+  }, durationMs);
+  for (const role of ["host", "guest"]) {
+    send(r.players[role].ws, {
+      type: "question", round, total: r.total, t, text: b.q, mode: r.mode,
+      subject: bank.units[r.units], difficulty: bank.difficulties[b.diff],
+      durationMs, deadlineAt: r.questionDeadlineAt,
+      ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
+    });
+  }
+  if (r.bot) scheduleBotAnswer(r, "guest");
 }
 
 async function endMatch(r) {
   const winner = matchWinner(r.race);
   r.phase = "done";
   clearTimeout(r.botTimer);
+  clearTimeout(r.questionTimer);
+  clearTimeout(r.graceTimer);
   clearTimeout(r.suddenDeathTimer);
   let historySaved = true;
   try {
@@ -905,7 +1002,15 @@ async function recordMatchResult(r) {
 }
 
 function onAnswer(r, role, questionIndex, v) {
-  if (r.phase !== "q" || r.race.progress[role] >= r.total || questionIndex !== r.race.progress[role]) return;
+  if (r.phase !== "q" || r.race.progress[role] >= r.total ||
+      questionIndex !== r.questionIndex || questionIndex !== r.race.progress[role] ||
+      r.race.answers[role] !== null) return;
+  const activeDeadline = r.graceEndsAt ?? r.questionDeadlineAt;
+  if (Date.now() >= activeDeadline) {
+    lockPendingPlayers(r, questionIndex);
+    resolveQuestion(r, questionIndex);
+    return;
+  }
   const it = r.items[questionIndex], b = entry(it);
   recordPlayerAnswer(r.questionHistory[questionIndex], role, v);
   const ok = it.t === "m"
@@ -918,18 +1023,21 @@ function onAnswer(r, role, questionIndex, v) {
     type: "answer_result",
     questionIndex,
     correct: ok,
-    finished: r.race.progress[role] >= r.total,
+    finished: questionIndex === r.total - 1,
     answer: b.answer,
     unit: b.unitLabel || null,
     ...(it.t === "f" ? { tolerance: b.tolerance } : {}),
   });
-  sendProgress(r);
-  if (r.race.progress[role] >= r.total) {
-    if (raceComplete(r.race, r.total)) void endMatch(r);
-    else startSuddenDeath(r, role);
+  send(r.players[other(role)].ws, { type: "opponent_answer", correct: ok });
+  if (ok && !questionResolved(r.race) && r.graceEndsAt === null) {
+    startGracePeriod(r, questionIndex);
+  } else {
+    sendRoundState(r);
+  }
+  if (questionResolved(r.race)) {
+    resolveQuestion(r, questionIndex);
     return;
   }
-  sendQuestion(r, role);
 }
 
 function onLaugh(r, role) {
@@ -957,6 +1065,11 @@ function makeRoom(units, mode, host, guest = null) {
     bot: Boolean(guest && guest.isBot), botDifficulty: guest && guest.difficulty,
     race: createRaceState(),
     suddenDeathTimer: null,
+    questionTimer: null,
+    graceTimer: null,
+    questionIndex: null,
+    questionDeadlineAt: null,
+    graceEndsAt: null,
     players: { host, guest },
     questionHistory: items.map(item => createQuestionHistoryEntry(item, entry(item))),
   };
@@ -989,8 +1102,7 @@ async function startMatch(r) {
     send(r.players.guest.ws, { type: "start", names, role: "guest", avatars, total: r.total });
     r.phase = "q";
     sendProgress(r);
-    sendQuestion(r, "host");
-    sendQuestion(r, "guest");
+    sendQuestion(r);
   }, 5000);
 }
 
@@ -1131,6 +1243,8 @@ async function initializeSocket(ws, req) {
     if (!r) return;
     clearTimeout(r.timer);
     clearTimeout(r.botTimer);
+    clearTimeout(r.questionTimer);
+    clearTimeout(r.graceTimer);
     clearTimeout(r.suddenDeathTimer);
     rooms.delete(r.code);
     const o = r.players[other(ws.role)];

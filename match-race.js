@@ -6,6 +6,7 @@ function createRaceState() {
   return {
     progress: { host: 0, guest: 0 },
     scores: { host: 0, guest: 0 },
+    answers: { host: null, guest: null },
     finishedAt: { host: null, guest: null },
     laughPenaltyMs: { host: 0, guest: 0 },
   };
@@ -18,12 +19,35 @@ function addLaughPenalty(state, role) {
 }
 
 function submitAnswer(state, role, correct, total, elapsedMs) {
-  if (state.progress[role] >= total) return false;
-  state.progress[role]++;
+  if (state.progress[role] >= total || state.answers[role] !== null) return false;
+  state.answers[role] = correct ? "correct" : "locked";
   if (correct) state.scores[role]++;
-  if (state.progress[role] === total) {
+  if (correct && state.progress[role] === total - 1) {
     state.finishedAt[role] = elapsedMs + state.laughPenaltyMs[role];
   }
+  return true;
+}
+
+function lockAnswer(state, role, total, elapsedMs) {
+  if (state.progress[role] >= total || state.answers[role] !== null) return false;
+  state.answers[role] = "locked";
+  return true;
+}
+
+function questionResolved(state) {
+  return state.answers.host !== null && state.answers.guest !== null;
+}
+
+function advanceQuestion(state, total, elapsedMs) {
+  if (!questionResolved(state)) return false;
+  for (const role of ["host", "guest"]) {
+    if (state.progress[role] >= total) continue;
+    state.progress[role]++;
+    if (state.progress[role] === total && state.finishedAt[role] === null) {
+      state.finishedAt[role] = elapsedMs + state.laughPenaltyMs[role];
+    }
+  }
+  state.answers = { host: null, guest: null };
   return true;
 }
 
@@ -41,4 +65,13 @@ function matchWinner(state) {
   return hostTime < guestTime ? "host" : "guest";
 }
 
-module.exports = { createRaceState, addLaughPenalty, submitAnswer, raceComplete, matchWinner };
+module.exports = {
+  createRaceState,
+  addLaughPenalty,
+  submitAnswer,
+  lockAnswer,
+  questionResolved,
+  advanceQuestion,
+  raceComplete,
+  matchWinner,
+};

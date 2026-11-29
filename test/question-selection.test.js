@@ -41,7 +41,10 @@ test("one dynamic template cannot collapse selected questions into duplicates", 
   const questions = selector.pick("K", "casual");
 
   assert.equal(new Set(questions.map(questionKey)).size, 5);
-  assert.deepEqual(questions.map(questionKey), ["m:0", "m:1", "m:2", "f:0", "f:1"]);
+  assert.deepEqual(
+    questions.map(questionKey).sort(),
+    ["m:0", "m:1", "m:2", "f:0", "f:1"].sort(),
+  );
 });
 
 test("selection includes static questions when randomized templates are available", () => {
@@ -54,6 +57,28 @@ test("selection includes static questions when randomized templates are availabl
   const questions = selector.pick("K", "casual");
 
   assert.deepEqual(questions.map(questionKey), ["m:2", "m:3", "m:0", "f:2", "f:0"]);
+});
+
+test("selection favors the lower difficulty tier when both tiers are available", () => {
+  const syntheticBank = {
+    mc: [
+      { unit: "K", diff: "e" },
+      { unit: "K", diff: "e" },
+      { unit: "K", diff: "e" },
+      { unit: "K", diff: "h" },
+    ],
+    frq: [
+      { unit: "K", diff: "e" },
+      { unit: "K", diff: "h" },
+    ],
+  };
+  const selector = selectorFor(syntheticBank);
+
+  const questions = selector.pick("K", "casual");
+
+  assert.deepEqual(questions.slice(0, 3).map(question => syntheticBank.mc[question.i].diff), ["e", "e", "e"]);
+  assert.equal(syntheticBank.frq[questions[3].i].diff, "e");
+  assert.equal(syntheticBank.frq[questions[4].i].diff, "h");
 });
 
 test("a larger dynamic Kinematics pool does not force the runner question into every match", () => {

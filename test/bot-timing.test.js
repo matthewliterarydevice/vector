@@ -3,12 +3,13 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("../bot-timing");
+const { getQuestionTimeLimit } = require("../question-timing");
 
 test("bot delays increase with question difficulty and decrease with bot difficulty", () => {
   const expectedDelays = {
-    easy: { e: 120000, h: 135000, a: 150000 },
-    medium: { e: 60000, h: 75000, a: 90000 },
-    hard: { e: 45000, h: 60000, a: 75000 },
+    easy: { e: 6000, h: 8000, a: 10000 },
+    medium: { e: 4000, h: 6000, a: 8000 },
+    hard: { e: 2000, h: 4000, a: 6000 },
   };
   const questionDifficulties = ["e", "h", "a"];
   const botDifficulties = ["easy", "medium", "hard"];
@@ -23,7 +24,8 @@ test("bot delays increase with question difficulty and decrease with bot difficu
     for (const questionDifficulty of questionDifficulties) {
       const expectedDelay = expectedDelays[level][questionDifficulty];
       assert.equal(getBotAnswerDelay(difficulty, questionDifficulty, randomInt), expectedDelay);
-      assert.ok(expectedDelay >= 30000);
+      assert.ok(expectedDelay < getQuestionTimeLimit(questionDifficulty));
+      assert.ok(expectedDelay < 12000);
       assert.deepEqual(difficulty.delays[questionDifficulty], {
         min: expectedDelay,
         max: expectedDelay,

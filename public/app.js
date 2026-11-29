@@ -1,7 +1,7 @@
 import { createAuthClient } from "@neon/auth";
 
 const $ = id => document.getElementById(id);
-let ws, role = null, names = {}, units = {}, modes = {}, mine = null, questionIndex = null, t0 = 0, timer = null, ready = false;
+let ws, role = null, names = {}, units = {}, modes = {}, mine = null, questionIndex = null, deadlineAt = null, graceEndsAt = null, timer = null, ready = false;
 let account = null, authMode = "login", queued = false, countdownTimer = null;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
 let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, opponentFinished = false, lastAnswerMessage = "";
@@ -23,22 +23,51 @@ function updateSoundToggle() {
 
 function playSound(kind) {
   if (!soundEnabled || !audioContext) return;
+  const now = audioContext.currentTime;
+  if (kind === "vs") {
+    const duration = 0.65;
+    const buffer = audioContext.createBuffer(1, audioContext.sampleRate * duration, audioContext.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
+
+    const source = audioContext.createBufferSource();
+    const filter = audioContext.createBiquadFilter();
+    const gain = audioContext.createGain();
+    source.buffer = buffer;
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(500, now);
+    filter.frequency.exponentialRampToValueAtTime(3200, now + 0.2);
+    filter.frequency.exponentialRampToValueAtTime(650, now + duration);
+    filter.Q.value = 0.8;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioContext.destination);
+    source.start(now);
+    source.stop(now + duration);
+    return;
+  }
+
   const tones = {
     question: [520],
-    start: [523, 659, 784],
-    win: [660, 880],
-    loss: [330, 247],
+    answerCorrect: [740, 988],
+    answerIncorrect: [330, 247],
+    opponentCorrect: [587, 784],
+    opponentIncorrect: [294, 220],
+    win: [523, 659, 784, 1047, 1318],
+    loss: [392, 349, 311, 262],
   }[kind] || [];
-  const now = audioContext.currentTime;
   tones.forEach((frequency, index) => {
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
-    const onset = now + index * 0.11;
+    const onset = now + index * (kind === "win" || kind === "loss" ? 0.14 : 0.1);
     oscillator.type = "sine";
     oscillator.frequency.value = frequency;
     gain.gain.setValueAtTime(0.0001, onset);
-    gain.gain.exponentialRampToValueAtTime(0.12, onset + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, onset + 0.2);
+    gain.gain.exponentialRampToValueAtTime(kind.startsWith("opponent") ? 0.07 : 0.12, onset + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, onset + (kind === "win" || kind === "loss" ? 0.28 : 0.16));
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
     oscillator.start(onset);
@@ -473,7 +502,7 @@ function handle(m) {
         ` · ${m.total} questions (${m.multipleChoice} multiple choice, ${m.freeResponse} free response)`;
       break;
     case "matchup": {
-      playSound("start");
+      playSound("vs");
       reviewQuestions = [];
       currentReviewQuestion = null;
       $("reviewPanel").replaceChildren();
@@ -535,6 +564,7 @@ function handle(m) {
       $("laughButton").disabled = false;
       $("laughPenalty").textContent = "Costs 0.5 seconds on your finish time per laugh";
       $("note").textContent = ""; questionIndex = null; mine = null; lastAnswerMessage = "";
+      deadlineAt = null; graceEndsAt = null;
       break;
     case "progress":
       updateGameProgress(m.progress, m.score, m.total);
@@ -551,9 +581,11 @@ function handle(m) {
     case "question": {
       playSound("question");
       mine = null;
+      deadlineAt = m.deadlineAt;
+      graceEndsAt = null;
+      $("clock").hidden = false;
       $("note").textContent = [
         lastAnswerMessage,
-        opponentFinished ? `${names[opp()]} finished; keep going.` : "",
       ].filter(Boolean).join(" ");
       lastAnswerMessage = "";
       questionIndex = m.round;
@@ -576,8 +608,28 @@ function handle(m) {
         b.className = "ch"; b.textContent = t; b.onclick = () => answer(i); box.appendChild(b);
       });
       else { $("fv").value = ""; $("fv").disabled = false; $("fsub").disabled = false; $("fu").textContent = m.unit; $("fv").focus(); }
-      t0 = performance.now(); clearInterval(timer);
-      timer = setInterval(() => { $("clock").textContent = fmt(performance.now() - t0); }, 100);
+      clearInterval(timer);
+      const updateQuestionClock = () => {
+        const deadline = graceEndsAt ?? deadlineAt;
+        const remaining = Math.max(0, deadline - Date.now());
+        $("clock").textContent = fmt(remaining);
+      };
+      updateQuestionClock();
+      timer = setInterval(updateQuestionClock, 100);
+      break;
+    }
+    case "round_state": {
+      graceEndsAt = m.graceEndsAt;
+      const opponentAnswer = m.answers[opp()];
+      if (m.answers[role] === "locked") {
+        $("note").textContent = opponentAnswer === "correct"
+          ? `You're locked out. ${names[opp()]} got it right; advancing soon.`
+          : `You're locked out for this question. Waiting for ${names[opp()]}…`;
+      } else if (opponentAnswer === "correct") {
+        $("note").textContent = `${names[opp()]} got it right. Your time is limited.`;
+      } else if (opponentAnswer === "locked") {
+        $("note").textContent = `${names[opp()]} is locked out.`;
+      }
       break;
     }
     case "answer_result": {
@@ -585,13 +637,24 @@ function handle(m) {
         currentReviewQuestion.correctAnswer = m.answer;
         currentReviewQuestion.tolerance = m.tolerance;
       }
-      clearInterval(timer);
+      if (!m.timedOut) playSound(m.correct ? "answerCorrect" : "answerIncorrect");
+      if (m.timedOut) {
+        mine = "timed-out";
+        $("chs").querySelectorAll("button").forEach(button => { button.disabled = true; });
+        $("fv").disabled = true; $("fsub").disabled = true;
+      }
       lastAnswerMessage = m.correct
-        ? (m.finished ? "Correct — you finished all questions." : "Correct — moving on.")
-        : (m.finished ? "Incorrect — you finished all questions." : "Incorrect — moving on.");
+        ? "Correct — waiting for the other player."
+        : m.timedOut
+          ? "Time's up — locked out for this question."
+          : "Incorrect — locked out for this question.";
       $("note").textContent = lastAnswerMessage;
+      if (m.timedOut) lastAnswerMessage = "";
       break;
     }
+    case "opponent_answer":
+      playSound(m.correct ? "opponentCorrect" : "opponentIncorrect");
+      break;
     case "end": {
       playSound(m.winner ? (m.winner === role ? "win" : "loss") : "question");
       clearInterval(timer);

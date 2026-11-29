@@ -9,12 +9,27 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
 
   function candidates(type, units, levels, used) {
     const questions = type === "m" ? bank.mc : bank.frq;
-    return shuffle(questions
+    return questions
       .map((question, index) => ({ t: type, i: index, question }))
       .filter(item =>
         units.includes(item.question.unit) &&
         levels.includes(item.question.diff) &&
-        !used.has(questionKey(item))));
+        !used.has(questionKey(item)));
+  }
+
+  function weightedCandidates(items, levels) {
+    const preferred = [];
+    const other = [];
+    for (const item of shuffle(items)) {
+      (item.question.diff === levels[0] ? preferred : other).push(item);
+    }
+
+    const weighted = [];
+    while (preferred.length || other.length) {
+      weighted.push(...preferred.splice(0, 3));
+      if (other.length) weighted.push(other.shift());
+    }
+    return weighted;
   }
 
   function pick(units, mode) {
@@ -24,16 +39,22 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
     const selectQuestions = (type, count) => {
       const pool = candidates(type, units, levels, used);
       const dynamicPool = pool.filter(item => variants[type][item.i]);
+      const staticPool = pool.filter(item => !variants[type][item.i]);
       if (pool.length < count) {
         const label = type === "m" ? "multiple-choice" : "free-response";
         throw new Error(`Not enough distinct ${label} questions for ${units} in ${mode} mode.`);
       }
       const selected = [];
-      while (selected.length < count) {
-        const selectedKeys = new Set(selected.map(questionKey));
-        const next = dynamicPool.find(item => !selectedKeys.has(questionKey(item))) ||
-          pool.find(item => !selectedKeys.has(questionKey(item)));
-        selected.push(next);
+      const selectedKeys = new Set();
+      for (const item of [
+        ...weightedCandidates(dynamicPool, levels),
+        ...weightedCandidates(staticPool, levels),
+      ]) {
+        const key = questionKey(item);
+        if (selectedKeys.has(key)) continue;
+        selected.push(item);
+        selectedKeys.add(key);
+        if (selected.length === count) break;
       }
       selected.forEach(item => used.add(questionKey(item)));
       return selected.map(({ i }) => i);
