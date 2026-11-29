@@ -1,5 +1,5 @@
 "use strict";
-const { n, f1, f2, int, sci, rnd, isInt, dp, ORD } = require("../template-engine");
+const { n, n2, f1, f2, f3, int, rnd, isInt, dp, commas, pi, sci, sciExact, ORD, aan } = require("../template-engine");
 
 module.exports = [
   // ------------------------------------------------------------------ multiple choice
@@ -75,4 +75,58 @@ module.exports = [
     ok: p => dp(p.F2 * p.A1 / p.A2, 2) && p.F2 * p.A1 / p.A2 >= 10, example: { A1: 0.002, A2: 0.05, F2: 2500 },
     text: p => `A hydraulic lift has a small piston of area ${p.A1.toFixed(4)} m² and a large piston of area ${p.A2.toFixed(3)} m². What force must be applied to the small piston to support ${p.F2} N on the large piston?`,
     answer: p => p.F2 * p.A1 / p.A2 },
+
+  // ------------------------------------------------------------------ more free response
+  { type: "frq", id: "W-frequency-from-wavelength", unit: "W", diff: "e", label: "Hz",
+    gen: r => ({ v: r.pick([330, 340]), lam: r.pick([0.4, 0.5, 0.6, 0.85, 1.1]) }),
+    ok: p => dp(p.v / p.lam, 2),
+    text: p => `A sound wave in air travels at ${p.v} m/s and has a wavelength of ${n(p.lam)} m. What is its frequency?`,
+    answer: p => p.v / p.lam },
+
+  { type: "frq", id: "W-pressure-from-force", unit: "W", diff: "e", label: "Pa",
+    gen: r => ({ F: r.pick([100, 200, 500, 1000]), A: r.pick([0.01, 0.02, 0.05, 0.1]) }),
+    text: p => `A ${p.F} N force is spread uniformly over an area of ${p.A.toFixed(2)} m². What is the pressure?`,
+    answer: p => p.F / p.A },
+
+  { type: "frq", id: "W-density", unit: "W", diff: "e", label: "kg/m³",
+    gen: r => ({ m: r.pick([2, 4, 6, 8, 12]), V: r.pick([0.002, 0.004, 0.005, 0.01]) }),
+    ok: p => dp(p.m / p.V, 1),
+    text: p => `A block has a mass of ${p.m} kg and a volume of ${p.V.toFixed(3)} m³. What is its density?`,
+    answer: p => p.m / p.V },
+
+  { type: "frq", id: "W-floating-percent", unit: "W", diff: "h", label: "%",
+    gen: r => ({ rho: r.pick([500, 600, 750, 800, 900]) }),
+    text: p => `A uniform block of density ${p.rho} kg/m³ floats at rest in water (ρ = 1000 kg/m³). What percent of the block’s volume is below the water surface?`,
+    answer: p => p.rho / 10 },
+
+  { type: "frq", id: "W-apparent-weight", unit: "W", diff: "h", label: "N",
+    gen: r => ({ m: r.pick([2, 3, 4, 5]), V: r.pick([0.0005, 0.001, 0.0015, 0.002]) }),
+    text: p => `A ${p.m} kg object of volume ${p.V.toFixed(4)} m³ hangs from a string and is fully submerged in water (ρ = 1000 kg/m³, g = 10 m/s²). What is the tension in the string?`,
+    answer: p => 10 * p.m - 1e4 * p.V },
+
+  { type: "frq", id: "W-pipe-narrowing-speed", unit: "W", diff: "h", label: "m/s",
+    gen: r => { const d2 = r.pick([2, 3, 4, 5]), k = r.pick([2, 3]); return { d2, k, d1: d2 * k, v1: r.pick([0.5, 1, 1.5, 2]) }; },
+    text: p => `Water flows at ${n(p.v1)} m/s through a pipe of diameter ${p.d1} cm into a section of the same pipe that narrows to a diameter of ${p.d2} cm. What is the water’s speed in the narrow section?`,
+    answer: p => p.v1 * p.k * p.k },
+
+  { type: "frq", id: "W-closed-pipe-fundamental", unit: "W", diff: "h", label: "Hz",
+    gen: r => ({ L: r.pick([0.17, 0.34, 0.425, 0.85]) }),
+    text: p => `A pipe closed at one end is ${p.L.toFixed(3)} m long. If the speed of sound is 340 m/s, what is its fundamental frequency?`,
+    answer: p => 340 / (4 * p.L) },
+
+  { type: "frq", id: "W-oil-on-water-pressure", unit: "W", diff: "a", label: "Pa",
+    gen: r => ({ rho1: r.pick([800, 900]), h1: r.pick([0.2, 0.5, 1]), h2: r.pick([1, 2, 3]) }),
+    text: p => `A tank holds ${n(p.h2)} m of water (ρ = 1000 kg/m³) covered by a ${n(p.h1)} m layer of oil (ρ = ${p.rho1} kg/m³). What is the gauge pressure at the bottom of the tank? (g = 10 m/s²)`,
+    answer: p => 10 * p.rho1 * p.h1 + 1e4 * p.h2 },
+
+  { type: "frq", id: "W-hydraulic-distance", unit: "W", diff: "a", label: "cm",
+    gen: r => ({ d1: r.pick([20, 40, 50]), ratio: r.pick([5, 10, 20, 25]) }),
+    ok: p => dp(p.d1 / p.ratio, 2),
+    text: p => `In a hydraulic lift, the large piston has ${p.ratio} times the area of the small piston. The small piston is pushed down ${p.d1} cm. How far does the large piston rise, in centimeters?`,
+    answer: p => p.d1 / p.ratio },
+
+  { type: "frq", id: "W-open-pipe-third-harmonic", unit: "W", diff: "a", label: "Hz",
+    gen: r => ({ L: r.pick([0.5, 0.85, 1.0, 1.7]) }),
+    text: p => `A pipe open at both ends is ${n(p.L)} m long (speed of sound 340 m/s). What is the frequency of its third harmonic?`,
+    answer: p => 3 * 340 / (2 * p.L) },
 ];

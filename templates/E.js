@@ -1,5 +1,5 @@
 "use strict";
-const { n, f1, f2, rnd, isInt, dp } = require("../template-engine");
+const { n, n2, f1, f2, f3, int, rnd, isInt, dp, commas, pi, sci, sciExact, ORD, aan } = require("../template-engine");
 const WORK_ANGLES = [{ deg: 60, c: 0.5, show: false }, { deg: 37, c: 0.8, show: true }, { deg: 53, c: 0.6, show: true }];
 
 // spring + block: pick the launch speed first, then solve for a tidy mass
@@ -98,4 +98,64 @@ module.exports = [
     ok: p => p.v2 < p.v1 && isInt(0.5 * p.m * (p.v1 ** 2 - p.v2 ** 2) / p.d), example: { m: 1000, v1: 20, v2: 10, d: 50 },
     text: p => `A ${p.m} kg car slows from ${p.v1} m/s to ${p.v2} m/s while braking over ${p.d} m on level ground. What is the magnitude of the average braking force?`,
     answer: p => 0.5 * p.m * (p.v1 ** 2 - p.v2 ** 2) / p.d },
+
+  // ------------------------------------------------------------------ more free response
+  { type: "frq", id: "E-lifting-power", unit: "E", diff: "e", label: "W",
+    gen: r => ({ m: r.pick([20, 40, 50, 100, 200]), v: r.pick([0.5, 1, 1.5, 2]) }),
+    text: p => `A motor lifts a ${p.m} kg load straight up at a constant ${n(p.v)} m/s (g = 10 m/s²). What power must the motor supply?`,
+    answer: p => 10 * p.m * p.v },
+
+  { type: "frq", id: "E-push-work", unit: "E", diff: "e", label: "J",
+    gen: r => ({ F: r.pick([15, 25, 40, 50, 60, 80]), d: r.pick([2, 3, 4, 5, 8, 10]) }),
+    text: p => `A ${p.F} N horizontal force pushes a crate ${n(p.d)} m across a floor in the direction of the force. How much work does the force do?`,
+    answer: p => p.F * p.d },
+
+  { type: "frq", id: "E-spring-energy", unit: "E", diff: "e", label: "J",
+    gen: r => ({ k: r.pick([100, 200, 300, 400, 500, 800]), x: r.pick([0.05, 0.1, 0.2, 0.25]) }),
+    text: p => `A spring (k = ${p.k} N/m) is compressed ${f2(p.x)} m from its natural length. How much elastic potential energy is stored in it?`,
+    answer: p => 0.5 * p.k * p.x * p.x },
+
+  { type: "frq", id: "E-work-speed-change", unit: "E", diff: "h", label: "J",
+    gen: r => ({ m: r.pick([1, 2, 3, 4, 5]), v1: r.pick([0, 2, 4, 6]), v2: r.pick([6, 8, 10]) }),
+    ok: p => p.v2 > p.v1,
+    text: p => `A ${p.m} kg object speeds up from ${p.v1 === 0 ? "rest" : `${p.v1} m/s`} to ${p.v2} m/s. How much net work was done on it?`,
+    answer: p => 0.5 * p.m * (p.v2 ** 2 - p.v1 ** 2) },
+
+  { type: "frq", id: "E-engine-power", unit: "E", diff: "h", label: "kW",
+    gen: r => ({ F: r.pick([500, 800, 1000, 1500, 2000]), v: r.pick([10, 15, 20, 25, 30]) }),
+    ok: p => dp(p.F * p.v / 1000, 2),
+    text: p => `A car travels at a constant ${p.v} m/s while its engine provides a ${p.F} N forward force that balances air resistance. What power does the engine deliver, in kilowatts?`,
+    answer: p => p.F * p.v / 1000 },
+
+  { type: "frq", id: "E-ramp-friction-loss", unit: "E", diff: "h", label: "J",
+    gen: r => ({ m: r.pick([1, 2, 3, 4, 5]), H: r.pick([1, 1.5, 2, 3, 4]), v: r.pick([2, 3, 4, 5]) }),
+    ok: p => 20 * p.H > p.v * p.v + 2,
+    text: p => `A ${p.m} kg block slides from rest down a ramp whose top is ${n(p.H)} m above its bottom. It reaches the bottom moving at ${p.v} m/s (g = 10 m/s²). How much mechanical energy was lost to friction?`,
+    answer: p => 10 * p.m * p.H - 0.5 * p.m * p.v * p.v },
+
+  { type: "frq", id: "E-pendulum-lowest-speed", unit: "E", diff: "h", label: "m/s",
+    gen: r => { const v = r.pick([2, 3, 4, 5, 6, 7]); return { v, h: rnd(v * v / 20) }; },
+    text: p => `A pendulum bob is released from rest at a height of ${n(p.h)} m above its lowest point (g = 10 m/s², no air resistance). What is its speed at the lowest point?`,
+    answer: p => p.v },
+
+  { type: "frq", id: "E-spring-slide-distance", unit: "E", diff: "a", label: "m",
+    gen: r => ({ k: r.pick([100, 200, 300, 400]), x: r.pick([0.1, 0.2, 0.3]), m: r.pick([1, 2, 3, 4, 5]), mu: r.pick([0.1, 0.2, 0.25, 0.4, 0.5]) }),
+    ok: p => dp(p.k * p.x * p.x / (20 * p.mu * p.m), 2) && p.k * p.x * p.x / (20 * p.mu * p.m) > p.x,
+    text: p => `A ${p.m} kg block is pushed against a spring (k = ${p.k} N/m), compressing it ${f2(p.x)} m, and released from rest on a rough horizontal floor (μk = ${f2(p.mu)}, g = 10 m/s²). How far from its release point does the block travel before it stops?`,
+    answer: p => p.k * p.x * p.x / (20 * p.mu * p.m) },
+
+  { type: "frq", id: "E-ramp-then-rough-floor", unit: "E", diff: "a", label: "m",
+    gen: r => ({ H: r.pick([1, 1.5, 2, 2.5, 3, 4]), mu: r.pick([0.2, 0.25, 0.4, 0.5]) }),
+    ok: p => dp(p.H / p.mu, 2),
+    text: p => `A block slides from rest down a frictionless ramp whose top is ${n(p.H)} m above a rough horizontal floor (μk = ${f2(p.mu)}). It moves onto the floor without losing speed. How far does it slide along the floor before stopping?`,
+    answer: p => p.H / p.mu },
+
+  { type: "frq", id: "E-loop-top-speed", unit: "E", diff: "a", label: "m/s",
+    gen: r => {
+      const v = r.pick([4, 6, 8, 10]), R = r.pick([1, 2, 3, 4, 5]);
+      return { v, R, H: rnd(2 * R + v * v / 20) };
+    },
+    ok: p => dp(p.H, 2),
+    text: p => `A roller-coaster car starts from rest ${n(p.H)} m above the ground and enters a vertical loop of radius ${n(p.R)} m whose bottom is at ground level (g = 10 m/s², no friction). What is the car’s speed at the top of the loop?`,
+    answer: p => p.v },
 ];

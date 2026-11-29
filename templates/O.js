@@ -1,5 +1,5 @@
 "use strict";
-const { n, f1, f2, rnd, dp } = require("../template-engine");
+const { n, n2, f1, f2, f3, int, rnd, isInt, dp, commas, pi, sci, sciExact, ORD, aan } = require("../template-engine");
 const SPRINGS = [[0.5, 50], [0.25, 100], [1, 25], [1, 100], [2, 50], [0.5, 200], [4, 100], [0.25, 25]]; // m/k = 0.0025, 0.01 or 0.04
 const T_SPRING = (m, k) => 6.28 * Math.sqrt(m / k);   // 2π with π = 3.14
 
@@ -76,4 +76,62 @@ module.exports = [
     ok: p => dp(p.k * p.A / p.m, 2), example: { m: 0.5, k: 50, A: 0.2 },
     text: p => `A ${f2(p.m)} kg mass on a spring (k = ${p.k} N/m) oscillates with amplitude ${f2(p.A)} m. What is the magnitude of its maximum acceleration?`,
     answer: p => p.k * p.A / p.m },
+
+  // ------------------------------------------------------------------ more free response
+  { type: "frq", id: "O-period-from-frequency", unit: "O", diff: "e", label: "s",
+    gen: r => ({ f: r.pick([20, 50, 100, 200, 250, 500]) }),
+    text: p => `A speaker cone vibrates ${p.f} times each second. What is its period of vibration?`,
+    answer: p => 1 / p.f },
+
+  { type: "frq", id: "O-spring-constant-from-hang", unit: "O", diff: "e", label: "N/m",
+    gen: r => ({ m: r.pick([0.5, 1, 2, 3]), x: r.pick([0.05, 0.1, 0.2, 0.25]) }),
+    ok: p => dp(10 * p.m / p.x, 2),
+    text: p => `A ${n(p.m)} kg mass hangs at rest from a vertical spring and stretches it ${f2(p.x)} m (g = 10 m/s²). What is the spring constant?`,
+    answer: p => 10 * p.m / p.x },
+
+  { type: "frq", id: "O-angular-frequency", unit: "O", diff: "e", label: "rad/s",
+    gen: r => ({ w: r.pick([2, 4, 5, 10]), m: r.pick([0.25, 0.5, 1, 2]) }),
+    text: p => `A ${n(p.m)} kg mass on a spring with k = ${n(p.m * p.w * p.w)} N/m oscillates horizontally. What is the angular frequency of the motion?`,
+    answer: p => p.w },
+
+  { type: "frq", id: "O-total-energy", unit: "O", diff: "h", label: "J",
+    gen: r => ({ k: r.pick([20, 50, 100, 200]), A: r.pick([0.05, 0.1, 0.2, 0.3]) }),
+    text: p => `A mass on a spring (k = ${p.k} N/m) oscillates with amplitude ${f2(p.A)} m. What is the total mechanical energy of the system?`,
+    answer: p => 0.5 * p.k * p.A * p.A },
+
+  { type: "frq", id: "O-mass-change-period", unit: "O", diff: "h", label: "s",
+    gen: r => ({ T: r.pick([0.5, 1, 1.5, 2]), f: r.pick([4, 9]) }),
+    text: p => `A mass on a spring oscillates with a period of ${n(p.T)} s. The mass is replaced by one ${p.f === 4 ? "four" : "nine"} times as heavy. What is the new period?`,
+    answer: p => p.T * Math.sqrt(p.f) },
+
+  { type: "frq", id: "O-pendulum-other-planet", unit: "O", diff: "h", label: "s",
+    gen: r => ({ T: r.pick([1, 1.5, 2, 2.5, 3]), g2: r.pick([2.5, 40, 90]) }),
+    text: p => `A pendulum has a period of ${n(p.T)} s on Earth (g = 10 m/s²). What is its period at a location where g = ${n(p.g2)} m/s²?`,
+    answer: p => p.T * Math.sqrt(10 / p.g2) },
+
+  { type: "frq", id: "O-pendulum-shortened", unit: "O", diff: "h", label: "Hz",
+    gen: r => ({ f0: r.pick([0.5, 1, 1.5, 2]), k: r.pick([4, 9]) }),
+    text: p => `A simple pendulum swings with a frequency of ${n(p.f0)} Hz. Its length is cut to one-${p.k === 4 ? "quarter" : "ninth"} of the original length. What is its new frequency?`,
+    answer: p => p.f0 * Math.sqrt(p.k) },
+
+  { type: "frq", id: "O-speed-at-position", unit: "O", diff: "a", label: "m/s",
+    gen: r => {
+      const [A, x, y] = r.pick([[0.1, 0.06, 0.08], [0.05, 0.03, 0.04], [0.2, 0.12, 0.16], [0.25, 0.15, 0.2]]);
+      const w = r.pick([5, 10, 20]), m = r.pick([0.25, 0.5, 1, 2]);
+      return { A, x, y, w, m, k: m * w * w };
+    },
+    ok: p => dp(p.k, 2),
+    text: p => `A ${n(p.m)} kg mass on a spring (k = ${n(p.k)} N/m) oscillates with amplitude ${f2(p.A)} m. What is its speed when it is ${f2(p.x)} m from the equilibrium position?`,
+    answer: p => p.w * p.y },
+
+  { type: "frq", id: "O-vertical-max-spring-force", unit: "O", diff: "a", label: "N",
+    gen: r => ({ m: r.pick([0.5, 1, 2]), k: r.pick([50, 100, 200]), A: r.pick([0.02, 0.05, 0.1]) }),
+    text: p => `A ${n(p.m)} kg mass hangs at rest from a vertical spring with k = ${p.k} N/m. It is pulled down an additional ${f2(p.A)} m and released. What is the maximum force the spring exerts on the mass? (g = 10 m/s²)`,
+    answer: p => 10 * p.m + p.k * p.A },
+
+  { type: "frq", id: "O-max-accel-from-speed", unit: "O", diff: "a", label: "m/s²",
+    gen: r => ({ v: r.pick([1, 2, 3, 4]), A: r.pick([0.1, 0.2, 0.25, 0.5]) }),
+    ok: p => dp(p.v * p.v / p.A, 2),
+    text: p => `A mass in simple harmonic motion has an amplitude of ${f2(p.A)} m and a maximum speed of ${n(p.v)} m/s. What is its maximum acceleration?`,
+    answer: p => p.v * p.v / p.A },
 ];

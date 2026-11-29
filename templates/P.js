@@ -1,5 +1,5 @@
 "use strict";
-const { n, f1, f2, rnd, isInt, dp, commas } = require("../template-engine");
+const { n, n2, f1, f2, f3, int, rnd, isInt, dp, commas, pi, sci, sciExact, ORD, aan } = require("../template-engine");
 
 module.exports = [
   // ------------------------------------------------------------------ multiple choice
@@ -90,4 +90,62 @@ module.exports = [
     ok: p => dp(2 * p.m1 * p.v / (p.m1 + p.m2), 2), example: { m1: 3, m2: 1, v: 4 },
     text: p => `A ${f1(p.m1)} kg block moving at ${f1(p.v)} m/s collides head-on and elastically with a ${f1(p.m2)} kg block initially at rest. What is the ${f1(p.m2)} kg block’s speed after the collision?`,
     answer: p => 2 * p.m1 * p.v / (p.m1 + p.m2) },
+
+  // ------------------------------------------------------------------ more free response
+  { type: "frq", id: "P-momentum-value", unit: "P", diff: "e", label: "kg·m/s",
+    gen: r => ({ m: r.pick([0.5, 2, 3, 5, 8, 10]), v: r.pick([2, 3, 4, 6, 10]) }),
+    text: p => `What is the magnitude of the momentum of a ${n(p.m)} kg cart moving at ${p.v} m/s?`,
+    answer: p => p.m * p.v },
+
+  { type: "frq", id: "P-impulse-force-time", unit: "P", diff: "e", label: "N·s",
+    gen: r => ({ F: r.pick([10, 20, 25, 40, 50]), t: r.pick([0.2, 0.5, 2, 3, 4]) }),
+    text: p => `A constant ${p.F} N force acts on an object for ${n(p.t)} s. What is the magnitude of the impulse delivered to the object?`,
+    answer: p => p.F * p.t },
+
+  { type: "frq", id: "P-speed-after-impulse", unit: "P", diff: "e", label: "m/s",
+    gen: r => ({ v0: r.pick([2, 3, 5, 8]), J: r.pick([2, 3, 4, 6, 8, 12]), m: r.pick([0.5, 1, 2, 4]) }),
+    ok: p => dp(p.J / p.m, 2),
+    text: p => `A ${n(p.m)} kg ball moving at ${p.v0} m/s receives a ${p.J} N·s impulse in its direction of motion. What is its new speed?`,
+    answer: p => p.v0 + p.J / p.m },
+
+  { type: "frq", id: "P-cannon-recoil", unit: "P", diff: "h", label: "m/s",
+    gen: r => ({ M: r.pick([100, 200, 500, 800, 1000]), m: r.pick([2, 5, 10, 20]), v: r.pick([100, 200, 300, 400]) }),
+    ok: p => dp(p.m * p.v / p.M, 2),
+    text: p => `A ${p.M} kg cannon on frictionless wheels fires a ${n(p.m)} kg shell horizontally at ${p.v} m/s. What is the cannon’s recoil speed?`,
+    answer: p => p.m * p.v / p.M },
+
+  { type: "frq", id: "P-catch-up-stick", unit: "P", diff: "h", label: "m/s",
+    gen: r => ({ m1: r.pick([1, 2, 3, 4]), v1: r.pick([4, 5, 6, 8, 10]), m2: r.pick([1, 2, 3, 4]), v2: r.pick([1, 2, 3]) }),
+    ok: p => p.v1 > p.v2 && dp((p.m1 * p.v1 + p.m2 * p.v2) / (p.m1 + p.m2), 2),
+    text: p => `A ${n(p.m1)} kg cart moving at ${p.v1} m/s catches up to and sticks to a ${n(p.m2)} kg cart moving in the same direction at ${p.v2} m/s. What is their speed after the collision?`,
+    answer: p => (p.m1 * p.v1 + p.m2 * p.v2) / (p.m1 + p.m2) },
+
+  { type: "frq", id: "P-bullet-wall-force", unit: "P", diff: "h", label: "N",
+    gen: r => ({ m: r.pick([0.01, 0.02, 0.05]), v: r.pick([200, 300, 400, 500]), t: r.pick([0.001, 0.002, 0.004, 0.005]) }),
+    ok: p => isInt(p.m * p.v / p.t),
+    text: p => `A ${p.m.toFixed(2)} kg bullet moving at ${p.v} m/s stops in ${p.t.toFixed(3)} s after entering a wall. What is the magnitude of the average force the wall exerts on it?`,
+    answer: p => p.m * p.v / p.t },
+
+  { type: "frq", id: "P-explosion-speed", unit: "P", diff: "h", label: "m/s",
+    gen: r => ({ m1: r.pick([1, 2, 3, 4]), v1: r.pick([6, 8, 10, 12, 15]), m2: r.pick([2, 3, 4, 6]) }),
+    ok: p => p.m2 !== p.m1 && dp(p.m1 * p.v1 / p.m2, 2),
+    text: p => `A stationary ${n(p.m1 + p.m2)} kg object explodes into a ${n(p.m1)} kg piece and a ${n(p.m2)} kg piece. The ${n(p.m1)} kg piece moves at ${p.v1} m/s. What is the speed of the ${n(p.m2)} kg piece?`,
+    answer: p => p.m1 * p.v1 / p.m2 },
+
+  { type: "frq", id: "P-stick-then-slide", unit: "P", diff: "a", label: "m",
+    gen: r => ({ m1: r.pick([1, 2, 3, 4]), m2: r.pick([1, 2, 3, 4]), v: r.pick([4, 6, 8, 10, 12]), mu: r.pick([0.2, 0.25, 0.4, 0.5]) }),
+    ok: p => dp((p.m1 * p.v / (p.m1 + p.m2)) ** 2 / (20 * p.mu), 2),
+    text: p => `A ${n(p.m1)} kg block moving at ${p.v} m/s collides with and sticks to a stationary ${n(p.m2)} kg block on a rough floor (μk = ${f2(p.mu)}, g = 10 m/s²). How far do the stuck-together blocks slide before stopping?`,
+    answer: p => (p.m1 * p.v / (p.m1 + p.m2)) ** 2 / (20 * p.mu) },
+
+  { type: "frq", id: "P-two-dimensional-stick", unit: "P", diff: "a", label: "m/s",
+    gen: r => { const [a, b] = r.pick([[3, 4], [6, 8], [5, 12], [9, 12], [8, 15]]); return { m: r.pick([1, 2, 3]), a, b }; },
+    text: p => `Two identical ${n(p.m)} kg carts collide and stick together. Just before the collision one moves east at ${p.a} m/s and the other moves north at ${p.b} m/s. What is the speed of the combined carts just after the collision?`,
+    answer: p => Math.sqrt(p.a * p.a + p.b * p.b) / 2 },
+
+  { type: "frq", id: "P-skaters-separation", unit: "P", diff: "a", label: "m",
+    gen: r => ({ m1: r.pick([40, 50, 60, 80]), m2: r.pick([40, 60, 80, 100]), v1: r.pick([1, 1.5, 2, 3]), t: r.pick([2, 3, 4, 5]) }),
+    ok: p => p.m1 !== p.m2 && dp((p.v1 + p.m1 * p.v1 / p.m2) * p.t, 2),
+    text: p => `Two skaters, ${p.m1} kg and ${p.m2} kg, stand at rest on frictionless ice and push off each other. The ${p.m1} kg skater glides away at ${n(p.v1)} m/s. How far apart are the skaters ${p.t} s after the push?`,
+    answer: p => (p.v1 + p.m1 * p.v1 / p.m2) * p.t },
 ];

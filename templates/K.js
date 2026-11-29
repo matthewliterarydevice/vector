@@ -1,5 +1,5 @@
 "use strict";
-const { n, f1, f2, rnd, isInt } = require("../template-engine");
+const { n, n2, f1, f2, f3, int, rnd, isInt, dp, commas, pi, sci, sciExact, ORD, aan } = require("../template-engine");
 const TRI = [{ deg: 37, s: 0.6, c: 0.8 }, { deg: 53, s: 0.8, c: 0.6 }];
 
 module.exports = [
@@ -88,4 +88,69 @@ module.exports = [
     gen: r => ({ v0: r.pick([10, 15, 20, 25, 30]), ...r.pick(TRI) }), example: { v0: 20, deg: 37, s: 0.6, c: 0.8 },
     text: p => `A ball is kicked from level ground at ${p.v0} m/s at ${p.deg}° above the horizontal (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}, g = 10 m/s²). How far does it travel horizontally before landing?`,
     answer: p => p.v0 * p.c * (2 * p.v0 * p.s / 10) },
+
+  // ------------------------------------------------------------------ more free response
+  { type: "frq", id: "K-constant-speed-time", unit: "K", diff: "e", label: "s",
+    gen: r => ({ v: r.pick([2.5, 4, 5, 6, 8]), t: r.pick([10, 20, 25, 30, 40]) }),
+    text: p => `A runner moves at a constant ${n(p.v)} m/s along a straight track. How long does it take her to cover ${n(p.v * p.t)} m?`,
+    answer: p => p.t },
+
+  { type: "frq", id: "K-accel-from-speeds", unit: "K", diff: "e", label: "m/s²",
+    gen: r => ({ v1: r.pick([0, 5, 10, 15]), v2: r.pick([20, 25, 30]), t: r.pick([4, 5, 8, 10]) }),
+    ok: p => p.v2 > p.v1 && dp((p.v2 - p.v1) / p.t, 2),
+    text: p => `A car speeds up uniformly from ${p.v1 === 0 ? "rest" : `${p.v1} m/s`} to ${p.v2} m/s in ${p.t} s. What is the magnitude of its acceleration?`,
+    answer: p => (p.v2 - p.v1) / p.t },
+
+  { type: "frq", id: "K-drop-time", unit: "K", diff: "e", label: "s",
+    gen: r => ({ t: r.pick([1, 1.5, 2, 2.5, 3, 4]) }),
+    text: p => `A ball is dropped from rest from a height of ${n(5 * p.t * p.t)} m (g = 10 m/s², no air resistance). How long does it take to reach the ground?`,
+    answer: p => p.t },
+
+  { type: "frq", id: "K-impact-speed", unit: "K", diff: "h", label: "m/s",
+    gen: r => ({ H: r.pick([5, 20, 45, 80, 125]) }),
+    text: p => `A rock falls from rest through a height of ${p.H} m (g = 10 m/s², no air resistance). What is its speed just before it hits the ground?`,
+    answer: p => Math.sqrt(20 * p.H) },
+
+  { type: "frq", id: "K-accel-from-distance", unit: "K", diff: "h", label: "m/s²",
+    gen: r => {
+      const a = r.pick([1.5, 2, 2.5, 3, 4]), v = r.pick([6, 8, 10, 12, 15]);
+      return { a, v, d: rnd(v * v / (2 * a), 4) };
+    },
+    ok: p => dp(p.d, 1),
+    text: p => `A sprinter starting from rest accelerates uniformly and reaches ${p.v} m/s after covering ${n(p.d)} m. What is her acceleration?`,
+    answer: p => p.a },
+
+  { type: "frq", id: "K-thrown-down-speed", unit: "K", diff: "h", label: "m/s",
+    gen: r => {
+      const v0 = r.pick([5, 10, 15, 20]), v = r.pick([20, 25, 30, 35]);
+      return { v0, v, H: rnd((v * v - v0 * v0) / 20, 4) };
+    },
+    ok: p => p.v > p.v0 && dp(p.H, 1),
+    text: p => `A ball is thrown straight down at ${p.v0} m/s from a bridge ${n(p.H)} m above a river (g = 10 m/s², no air resistance). With what speed does it hit the water?`,
+    answer: p => p.v },
+
+  { type: "frq", id: "K-cars-meet", unit: "K", diff: "h", label: "s",
+    gen: r => ({ v1: r.pick([20, 25, 30]), v2: r.pick([15, 20, 25]), t: r.pick([20, 30, 40, 60]) }),
+    text: p => `Two cars start ${(p.v1 + p.v2) * p.t} m apart on a straight road and drive toward each other at ${p.v1} m/s and ${p.v2} m/s. How long until they meet?`,
+    answer: p => p.t },
+
+  { type: "frq", id: "K-max-height-angle", unit: "K", diff: "a", label: "m",
+    gen: r => ({ v0: r.pick([10, 15, 20, 25, 30]), ...r.pick(TRI) }),
+    text: p => `A ball is launched from level ground at ${p.v0} m/s at ${p.deg}° above the horizontal (sin ${p.deg}° = ${f2(p.s)}, g = 10 m/s²). What maximum height above the ground does it reach?`,
+    answer: p => (p.v0 * p.s) ** 2 / 20 },
+
+  { type: "frq", id: "K-speed-at-height", unit: "K", diff: "a", label: "m/s",
+    gen: r => {
+      const v0 = r.pick([15, 20, 25, 30]), v = r.pick([5, 10, 15, 20]);
+      return { v0, v, h: rnd((v0 * v0 - v * v) / 20, 4) };
+    },
+    ok: p => p.v < p.v0 && dp(p.h, 2),
+    text: p => `A ball is thrown straight up at ${p.v0} m/s (g = 10 m/s², no air resistance). What is its speed when it is ${n(p.h)} m above the launch point?`,
+    answer: p => p.v },
+
+  { type: "frq", id: "K-accelerate-then-brake", unit: "K", diff: "a", label: "m",
+    gen: r => ({ a1: r.pick([1, 2, 3, 4]), t1: r.pick([4, 5, 6, 8, 10]), a2: r.pick([2, 4, 5]) }),
+    ok: p => dp(0.5 * p.a1 * p.t1 ** 2 + (p.a1 * p.t1) ** 2 / (2 * p.a2), 1),
+    text: p => `A car starts from rest and accelerates uniformly at ${n(p.a1)} m/s² for ${p.t1} s. The driver then brakes with a constant deceleration of ${n(p.a2)} m/s² until the car stops. What total distance does the car travel?`,
+    answer: p => 0.5 * p.a1 * p.t1 ** 2 + (p.a1 * p.t1) ** 2 / (2 * p.a2) },
 ];

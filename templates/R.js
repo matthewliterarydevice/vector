@@ -1,5 +1,5 @@
 "use strict";
-const { n, n2, f1, f2, rnd, isInt, dp, pi, commas } = require("../template-engine");
+const { n, n2, f1, f2, f3, int, rnd, isInt, dp, commas, pi, sci, sciExact, ORD, aan } = require("../template-engine");
 const TRI = [
   { deg: 30, s: 0.5, c: Math.cos(Math.PI / 6), show: false },
   { deg: 37, s: 0.6, c: 0.8, show: true },
@@ -97,5 +97,65 @@ module.exports = [
   { type: "frq", id: "R-loop-min-speed", unit: "R", diff: "a", label: "m/s",
     gen: r => { const v = r.pick([3, 4, 5, 6, 7, 8]); return { v, r: rnd(v * v / 10) }; }, example: { v: 6, r: 3.6 },
     text: p => `What minimum speed must a roller-coaster car have at the top of a vertical loop of radius ${f1(p.r)} m to stay in contact with the track (g = 10 m/s²)?`,
+    answer: p => p.v },
+
+  // ------------------------------------------------------------------ more free response
+  { type: "frq", id: "R-centripetal-accel", unit: "R", diff: "e", label: "m/s²",
+    gen: r => ({ v: r.pick([4, 6, 8, 10, 12, 15, 20]), r: r.pick([2, 4, 5, 8, 10, 20, 25]) }),
+    ok: p => dp(p.v * p.v / p.r, 2),
+    text: p => `An object moves in a circle of radius ${n(p.r)} m at a constant speed of ${p.v} m/s. What is its centripetal acceleration?`,
+    answer: p => p.v * p.v / p.r },
+
+  { type: "frq", id: "R-track-speed", unit: "R", diff: "e", label: "m/s", tol: 0.03,
+    gen: r => ({ r: r.pick([10, 25, 50, 100]), T: r.pick([20, 25, 30, 40, 50]) }),
+    text: p => `A runner circles a circular track of radius ${p.r} m once every ${p.T} s. What is her speed? (Use π = 3.14.)`,
+    answer: p => 6.28 * p.r / p.T },
+
+  { type: "frq", id: "R-final-angular-speed", unit: "R", diff: "e", label: "rad/s",
+    gen: r => ({ a: r.pick([1.5, 2, 3, 4, 5]), t: r.pick([2, 3, 4, 5, 6]) }),
+    text: p => `A wheel starts from rest and speeds up with a constant angular acceleration of ${n(p.a)} rad/s². What is its angular speed after ${p.t} s?`,
+    answer: p => p.a * p.t },
+
+  { type: "frq", id: "R-two-masses-inertia", unit: "R", diff: "h", label: "kg·m²",
+    gen: r => ({ m1: r.pick([0.5, 1, 2, 3]), r1: r.pick([0.2, 0.5, 1]), m2: r.pick([1, 2, 3, 4]), r2: r.pick([0.4, 0.6, 1, 1.5]) }),
+    text: p => `Two small masses, ${n(p.m1)} kg and ${n(p.m2)} kg, are fixed at distances of ${n(p.r1)} m and ${n(p.r2)} m from an axis of rotation (the rod joining them has negligible mass). What is the moment of inertia of the system about that axis?`,
+    answer: p => p.m1 * p.r1 ** 2 + p.m2 * p.r2 ** 2 },
+
+  { type: "frq", id: "R-disk-angular-accel", unit: "R", diff: "h", label: "rad/s²",
+    gen: r => ({ M: r.pick([2, 4, 5, 8, 10]), R: r.pick([0.2, 0.25, 0.4, 0.5]), F: r.pick([2, 4, 5, 10]) }),
+    ok: p => dp(2 * p.F / (p.M * p.R), 2),
+    text: p => `A solid disk of mass ${p.M} kg and radius ${n(p.R)} m spins freely about its center. A ${p.F} N force is applied tangentially at the rim. What is the disk’s angular acceleration? (For a solid disk, I = ½MR².)`,
+    answer: p => 2 * p.F / (p.M * p.R) },
+
+  { type: "frq", id: "R-rotational-ke", unit: "R", diff: "h", label: "J",
+    gen: r => ({ I: r.pick([0.5, 1, 2, 4]), w: r.pick([2, 4, 5, 10]) }),
+    text: p => `A flywheel with a moment of inertia of ${n(p.I)} kg·m² spins at ${p.w} rad/s. What is its rotational kinetic energy?`,
+    answer: p => 0.5 * p.I * p.w * p.w },
+
+  { type: "frq", id: "R-disks-merge", unit: "R", diff: "h", label: "rad/s",
+    gen: r => ({ I1: r.pick([1, 2, 3, 4]), w1: r.pick([4, 6, 8, 10, 12]), I2: r.pick([1, 2, 3, 4, 6]) }),
+    ok: p => dp(p.I1 * p.w1 / (p.I1 + p.I2), 2),
+    text: p => `A disk with a moment of inertia of ${n(p.I1)} kg·m² spins at ${p.w1} rad/s. It is dropped onto a stationary disk (${n(p.I2)} kg·m²) on the same axis and the two stick together. What is their final angular speed?`,
+    answer: p => p.I1 * p.w1 / (p.I1 + p.I2) },
+
+  { type: "frq", id: "R-top-of-circle-tension", unit: "R", diff: "a", label: "N",
+    gen: r => ({ m: r.pick([0.5, 1, 2]), r: r.pick([0.5, 1, 1.5, 2]), v: r.pick([4, 5, 6, 8]) }),
+    ok: p => p.m * p.v * p.v / p.r - 10 * p.m > 0.5 && dp(p.m * p.v * p.v / p.r - 10 * p.m, 2),
+    text: p => `A ${n(p.m)} kg ball on a string moves in a vertical circle of radius ${n(p.r)} m. At the top of the circle its speed is ${p.v} m/s (g = 10 m/s²). What is the tension in the string at that point?`,
+    answer: p => p.m * p.v * p.v / p.r - 10 * p.m },
+
+  { type: "frq", id: "R-hanging-block-pulley", unit: "R", diff: "a", label: "m/s²",
+    gen: r => {
+      const m = r.pick([1, 2, 3, 4]), k = r.pick([1, 2, 3, 4, 6]), R = r.pick([0.2, 0.25, 0.4, 0.5]);
+      return { m, k, R, I: rnd(k * R * R, 4) };
+    },
+    ok: p => dp(p.I, 3) && dp(10 * p.m / (p.m + p.k), 2),
+    text: p => `A ${n(p.m)} kg block hangs from a light string wrapped around a pulley of radius ${n(p.R)} m and moment of inertia ${n(p.I)} kg·m² (g = 10 m/s², frictionless axle, string does not slip). What is the acceleration of the block?`,
+    answer: p => 10 * p.m / (p.m + p.k) },
+
+  { type: "frq", id: "R-curve-max-speed", unit: "R", diff: "a", label: "m/s",
+    gen: r => ({ v: r.pick([10, 12, 15, 20]), mu: r.pick([0.4, 0.5, 0.6, 0.8]) }),
+    ok: p => dp(p.v * p.v / (10 * p.mu), 1),
+    text: p => `A flat circular road has a radius of ${n(p.v * p.v / (10 * p.mu))} m. The coefficient of static friction between the tires and the road is ${f2(p.mu)} (g = 10 m/s²). What is the maximum speed at which a car can take the curve without sliding?`,
     answer: p => p.v },
 ];

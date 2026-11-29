@@ -1,5 +1,5 @@
 "use strict";
-const { n, f1, f2, rnd, isInt } = require("../template-engine");
+const { n, n2, f1, f2, f3, int, rnd, isInt, dp, commas, pi, sci, sciExact, ORD, aan } = require("../template-engine");
 const TRI = [{ deg: 37, s: 0.6, c: 0.8 }, { deg: 53, s: 0.8, c: 0.6 }];
 const WORD = { 2: "twice", 3: "three times", 4: "four times", 8: "eight times" };
 
@@ -88,4 +88,59 @@ module.exports = [
     ok: p => 10 * (p.s - p.mu * p.c) > 0.5, example: { m: 5, mu: 0.25, deg: 37, s: 0.6, c: 0.8 },
     text: p => `A ${f1(p.m)} kg block slides down a ${p.deg}° incline with μk = ${f2(p.mu)} (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}, g = 10 m/s²). What is its acceleration down the incline?`,
     answer: p => 10 * (p.s - p.mu * p.c) },
+
+  // ------------------------------------------------------------------ more free response
+  { type: "frq", id: "F-net-force", unit: "F", diff: "e", label: "N",
+    gen: r => ({ m: r.pick([2, 3, 4, 5, 8, 10, 12]), a: r.pick([1.5, 2, 2.5, 3, 4]) }),
+    text: p => `A ${n(p.m)} kg cart accelerates at ${n(p.a)} m/s² along a level track. What is the magnitude of the net force on it?`,
+    answer: p => p.m * p.a },
+
+  { type: "frq", id: "F-kinetic-friction-force", unit: "F", diff: "e", label: "N",
+    gen: r => ({ m: r.pick([5, 10, 15, 20, 25]), mu: r.pick([0.1, 0.2, 0.25, 0.3, 0.4]) }),
+    text: p => `A ${p.m} kg crate slides across a level floor. The coefficient of kinetic friction is ${f2(p.mu)} (g = 10 m/s²). What is the magnitude of the friction force on the crate?`,
+    answer: p => rnd(p.mu * 10 * p.m) },
+
+  { type: "frq", id: "F-hookes-law", unit: "F", diff: "e", label: "N",
+    gen: r => ({ k: r.pick([50, 100, 200, 400, 500]), x: r.pick([0.05, 0.1, 0.2, 0.25]) }),
+    text: p => `A spring with spring constant ${p.k} N/m is stretched ${f2(p.x)} m from its natural length. What is the magnitude of the force it exerts?`,
+    answer: p => p.k * p.x },
+
+  { type: "frq", id: "F-slide-stop-distance", unit: "F", diff: "h", label: "m",
+    gen: r => ({ m: r.pick([1, 2, 3, 5]), mu: r.pick([0.2, 0.25, 0.4, 0.5]), v: r.pick([4, 5, 6, 8, 10]) }),
+    ok: p => dp(p.v * p.v / (20 * p.mu), 2),
+    text: p => `A ${p.m} kg block slides along a level floor with an initial speed of ${p.v} m/s. The coefficient of kinetic friction is ${f2(p.mu)} (g = 10 m/s²). How far does it slide before stopping?`,
+    answer: p => p.v * p.v / (20 * p.mu) },
+
+  { type: "frq", id: "F-incline-hold-force", unit: "F", diff: "h", label: "N",
+    gen: r => ({ m: r.pick([2, 3, 4, 5, 8, 10]), ...r.pick(TRI) }),
+    text: p => `A ${p.m} kg block rests on a frictionless ${p.deg}° incline (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}, g = 10 m/s²). What force parallel to the incline would hold it in place?`,
+    answer: p => 10 * p.m * p.s },
+
+  { type: "frq", id: "F-table-pulley", unit: "F", diff: "h", label: "m/s²",
+    gen: r => ({ m1: r.pick([1, 2, 3, 4, 5, 6, 8]), m2: r.pick([1, 2, 3, 4, 5]) }),
+    ok: p => dp(10 * p.m2 / (p.m1 + p.m2), 2),
+    text: p => `A ${n(p.m1)} kg block on a frictionless horizontal table is connected by a light string over a frictionless pulley to a ${n(p.m2)} kg block hanging over the edge (g = 10 m/s²). What is the acceleration of the blocks?`,
+    answer: p => 10 * p.m2 / (p.m1 + p.m2) },
+
+  { type: "frq", id: "F-bucket-tension", unit: "F", diff: "h", label: "N",
+    gen: r => ({ m: r.pick([2, 4, 5, 8, 10]), a: r.pick([0.5, 1, 1.5, 2, 3]) }),
+    text: p => `A ${p.m} kg bucket is lifted by a rope with an upward acceleration of ${n(p.a)} m/s² (g = 10 m/s²). What is the tension in the rope?`,
+    answer: p => p.m * (10 + p.a) },
+
+  { type: "frq", id: "F-pull-up-incline", unit: "F", diff: "a", label: "N",
+    gen: r => ({ m: r.pick([2, 3, 4, 5, 8]), mu: r.pick([0.1, 0.2, 0.25, 0.5]), ...r.pick(TRI) }),
+    text: p => `A ${p.m} kg block is pulled up a ${p.deg}° incline at constant speed by a force parallel to the incline. The coefficient of kinetic friction is ${f2(p.mu)} (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}, g = 10 m/s²). What is the magnitude of the pulling force?`,
+    answer: p => 10 * p.m * (p.s + p.mu * p.c) },
+
+  { type: "frq", id: "F-three-blocks", unit: "F", diff: "a", label: "N",
+    gen: r => ({ m1: r.pick([1, 2, 3, 4]), m2: r.pick([1, 2, 3, 4]), m3: r.pick([1, 2, 3, 4]), F: r.pick([12, 18, 20, 24, 30, 36]) }),
+    ok: p => dp(p.m3 * p.F / (p.m1 + p.m2 + p.m3), 2),
+    text: p => `Three blocks of ${p.m1} kg, ${p.m2} kg and ${p.m3} kg sit in contact in a row on a frictionless table. A ${p.F} N horizontal force pushes on the ${p.m1} kg block. What force does the ${p.m2} kg block exert on the ${p.m3} kg block?`,
+    answer: p => p.m3 * p.F / (p.m1 + p.m2 + p.m3) },
+
+  { type: "frq", id: "F-incline-pulley", unit: "F", diff: "a", label: "m/s²",
+    gen: r => ({ m1: r.pick([2, 3, 4, 5, 6]), m2: r.pick([2, 3, 4, 5, 6, 8]) }),
+    ok: p => 10 * p.m2 - 5 * p.m1 > 0 && dp((10 * p.m2 - 5 * p.m1) / (p.m1 + p.m2), 2),
+    text: p => `A ${p.m1} kg block on a frictionless 30° incline is connected by a light string over a frictionless pulley at the top of the incline to a ${p.m2} kg block hanging vertically (g = 10 m/s², sin 30° = 0.50). What is the acceleration of the blocks?`,
+    answer: p => (10 * p.m2 - 5 * p.m1) / (p.m1 + p.m2) },
 ];

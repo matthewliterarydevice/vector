@@ -44,6 +44,16 @@ test("random instances are always valid, feasible and cheap to generate", () => 
   }
 });
 
+test("question text uses the right a/an before numbers", () => {
+  for (const t of templates.list) {
+    const rng = createRng(seededRandom(5));
+    for (let i = 0; i < 200; i++) {
+      const g = instantiate(t, rng);
+      assert.doesNotMatch(g.q, /\b[Aa] (?:8\d*(?:\.\d+)?|11(?:\.\d+)?|18(?:\.\d+)?)(?!\d)/, `${t.id}: wrong article in "${g.q}"`);
+    }
+  }
+});
+
 test("templates with a gen really randomize", () => {
   for (const t of templates.list.filter(t => t.gen)) {
     const rng = createRng(seededRandom(99));

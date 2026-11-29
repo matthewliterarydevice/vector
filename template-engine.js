@@ -75,6 +75,8 @@ const aan = x => (/^(8|11$|18$)/.test(String(x)) ? "an" : "a");   // "an 8 Ω", 
 
 // ---------------------------------------------------------------- building one question
 const BAD = /NaN|undefined|Infinity/;
+// "a 8 kg" -> "an 8 kg", "A 18 V" -> "An 18 V" (numbers that start with an "ay" sound: 8, 80-89, 800s, 11, 18)
+const fixArticles = text => text.replace(/\b([Aa]) (?=(?:8\d*(?:\.\d+)?|11(?:\.\d+)?|18(?:\.\d+)?)(?!\d))/g, "$1n ");
 const val = (x, p) => (typeof x === "function" ? x(p) : x);
 const FILLERS = [0.5, 2, 1.5, 0.75, 3, 0.25, 4, 10, 0.1];
 
@@ -102,7 +104,7 @@ function numericChoices(t, answer, wrongs) {
 // Returns { q, choices, answer } (mc) or { q, answer } (frq), or null if these
 // parameters are not usable (the engine then re-rolls).
 function build(t, p, rng) {
-  const q = val(t.text, p);
+  const q = typeof val(t.text, p) === "string" ? fixArticles(val(t.text, p)) : val(t.text, p);
   if (typeof q !== "string" || BAD.test(q)) return null;
 
   if (t.type === "frq") {
