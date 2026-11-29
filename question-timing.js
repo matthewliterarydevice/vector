@@ -5,7 +5,7 @@ const QUESTION_TIME_LIMITS_MS = {
   h: 120_000,
   a: 180_000,
 };
-const GRACE_PERIOD_MS = 12_000;
+const GRACE_PERIOD_MS = 15_000;
 
 function getQuestionTimeLimit(difficulty) {
   const durationMs = QUESTION_TIME_LIMITS_MS[difficulty];

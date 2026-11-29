@@ -4,7 +4,6 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const {
   QUESTION_TIME_LIMITS_MS,
-  GRACE_PERIOD_MS,
   getQuestionTimeLimit,
   getGracePeriodMs,
 } = require("../question-timing");
@@ -18,7 +17,7 @@ test("question time limits increase by difficulty tier", () => {
 });
 
 test("grace period is capped by the remaining question deadline", () => {
-  assert.equal(getGracePeriodMs(30000, 10000), GRACE_PERIOD_MS);
+  assert.equal(getGracePeriodMs(30000, 10000), 15000);
   assert.equal(getGracePeriodMs(10500, 10000), 500);
   assert.equal(getGracePeriodMs(9000, 10000), 0);
 });
