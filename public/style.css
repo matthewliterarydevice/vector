@@ -199,6 +199,14 @@ body{
 .math-floats span:nth-child(14){top:83%;--drift-duration:62s;--drift-delay:-41s;--rotation:3deg}
 .math-floats span:nth-child(15){top:89%;--drift-duration:84s;--drift-delay:-28s;--rotation:-2deg}
 .math-floats span:nth-child(16){top:95%;--drift-duration:72s;--drift-delay:-60s;--rotation:4deg}
+.math-floats span:nth-child(17){top:8%;--drift-duration:68s;--drift-delay:-44s;--rotation:2deg}
+.math-floats span:nth-child(18){top:20%;--drift-duration:81s;--drift-delay:-27s;--rotation:-3deg}
+.math-floats span:nth-child(19){top:32%;--drift-duration:63s;--drift-delay:-58s;--rotation:4deg}
+.math-floats span:nth-child(20){top:44%;--drift-duration:75s;--drift-delay:-33s;--rotation:-2deg}
+.math-floats span:nth-child(21){top:56%;--drift-duration:60s;--drift-delay:-49s;--rotation:3deg}
+.math-floats span:nth-child(22){top:68%;--drift-duration:87s;--drift-delay:-21s;--rotation:-4deg}
+.math-floats span:nth-child(23){top:80%;--drift-duration:69s;--drift-delay:-53s;--rotation:2deg}
+.math-floats span:nth-child(24){top:92%;--drift-duration:77s;--drift-delay:-35s;--rotation:-3deg}
 @keyframes equation-drift{
   from{transform:translate3d(-110vw,0,0) rotate(var(--rotation))}
   to{transform:translate3d(110vw,0,0) rotate(var(--rotation))}
