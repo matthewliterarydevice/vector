@@ -571,7 +571,14 @@ function buildChips() {
     const disabled = account?.isGuest && k === "ranked";
     return `<label><input type="radio" name="mode" value="${k}"${k === "casual" ? " checked" : ""}${disabled ? " disabled" : ""}>${n}${disabled ? " · sign in to unlock" : ""}</label>`;
   }).join("");
+  updateSubjectSummary();
   updateSelectedModeInfo();
+}
+
+function updateSubjectSummary() {
+  const selected = [...$("units").querySelectorAll("input:checked")]
+    .map(input => input.closest("label").textContent.trim());
+  $("selectedSubjectSummary").textContent = selected.length ? selected.join(" · ") : "None selected";
 }
 
 function renderQuestionReview(panel = $("reviewPanel")) {
@@ -904,6 +911,7 @@ $("create").onclick = () => {
   send({ type: "create", name: playerName(), units: u, mode: document.querySelector("#modes input:checked").value });
 };
 $("modes").onchange = updateSelectedModeInfo;
+$("units").addEventListener("change", updateSubjectSummary);
 $("onlineTab").onclick = () => setLobbySection("online");
 $("botTab").onclick = () => setLobbySection("bot");
 $("playersTab").onclick = () => setLobbySection("players");
