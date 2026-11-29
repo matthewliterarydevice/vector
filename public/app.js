@@ -817,13 +817,15 @@ function handle(m) {
       graceEndsAt = m.graceEndsAt;
       const opponentAnswer = m.answers[opp()];
       if (m.answers[role] === "locked") {
-        $("note").textContent = opponentAnswer === "correct"
-          ? `You're locked out. ${names[opp()]} got it right; advancing soon.`
-          : `You're locked out for this question. Waiting for ${names[opp()]}…`;
+        if (!lastAnswerMessage) {
+          $("note").textContent = opponentAnswer === "correct"
+            ? `${names[opp()]} got it right; advancing soon.`
+            : `Waiting for ${names[opp()]}…`;
+        }
       } else if (opponentAnswer === "correct") {
         $("note").textContent = `${names[opp()]} got it right. Your time is limited.`;
       } else if (opponentAnswer === "locked") {
-        $("note").textContent = `${names[opp()]} is locked out.`;
+        $("note").textContent = `${names[opp()]} is done with this question.`;
       }
       break;
     }
@@ -843,8 +845,8 @@ function handle(m) {
         : m.cheatViolation
           ? `Cheating detected — wrong answer. ${names[opp()]} laughed at you 😂`
         : m.timedOut
-          ? "Time's up — locked out for this question."
-          : "Incorrect — locked out for this question.";
+          ? "Time's up."
+          : "Incorrect.";
       $("note").textContent = lastAnswerMessage;
       if (m.timedOut) lastAnswerMessage = "";
       break;
