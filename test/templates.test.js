@@ -51,6 +51,31 @@ test("questions requiring intermediate results are rated hard", () => {
   }
 });
 
+test("riverboat and airplane component-addition scenarios are all AP-level", () => {
+  const expectedAnswers = {
+    "K-river-direct-drift": 40,
+    "K-river-direct-track-angle": 14.036243467926479,
+    "K-river-straight-crossing-angle": 36.86989764584401,
+    "K-river-compensated-cross-time": 30,
+    "K-river-angled-drift": 37.5,
+    "K-plane-wind-crosswind-track": 11.309932474020213,
+    "K-plane-wind-crosswind-speed": 155.24174696260025,
+    "K-plane-wind-corrected-heading": 11.536959032815489,
+    "K-plane-wind-head-crosswind-track": 8.530765609948133,
+    "K-plane-wind-oblique-resultant": 246.9817807045694,
+  };
+  const vectorTemplates = templates.list.filter(template => template.id.startsWith("K-river-") || template.id.startsWith("K-plane-wind-"));
+  assert.equal(vectorTemplates.length, 10);
+  for (const [id, expectedAnswer] of Object.entries(expectedAnswers)) {
+    const template = vectorTemplates.find(candidate => candidate.id === id);
+    assert.ok(template, `${id}: scenario is missing`);
+    assert.equal(template.diff, "a", `${id}: scenario should be AP exam difficulty`);
+    const generated = fromParams(template, template.example);
+    assert.ok(generated, `${id}: example parameters were rejected`);
+    assert.ok(Math.abs(generated.answer - expectedAnswer) < 0.001, `${id}: incorrect component calculation`);
+  }
+});
+
 test("random instances are always valid, feasible and cheap to generate", () => {
   for (const t of templates.list) {
     const rng = createRng(seededRandom(12345));

@@ -153,4 +153,69 @@ module.exports = [
     ok: p => dp(0.5 * p.a1 * p.t1 ** 2 + (p.a1 * p.t1) ** 2 / (2 * p.a2), 1),
     text: p => `A car starts from rest and accelerates uniformly at ${n(p.a1)} m/s² for ${p.t1} s. The driver then brakes with a constant deceleration of ${n(p.a2)} m/s² until the car stops. What total distance does the car travel?`,
     answer: p => 0.5 * p.a1 * p.t1 ** 2 + (p.a1 * p.t1) ** 2 / (2 * p.a2) },
+
+  // ------------------------------------------------------------------ river and airplane vector addition
+  { type: "frq", id: "K-river-direct-drift", unit: "K", diff: "a", label: "m",
+    gen: r => ({ v: r.pick([5, 6, 8, 10]), current: r.pick([1, 1.5, 2, 2.5, 3]), width: r.pick([100, 150, 200, 250]) }),
+    example: { v: 8, current: 2, width: 160 },
+    text: p => `A boat moves at ${f1(p.v)} m/s relative to the water and points straight across a ${p.width} m wide river. The river flows downstream at ${f1(p.current)} m/s. How far downstream does the boat land?`,
+    answer: p => p.current * p.width / p.v },
+
+  { type: "frq", id: "K-river-direct-track-angle", unit: "K", diff: "a", label: "°",
+    gen: r => ({ v: r.pick([5, 6, 8, 10]), current: r.pick([1, 1.5, 2, 2.5, 3]) }),
+    example: { v: 8, current: 2 },
+    text: p => `A boat points straight across a river at ${f1(p.v)} m/s relative to the water while the river flows downstream at ${f1(p.current)} m/s. At what angle downstream from straight across does the boat actually move?`,
+    answer: p => Math.atan2(p.current, p.v) * 180 / Math.PI },
+
+  { type: "frq", id: "K-river-straight-crossing-angle", unit: "K", diff: "a", label: "°",
+    gen: r => ({ v: r.pick([8, 10, 12, 15]), current: r.pick([3, 4, 5, 6]) }),
+    example: { v: 10, current: 6 },
+    text: p => `A river flows downstream at ${f1(p.current)} m/s, and a boat moves at ${p.v} m/s relative to the water. At what angle upstream from straight across must the boat point to travel straight across?`,
+    answer: p => Math.asin(p.current / p.v) * 180 / Math.PI },
+
+  { type: "frq", id: "K-river-compensated-cross-time", unit: "K", diff: "a", label: "s",
+    gen: r => ({ v: r.pick([8, 10, 12, 15]), current: r.pick([3, 4, 5, 6]), width: r.pick([120, 180, 240, 300]) }),
+    example: { v: 10, current: 6, width: 240 },
+    text: p => `A ${p.width} m wide river flows downstream at ${f1(p.current)} m/s. A boat moves at ${p.v} m/s relative to the water and is aimed upstream just enough to travel straight across. How long does the crossing take?`,
+    answer: p => p.width / Math.sqrt(p.v * p.v - p.current * p.current) },
+
+  { type: "frq", id: "K-river-angled-drift", unit: "K", diff: "a", label: "m",
+    gen: r => {
+      const v = r.pick([8, 10, 12]);
+      const current = r.pick(({ 8: [6, 7], 10: [7, 8, 9], 12: [8, 9, 10] })[v]);
+      return { v, current, width: r.pick([100, 150, 200]), deg: 37, s: 0.6, c: 0.8 };
+    },
+    example: { v: 10, current: 8, width: 150, deg: 37, s: 0.6, c: 0.8 },
+    text: p => `A boat moves at ${p.v} m/s relative to the water and points ${p.deg}° upstream from straight across a ${p.width} m wide river. The current is ${p.current} m/s downstream (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}). How far downstream does it land?`,
+    answer: p => (p.current - p.v * p.s) * p.width / (p.v * p.c) },
+
+  { type: "frq", id: "K-plane-wind-crosswind-track", unit: "K", diff: "a", label: "°",
+    gen: r => ({ air: r.pick([120, 160, 200, 240]), wind: r.pick([20, 30, 40, 50]) }),
+    example: { air: 200, wind: 40 },
+    text: p => `An airplane points due north with an airspeed of ${p.air} m/s while a wind blows ${p.wind} m/s due east. At what angle east of north is its ground track?`,
+    answer: p => Math.atan2(p.wind, p.air) * 180 / Math.PI },
+
+  { type: "frq", id: "K-plane-wind-crosswind-speed", unit: "K", diff: "a", label: "m/s",
+    gen: r => ({ air: r.pick([120, 150, 180, 200]), wind: r.pick([20, 30, 40, 50]) }),
+    example: { air: 150, wind: 40 },
+    text: p => `An airplane points due north at ${p.air} m/s through the air while a ${p.wind} m/s wind blows due east. What is the airplane's ground speed?`,
+    answer: p => Math.sqrt(p.air * p.air + p.wind * p.wind) },
+
+  { type: "frq", id: "K-plane-wind-corrected-heading", unit: "K", diff: "a", label: "°",
+    gen: r => ({ air: r.pick([200, 250, 300]), wind: r.pick([30, 40, 50, 60]) }),
+    example: { air: 250, wind: 50 },
+    text: p => `An airplane must travel due north while a ${p.wind} m/s wind blows due east. If its airspeed is ${p.air} m/s, how many degrees west of north should it head?`,
+    answer: p => Math.asin(p.wind / p.air) * 180 / Math.PI },
+
+  { type: "frq", id: "K-plane-wind-head-crosswind-track", unit: "K", diff: "a", label: "°",
+    gen: r => ({ air: r.pick([200, 250, 300]), headwind: r.pick([20, 40, 60]), crosswind: r.pick([15, 20, 30, 40]) }),
+    example: { air: 250, headwind: 50, crosswind: 30 },
+    text: p => `An airplane points due north with an airspeed of ${p.air} m/s. The wind has a ${p.headwind} m/s southward component and a ${p.crosswind} m/s eastward component. At what angle east of north is the ground track?`,
+    answer: p => Math.atan2(p.crosswind, p.air - p.headwind) * 180 / Math.PI },
+
+  { type: "frq", id: "K-plane-wind-oblique-resultant", unit: "K", diff: "a", label: "m/s",
+    gen: r => ({ air: r.pick([200, 250, 300]), ...r.pick(TRI), west: r.pick([10, 20, 30]), north: r.pick([10, 20, 30]) }),
+    example: { air: 250, deg: 37, s: 0.6, c: 0.8, west: 20, north: 10 },
+    text: p => `An airplane's air velocity is ${p.air} m/s at ${p.deg}° east of north (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}). Wind blows ${p.west} m/s westward and ${p.north} m/s northward. What is the airplane's ground speed?`,
+    answer: p => Math.hypot(p.air * p.s - p.west, p.air * p.c + p.north) },
 ];
