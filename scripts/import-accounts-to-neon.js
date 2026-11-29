@@ -42,7 +42,7 @@ async function importAccounts() {
     }
     await client.query(`UPDATE ${ACCOUNT_TABLE} SET data = $1 WHERE id = TRUE`, [JSON.stringify(source)]);
     await client.query("COMMIT");
-    console.log(`Imported ${Object.keys(source.users).length} profiles. Players must prove profile ownership with their existing Vector password.`);
+    console.log(`Imported ${Object.keys(source.users).length} profiles. Players must prove profile ownership with their original Vector password.`);
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

@@ -1,7 +1,7 @@
 {
-  "name": "vector-physics-duel",
+  "name": "study1v1",
   "version": "1.0.0",
-  "description": "AP Physics 1 head-to-head quiz with a WebSocket game server",
+  "description": "study1v1: AP Physics 1 head-to-head quiz with a WebSocket game server",
   "main": "server.js",
   "scripts": {
     "build": "esbuild public/app.js --bundle --platform=browser --target=es2020 --outfile=public/app.bundle.js && esbuild public/profile.js --bundle --platform=browser --target=es2020 --outfile=public/profile.bundle.js && node --check server.js",

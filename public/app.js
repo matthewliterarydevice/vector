@@ -52,6 +52,7 @@ function playSound(kind) {
   }
 
   const tones = {
+    countdown: [880],
     question: [520],
     answerCorrect: [740, 988],
     answerIncorrect: [330, 247],
@@ -555,9 +556,14 @@ function handle(m) {
       $("matchGuestElo").textContent = ranked ? m.ratings.guest : "";
       show("matchup");
       clearInterval(countdownTimer);
+      let previousCountdown = null;
       const updateCountdown = () => {
         const remaining = Math.max(0, Math.ceil((m.startsAt - Date.now()) / 1000));
         $("matchCountdown").textContent = remaining || "GO!";
+        if (remaining && remaining !== previousCountdown) {
+          playSound("countdown");
+          previousCountdown = remaining;
+        }
         if (!remaining) clearInterval(countdownTimer);
       };
       updateCountdown();
@@ -659,13 +665,15 @@ function handle(m) {
         currentReviewQuestion.tolerance = m.tolerance;
       }
       if (!m.timedOut) playSound(m.correct ? "answerCorrect" : "answerIncorrect");
-      if (m.timedOut) {
-        mine = "timed-out";
+      if (m.timedOut || m.cheatViolation) {
+        mine = m.cheatViolation ? "cheating" : "timed-out";
         $("chs").querySelectorAll("button").forEach(button => { button.disabled = true; });
         $("fv").disabled = true; $("fsub").disabled = true;
       }
       lastAnswerMessage = m.correct
         ? "Correct — waiting for the other player."
+        : m.cheatViolation
+          ? `Cheating detected — wrong answer. ${names[opp()]} laughed at you 😂`
         : m.timedOut
           ? "Time's up — locked out for this question."
           : "Incorrect — locked out for this question.";
@@ -693,6 +701,7 @@ function handle(m) {
       $("reviewToggle").setAttribute("aria-expanded", "false");
       const my = m.scores[role], op = m.scores[opp()];
       $("res").textContent = m.winner === role ? "Victory" : m.winner ? "Defeat" : "Draw";
+      if (lastAnswerMessage.includes("laughed at you")) $("res").textContent += ` · ${lastAnswerMessage}`;
       $("en1").textContent = names[role] + " (you)"; $("es1").textContent = my;
       $("en2").textContent = names[opp()]; $("es2").textContent = op;
       if (m.historySaved === false) $("res").textContent += " · history could not be saved";
@@ -714,6 +723,27 @@ function answer(v) {
   $("note").textContent = "Answer sent\u2026";
   send({ type: "answer", questionIndex, value: v });
 }
+
+function reportCheatViolation(reason) {
+  if (mine != null || questionIndex == null || $("game").hidden || $("questionCard").hidden) return;
+  mine = "cheating";
+  if (currentReviewQuestion) currentReviewQuestion.playerAnswer = null;
+  $("chs").querySelectorAll("button").forEach(button => { button.disabled = true; });
+  $("fv").disabled = true; $("fsub").disabled = true;
+  $("note").textContent = reason === "paste"
+    ? "Pasting into an answer field counts as a wrong answer."
+    : "Leaving the game tab counts as a wrong answer.";
+  send({ type: "cheat_violation", questionIndex, reason });
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") reportCheatViolation("window_hidden");
+});
+$("fv").addEventListener("paste", event => {
+  if (mine != null || questionIndex == null) return;
+  event.preventDefault();
+  reportCheatViolation("paste");
+});
 
 $("create").onclick = () => {
   if (!ready) return msg("Not connected yet.");

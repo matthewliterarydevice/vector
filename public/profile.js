@@ -142,7 +142,7 @@ async function loadProfile() {
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || "Could not load profile.");
     const user = body.user;
-    document.title = `${user.username} | Vector`;
+    document.title = `${user.username} | study1v1`;
     $("username").textContent = user.username;
     $("profileAvatar").textContent = user.username.slice(0, 1).toUpperCase();
     if (user.avatar) {

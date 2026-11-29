@@ -1,5 +1,5 @@
 "use strict";
-// Vector question templates: engine.
+// study1v1 question templates: engine.
 //
 // You normally never edit this file. To add questions, edit templates/<UNIT>.js
 // (see templates/README.md). The engine turns each template into a "variant":

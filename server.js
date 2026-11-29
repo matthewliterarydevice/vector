@@ -1,4 +1,4 @@
-// Vector: AP Physics 1 head-to-head. Static file server + WebSocket game server.
+// study1v1: AP Physics 1 head-to-head. Static file server + WebSocket game server.
 // The server grades answers and keeps the answer key private.
 const http = require("http");
 const fs = require("fs");
@@ -1001,7 +1001,7 @@ async function recordMatchResult(r) {
   });
 }
 
-function onAnswer(r, role, questionIndex, v) {
+function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
   if (r.phase !== "q" || r.race.progress[role] >= r.total ||
       questionIndex !== r.questionIndex || questionIndex !== r.race.progress[role] ||
       r.race.answers[role] !== null) return;
@@ -1012,10 +1012,10 @@ function onAnswer(r, role, questionIndex, v) {
     return;
   }
   const it = r.items[questionIndex], b = entry(it);
-  recordPlayerAnswer(r.questionHistory[questionIndex], role, v);
-  const ok = it.t === "m"
+  recordPlayerAnswer(r.questionHistory[questionIndex], role, cheatViolation ? null : v);
+  const ok = !cheatViolation && (it.t === "m"
     ? v === b.answer
-    : typeof v === "number" && isFinite(v) && Math.abs(v - b.answer) <= b.tolerance * Math.abs(b.answer);
+    : typeof v === "number" && isFinite(v) && Math.abs(v - b.answer) <= b.tolerance * Math.abs(b.answer));
   if (role === "guest" && r.bot) clearTimeout(r.botTimer);
   const elapsedMs = Date.now() - r.startedAt;
   if (!submitAnswer(r.race, role, ok, r.total, elapsedMs)) return;
@@ -1026,9 +1026,16 @@ function onAnswer(r, role, questionIndex, v) {
     finished: questionIndex === r.total - 1,
     answer: b.answer,
     unit: b.unitLabel || null,
+    ...(cheatViolation ? { cheatViolation: true } : {}),
     ...(it.t === "f" ? { tolerance: b.tolerance } : {}),
   });
   send(r.players[other(role)].ws, { type: "opponent_answer", correct: ok });
+  if (cheatViolation) {
+    send(r.players[role].ws, {
+      type: "laugh",
+      name: r.players[other(role)].name,
+    });
+  }
   if (ok && !questionResolved(r.race) && r.graceEndsAt === null) {
     startGracePeriod(r, questionIndex);
   } else {
@@ -1038,6 +1045,11 @@ function onAnswer(r, role, questionIndex, v) {
     resolveQuestion(r, questionIndex);
     return;
   }
+}
+
+function onCheatViolation(r, role, questionIndex, reason) {
+  if (reason !== "paste" && reason !== "window_hidden") return;
+  onAnswer(r, role, questionIndex, null, true);
 }
 
 function onLaugh(r, role) {
@@ -1201,7 +1213,7 @@ async function initializeSocket(ws, req) {
       const difficulty = BOT_DIFFICULTIES[m.difficulty] ? m.difficulty : null;
       if (!difficulty) return send(ws, { type: "error", message: "Choose a bot difficulty." });
       const unit = chooseSubject(units);
-      const botName = `Vector Bot (${BOT_DIFFICULTIES[difficulty].label})`;
+      const botName = `study1v1 Bot (${BOT_DIFFICULTIES[difficulty].label})`;
       const r = makeRoom(unit, "casual",
         { ws, name: ws.account.username, accountId: ws.account.id },
         { ws: null, name: botName, accountId: null, isBot: true, difficulty });
@@ -1233,6 +1245,7 @@ async function initializeSocket(ws, req) {
     }
 
     else if (m.type === "answer" && ws.room) onAnswer(ws.room, ws.role, m.questionIndex, m.value);
+    else if (m.type === "cheat_violation" && ws.room) onCheatViolation(ws.room, ws.role, m.questionIndex, m.reason);
     else if (m.type === "laugh" && ws.room) onLaugh(ws.room, ws.role);
   });
 
@@ -1262,7 +1275,7 @@ setInterval(() => {
 
 const PORT = process.env.PORT || 3000;
 initializeStorage()
-  .then(() => server.listen(PORT, () => console.log("Vector running on http://localhost:" + PORT)))
+  .then(() => server.listen(PORT, () => console.log("study1v1 running on http://localhost:" + PORT)))
   .catch(error => {
     console.error("Failed to initialize account storage:", error);
     process.exitCode = 1;
