@@ -48,7 +48,7 @@ const { createRemoteJWKSet, jwtVerify } = require("jose");
 
 const SUDDEN_DEATH_MS = 30_000;
 const SUDDEN_DEATH_START_DELAY_MS = 1_500;
-const BETWEEN_QUESTIONS_MS = 5_500;
+const BETWEEN_QUESTIONS_MS = 4_500;
 const bank = JSON.parse(fs.readFileSync(path.join(__dirname, "questions.json"), "utf8"));
 const PUB = path.join(__dirname, "public");
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };

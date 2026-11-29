@@ -186,9 +186,8 @@ function showRoundTransition(nextQuestion, total, scores, durationMs) {
   const nextAt = Date.now() + durationMs;
   const updateCountdown = () => {
     const remaining = Math.max(0, nextAt - Date.now());
-    const elapsed = durationMs - remaining;
-    const count = Math.ceil((durationMs - 1_000 - elapsed) / 1_500);
-    $("roundTransitionCountdown").textContent = count > 0 ? String(Math.min(3, count)) : "GO!";
+    const count = Math.ceil(remaining / 1_500);
+    $("roundTransitionCountdown").textContent = count > 0 ? String(Math.min(3, count)) : "";
     if (!remaining) {
       clearInterval(roundTransitionTimer);
       roundTransitionTimer = null;
