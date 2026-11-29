@@ -983,6 +983,9 @@ function sendRoundState(r) {
     answers: { ...r.race.answers },
     deadlineAt: r.questionDeadlineAt,
     graceEndsAt: r.graceEndsAt,
+    graceRemainingMs: r.graceEndsAt === null
+      ? null
+      : Math.max(0, r.graceEndsAt - Date.now()),
   };
   for (const role of ["host", "guest"]) send(r.players[role].ws, message);
 }
@@ -1105,6 +1108,7 @@ function sendQuestion(r) {
       type: "question", round, total: r.total, t, text: b.q, mode: r.mode,
       subject: bank.units[r.units], difficulty: bank.difficulties[b.diff],
       durationMs, deadlineAt: r.questionDeadlineAt,
+      remainingMs: Math.max(0, r.questionDeadlineAt - Date.now()),
       ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
     });
   }

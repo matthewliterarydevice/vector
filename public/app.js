@@ -790,7 +790,7 @@ function handle(m) {
       $("laughButton").disabled = false;
       playSound("question");
       mine = null;
-      deadlineAt = m.deadlineAt;
+      deadlineAt = performance.now() + m.remainingMs;
       graceEndsAt = null;
       $("clock").hidden = false;
       $("note").textContent = "";
@@ -821,7 +821,7 @@ function handle(m) {
       clearInterval(timer);
       const updateQuestionClock = () => {
         const deadline = graceEndsAt ?? deadlineAt;
-        const remaining = Math.max(0, deadline - Date.now());
+        const remaining = Math.max(0, deadline - performance.now());
         $("clock").textContent = fmt(remaining);
         if (remaining > 0 && mine === null && document.visibilityState === "visible") {
           const tickInterval = Math.max(0.22, Math.min(1, remaining / 10_000));
@@ -839,7 +839,9 @@ function handle(m) {
       break;
     }
     case "round_state": {
-      graceEndsAt = m.graceEndsAt;
+      graceEndsAt = m.graceRemainingMs === null
+        ? null
+        : performance.now() + m.graceRemainingMs;
       const opponentAnswer = m.answers[opp()];
       if (m.answers[role] === "locked") {
         if (!lastAnswerMessage) {

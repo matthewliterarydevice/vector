@@ -1022,6 +1022,14 @@
       "tolerance": 0.02
     },
     {
+      "unit": "K",
+      "diff": "h",
+      "q": "A ball is thrown vertically upward from the ground at 25 m/s. Ignoring air resistance and using g = 10 m/s², how long after launch does it pass a height of 30 m on its way down?",
+      "answer": 3,
+      "unitLabel": "s",
+      "tolerance": 0.02
+    },
+    {
       "unit": "F",
       "diff": "a",
       "q": "A 5 kg block sits on a 37° incline (sin 37° = 0.6, cos 37° = 0.8, g = 10 m/s²). The coefficient of static friction between the block and the incline is 0.5. What is the minimum horizontal force F (directed purely horizontally into the incline) required to prevent the block from sliding down?",
@@ -1115,14 +1123,6 @@
       "q": "A Venturi meter has a main pipe diameter of 10 cm and a narrow throat diameter of 5 cm. Water (ρ = 1000 kg/m³) flows steadily through the pipe, and a pressure gauge measures a pressure drop of 15,000 Pa between the main pipe and the throat. What is the flow speed of the water in the main 10 cm section?",
       "answer": 1.41,
       "unitLabel": "m/s",
-      "tolerance": 0.02
-    },
-    {
-      "unit": "K",
-      "diff": "h",
-      "q": "A stone is dropped into a deep well and the splash is heard 3.2 s later. If the speed of sound is 340 m/s and g = 10 m/s², how deep is the well?",
-      "answer": 46.9,
-      "unitLabel": "m",
       "tolerance": 0.02
     },
     {
