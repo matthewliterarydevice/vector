@@ -32,6 +32,7 @@ const { Pool } = require("pg");
 const { createRemoteJWKSet, jwtVerify } = require("jose");
 
 const SUDDEN_DEATH_MS = 30_000;
+const SUDDEN_DEATH_START_DELAY_MS = 1_500;
 const bank = JSON.parse(fs.readFileSync(path.join(__dirname, "questions.json"), "utf8"));
 const PUB = path.join(__dirname, "public");
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
@@ -783,17 +784,24 @@ function sendProgress(r) {
 function startSuddenDeath(r, finishedRole) {
   const remainingRole = other(finishedRole);
   if (r.race.progress[remainingRole] >= r.total || r.suddenDeathTimer) return;
-  for (const role of ["host", "guest"]) {
-    send(r.players[role].ws, {
-      type: "sudden_death",
-      durationMs: SUDDEN_DEATH_MS,
-      remainingRole,
-    });
-  }
   r.suddenDeathTimer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase === "done") return;
-    if (!raceComplete(r.race, r.total)) void endMatch(r);
-  }, SUDDEN_DEATH_MS);
+    if (raceComplete(r.race, r.total)) {
+      void endMatch(r);
+      return;
+    }
+    for (const role of ["host", "guest"]) {
+      send(r.players[role].ws, {
+        type: "sudden_death",
+        durationMs: SUDDEN_DEATH_MS,
+        remainingRole,
+      });
+    }
+    r.suddenDeathTimer = setTimeout(() => {
+      if (rooms.get(r.code) !== r || r.phase === "done") return;
+      if (!raceComplete(r.race, r.total)) void endMatch(r);
+    }, SUDDEN_DEATH_MS);
+  }, SUDDEN_DEATH_START_DELAY_MS);
 }
 
 function sendQuestion(r, role) {
@@ -910,6 +918,7 @@ function onAnswer(r, role, questionIndex, v) {
     type: "answer_result",
     questionIndex,
     correct: ok,
+    finished: r.race.progress[role] >= r.total,
     answer: b.answer,
     unit: b.unitLabel || null,
     ...(it.t === "f" ? { tolerance: b.tolerance } : {}),

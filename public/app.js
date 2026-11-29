@@ -145,13 +145,15 @@ function updateGameProgress(progress, score, total) {
   $("s1").textContent = score;
   opponentFinished = otherProgress >= total;
   ownMatchFinished = ownProgress >= total;
+  $("waitingReviewToggle").hidden = !ownMatchFinished || reviewQuestions.length === 0;
   $("questionCard").hidden = ownMatchFinished;
   $("waitingCard").hidden = !ownMatchFinished;
   $("clock").hidden = ownMatchFinished || suddenDeathActive;
   if (ownMatchFinished) {
     clearInterval(timer);
     $("waitingTitle").textContent = `You finished ${ownProgress}/${total}`;
-    $("waitingMessage").textContent = `Waiting for ${names[otherRole]} to finish.`;
+    $("waitingMessage").textContent = lastAnswerMessage || `Waiting for ${names[otherRole]} to finish.`;
+    lastAnswerMessage = "";
   } else if (opponentFinished) {
     $("note").textContent = `${names[otherRole]} finished; keep going.`;
   }
@@ -385,8 +387,7 @@ function buildChips() {
   updateSelectedModeInfo();
 }
 
-function renderQuestionReview() {
-  const panel = $("reviewPanel");
+function renderQuestionReview(panel = $("reviewPanel")) {
   panel.replaceChildren();
   reviewQuestions.forEach((question, index) => {
     const item = document.createElement("article");
@@ -436,6 +437,15 @@ function renderQuestionReview() {
   });
 }
 
+function toggleQuestionReview(button, panel) {
+  if (panel.hidden) renderQuestionReview(panel);
+  panel.hidden = !panel.hidden;
+  const expanded = !panel.hidden;
+  button.setAttribute("aria-expanded", String(expanded));
+  button.textContent = expanded ? "Hide question review" : "Review questions";
+  if (expanded) panel.scrollIntoView({ block: "start" });
+}
+
 function handle(m) {
   switch (m.type) {
     case "hello":
@@ -471,6 +481,11 @@ function handle(m) {
       $("reviewToggle").hidden = true;
       $("reviewToggle").textContent = "Review questions";
       $("reviewToggle").setAttribute("aria-expanded", "false");
+      $("waitingReviewToggle").hidden = true;
+      $("waitingReviewToggle").textContent = "Review questions";
+      $("waitingReviewToggle").setAttribute("aria-expanded", "false");
+      $("waitingReviewPanel").replaceChildren();
+      $("waitingReviewPanel").hidden = true;
       role = m.role;
       names = m.names;
       matchAvatars = m.avatars || {};
@@ -571,7 +586,9 @@ function handle(m) {
         currentReviewQuestion.tolerance = m.tolerance;
       }
       clearInterval(timer);
-      lastAnswerMessage = m.correct ? "Correct — moving on." : "Incorrect — moving on.";
+      lastAnswerMessage = m.correct
+        ? (m.finished ? "Correct — you finished all questions." : "Correct — moving on.")
+        : (m.finished ? "Incorrect — you finished all questions." : "Incorrect — moving on.");
       $("note").textContent = lastAnswerMessage;
       break;
     }
@@ -656,12 +673,10 @@ $("fsub").onclick = () => {
 $("laughButton").onclick = () => send({ type: "laugh" });
 $("fv").onkeydown = e => { if (e.key === "Enter") $("fsub").click(); };
 $("reviewToggle").onclick = () => {
-  const panel = $("reviewPanel");
-  panel.hidden = !panel.hidden;
-  const expanded = !panel.hidden;
-  $("reviewToggle").setAttribute("aria-expanded", String(expanded));
-  $("reviewToggle").textContent = expanded ? "Hide question review" : "Review questions";
-  if (expanded) panel.scrollIntoView({ block: "start" });
+  toggleQuestionReview($("reviewToggle"), $("reviewPanel"));
+};
+$("waitingReviewToggle").onclick = () => {
+  toggleQuestionReview($("waitingReviewToggle"), $("waitingReviewPanel"));
 };
 $("again").onclick = () => { role = null; names = {}; show("lobby"); };
 
