@@ -7,7 +7,7 @@ let account = null, authMode = "login", queued = false, countdownTimer = null;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
 let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, opponentFinished = false, lastAnswerMessage = "";
 let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false;
-let laughReactionTimer = null, roundTransitionTimer = null;
+let laughReactionTimer = null, roundTransitionTimer = null, nextTimerTickAt = null;
 let soundEnabled = true;
 let playerOffset = 0, playerRequestId = 0, playerSearchTimer = null;
 try { soundEnabled = localStorage.getItem("vector_sound") !== "off"; } catch {}
@@ -26,6 +26,20 @@ function updateSoundToggle() {
 function playSound(kind) {
   if (!soundEnabled || !audioContext) return;
   const now = audioContext.currentTime;
+  if (kind === "tick") {
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = 1046.5;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.035, now + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.05);
+    return;
+  }
   if (kind === "vs") {
     const duration = 0.65;
     const buffer = audioContext.createBuffer(1, audioContext.sampleRate * duration, audioContext.sampleRate);
@@ -781,6 +795,7 @@ function handle(m) {
       $("clock").hidden = false;
       $("note").textContent = "";
       lastAnswerMessage = "";
+      nextTimerTickAt = null;
       questionIndex = m.round;
       currentReviewQuestion = {
         prompt: m.text,
@@ -797,6 +812,7 @@ function handle(m) {
       $("q").textContent = m.text;
       $("clock").classList.remove("opponent-answered");
       const box = $("chs"); box.textContent = ""; box.hidden = m.t !== "m"; $("frq").hidden = m.t === "m";
+      $("fv").classList.remove("ok", "no");
       if (m.t === "m") m.choices.forEach((t, i) => {
         const b = document.createElement("button");
         b.className = "ch"; b.textContent = t; b.onclick = () => answer(i); box.appendChild(b);
@@ -807,6 +823,16 @@ function handle(m) {
         const deadline = graceEndsAt ?? deadlineAt;
         const remaining = Math.max(0, deadline - Date.now());
         $("clock").textContent = fmt(remaining);
+        if (remaining > 0 && mine === null && document.visibilityState === "visible") {
+          const tickInterval = Math.max(0.22, Math.min(1, remaining / 10_000));
+          const now = Date.now();
+          if (nextTimerTickAt === null) {
+            nextTimerTickAt = now + tickInterval * 1000;
+          } else if (now >= nextTimerTickAt) {
+            playSound("tick");
+            nextTimerTickAt = now + tickInterval * 1000;
+          }
+        }
       };
       updateQuestionClock();
       timer = setInterval(updateQuestionClock, 100);
@@ -832,6 +858,11 @@ function handle(m) {
       if (currentReviewQuestion && m.questionIndex === questionIndex) {
         currentReviewQuestion.correctAnswer = m.answer;
         currentReviewQuestion.tolerance = m.tolerance;
+      }
+      if (!m.timedOut && !m.cheatViolation && currentReviewQuestion?.t === "m" && typeof mine === "number") {
+        $("chs").children[mine]?.classList.add(m.correct ? "ok" : "no");
+      } else if (!m.timedOut && !m.cheatViolation && currentReviewQuestion?.t === "f") {
+        $("fv").classList.add(m.correct ? "ok" : "no");
       }
       if (!m.timedOut) playSound(m.correct ? "answerCorrect" : "answerIncorrect");
       if (m.timedOut || m.cheatViolation) {
