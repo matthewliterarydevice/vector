@@ -866,7 +866,7 @@ function handle(m) {
       } else if (opponentAnswer === "correct") {
         $("note").textContent = `${names[opp()]} got it right. Your time is limited.`;
       } else if (opponentAnswer === "locked") {
-        $("note").textContent = `${names[opp()]} is done with this question.`;
+        $("note").textContent = `${names[opp()]} is incorrect.`;
       }
       break;
     }
