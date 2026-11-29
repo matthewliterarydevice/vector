@@ -11,6 +11,8 @@ function createQuestionHistoryEntry(item, question) {
     playerAnswers: { host: null, guest: null },
     playerResponseTimesMs: { host: null, guest: null },
   };
+  const topic = item.topic || question.topic;
+  if (topic) entry.topic = topic;
   if (item.t === "f" && Number.isFinite(question.tolerance)) {
     entry.tolerance = question.tolerance;
   }

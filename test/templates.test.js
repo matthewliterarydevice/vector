@@ -8,6 +8,8 @@ const { TOPIC_BY_ID, TEMPLATE_TOPIC_BY_ID } = require("../question-topics");
 
 const SAMPLES = 400;
 const freshBank = () => JSON.parse(JSON.stringify(require("../questions.json")));
+const normalizePrompt = prompt => prompt.replace(/\d[\d,]*(?:\.\d+)?/g, "#").replace(/\s+/g, " ").trim();
+const normalizeChoice = choice => choice.replace(/\s+/g, " ").replace(/\s+([°%×])/g, "$1").trim();
 
 test("every template validates and has a unique id", () => {
   const bank = freshBank();
@@ -26,6 +28,30 @@ test("every template's example parameters build a valid question", () => {
     if (!t.example) continue;
     const g = fromParams(t, t.example);
     assert.ok(g, `${t.id}: example parameters were rejected by ok()/build()`);
+  }
+});
+
+test("replaced static questions retain their original prompt and answer", () => {
+  const bank = freshBank();
+  const replacements = templates.list.filter(template => template.replaces !== undefined);
+  assert.ok(replacements.length > (bank.mc.length + bank.frq.length) / 2);
+  const replaced = new Set();
+  for (const template of replacements) {
+    assert.ok(template.example, `${template.id}: replacement needs original-value examples`);
+    const key = `${template.type}:${template.replaces}`;
+    assert.ok(!replaced.has(key), `${template.id}: source question is replaced more than once`);
+    replaced.add(key);
+    const source = (template.type === "mc" ? bank.mc : bank.frq)[template.replaces];
+    assert.ok(source, `${template.id}: source question does not exist`);
+    const generated = fromParams(template, template.example, createRng(seededRandom(1)));
+    assert.ok(generated, `${template.id}: original values should build`);
+    assert.equal(normalizePrompt(generated.q), normalizePrompt(source.q), `${template.id}: prompt changed meaning`);
+    if (template.type === "mc") {
+      assert.equal(normalizeChoice(generated.choices[generated.answer]), normalizeChoice(source.choices[source.answer]), `${template.id}: correct choice differs from source`);
+    } else {
+      const tolerance = Math.max(0.01, Math.abs(source.answer) * 0.001);
+      assert.ok(Math.abs(generated.answer - source.answer) <= tolerance, `${template.id}: example answer differs from source`);
+    }
   }
 });
 

@@ -157,4 +157,71 @@ module.exports = [
     example: { m: 2, vi: 3, J: 8, vf: 7 },
     text: p => `From J = m(vf − vi), find the initial velocity vi if a ${p.m} kg object ends at ${n(p.vf)} m/s after receiving an ${p.J} N·s impulse in its direction of motion.`,
     answer: p => p.vf - p.J / p.m },
+
+  // ------------------------------------------------------------------ replacements for static numerical questions
+  { type: "mc", id: "P-equal-mass-elastic-deflection-angle", unit: "P", diff: "h", replaces: 9,
+    gen: r => ({ m: 2, v: 5, theta: r.pick([30, 40, 50, 60]) }),
+    example: { m: 2, v: 5, theta: 30 },
+    text: p => `A ${n(p.m)} kg puck moving at ${n(p.v)} m/s collides elastically with a stationary ${n(p.m)} kg puck at a glancing angle. After the collision, the first puck moves at ${p.theta}° from its original path. At what angle from the original path does the second puck move?`,
+    answer: p => 90 - p.theta, wrong: p => [p.theta, 45, 90], suffix: "°" },
+
+  { type: "mc", id: "P-sticky-cart-final-speed", unit: "P", diff: "h", replaces: 33,
+    gen: r => ({ m1: r.pick([1, 2, 3, 4]), m2: r.pick([1, 2, 3, 4]), v: r.pick([2, 3, 4, 5, 6]) }),
+    example: { m1: 2, m2: 1, v: 3 },
+    text: p => `A ${n(p.m1)} kg cart moving at ${n(p.v)} m/s sticks to a ${n(p.m2)} kg cart at rest. The final speed is:`,
+    answer: p => p.m1 * p.v / (p.m1 + p.m2),
+    wrong: p => [p.v * p.m1, p.v / (p.m1 + p.m2), p.v], suffix: "m/s" },
+
+  { type: "mc", id: "P-wall-rebound-impulse-magnitude", unit: "P", diff: "h", replaces: 54,
+    gen: r => ({ m: r.pick([0.25, 0.5, 1, 2]), v1: r.pick([4, 5, 6, 8, 10]), v2: r.pick([2, 3, 4, 5, 6]) }),
+    example: { m: 0.5, v1: 6, v2: 4 },
+    text: p => `A ${n(p.m)} kg ball hits a wall at +${n(p.v1)} m/s and rebounds at −${n(p.v2)} m/s. The magnitude of the impulse is:`,
+    answer: p => p.m * (p.v1 + p.v2),
+    wrong: p => [p.m * (p.v1 - p.v2), 0.5 * p.m * (p.v1 + p.v2), 2 * p.m * (p.v1 + p.v2)], suffix: "N·s" },
+
+  { type: "frq", id: "P-glancing-elastic-second-puck-speed", unit: "P", diff: "h", replaces: 5, label: "m/s",
+    gen: r => {
+      const angle = r.pick([{ theta: 37, c: 0.8, s: 0.6 }, { theta: 53, c: 0.6, s: 0.8 }]);
+      const v0 = r.pick([5, 10, 15, 20]);
+      return { m: 2, v0, v1: v0 * angle.c, ...angle };
+    },
+    example: { m: 2, v0: 10, v1: 6, theta: 53, c: 0.6, s: 0.8 },
+    text: p => `A ${n(p.m)} kg puck sliding at ${n(p.v0)} m/s on frictionless ice strikes a stationary ${n(p.m)} kg puck off-center. After the collision, the first puck moves at ${n(p.v1)} m/s at an angle of ${p.theta}° (cos ${p.theta}° = ${n(p.c)}, sin ${p.theta}° = ${n(p.s)}) from its original direction. What is the speed of the second puck after the collision?`,
+    answer: p => Math.sqrt((p.v0 - p.v1 * p.c) ** 2 + (p.v1 * p.s) ** 2) },
+
+  { type: "frq", id: "P-cannon-recoil-angle", unit: "P", diff: "h", replaces: 6, label: "m/s",
+    gen: r => ({ M: r.pick([10, 20, 50, 100]), m: r.pick([1, 2, 3, 4]), v: r.pick([20, 30, 40, 50]), theta: r.pick([30, 45, 60]), g: 10 }),
+    example: { M: 10, m: 2, v: 30, theta: 60, g: 10 },
+    text: p => `A ${n(p.M)} kg cannon sits on a frictionless horizontal track and fires a ${n(p.m)} kg shell at an angle of ${p.theta}° above the horizontal with a muzzle speed of ${n(p.v)} m/s relative to the ground. What is the recoil speed of the cannon?`,
+    answer: p => p.m * p.v * Math.cos(p.theta * Math.PI / 180) / p.M },
+
+  { type: "frq", id: "P-ballistic-pendulum-height", unit: "P", diff: "h", replaces: 19, label: "m",
+    gen: r => ({ mb: r.pick([0.01, 0.02, 0.05]), M: r.pick([0.95, 1.98, 2.95]), vb: r.pick([200, 300, 400, 500]), L: r.pick([1, 1.5, 2, 2.5]), g: 10 }),
+    example: { mb: 0.02, M: 1.98, vb: 400, L: 2, g: 10 },
+    text: p => `A ${n(p.mb)} kg bullet moving horizontally at ${n(p.vb)} m/s strikes and embeds itself in a ${n(p.M)} kg wooden block suspended by ${n(p.L)} m long strings (a ballistic pendulum). To what maximum vertical height does the block rise? (g = ${n(p.g)} m/s²)`,
+    answer: p => (p.mb * p.vb / (p.mb + p.M)) ** 2 / (2 * p.g) },
+
+  { type: "frq", id: "P-elastic-head-on-second-speed", unit: "P", diff: "h", replaces: 20, label: "m/s",
+    gen: r => ({ m1: r.pick([2, 3, 4, 5]), m2: r.pick([2, 3, 4, 5]), u1: r.pick([4, 5, 6, 8]), u2: r.pick([1, 2, 3, 4]), dir: "east" }),
+    example: { m1: 4, m2: 2, u1: 6, u2: 3, dir: "east" },
+    text: p => `A ${n(p.m1)} kg ball moving ${p.dir} at ${n(p.u1)} m/s collides elastically head-on with a ${n(p.m2)} kg ball moving west at ${n(p.u2)} m/s. What is the speed of the ${n(p.m2)} kg ball immediately after the collision?`,
+    answer: p => Math.abs((2 * p.m1 * p.u1 + (p.m1 - p.m2) * p.u2) / (p.m1 + p.m2)) },
+
+  { type: "frq", id: "P-sticky-cart-pair-speed", unit: "P", diff: "h", replaces: 35, label: "m/s",
+    gen: r => ({ m1: r.pick([1, 2, 3, 4]), m2: r.pick([1, 2, 3, 4]), v: r.pick([2, 3, 4, 5, 6]) }),
+    example: { m1: 3, m2: 1, v: 4 },
+    text: p => `A ${n(p.m1)} kg cart moving at ${n(p.v)} m/s collides with a ${n(p.m2)} kg cart at rest and they stick together. What is their final speed?`,
+    answer: p => p.m1 * p.v / (p.m1 + p.m2) },
+
+  { type: "frq", id: "P-rebounding-ball-target-speed", unit: "P", diff: "h", replaces: 36, label: "m/s",
+    gen: r => ({ m1: r.pick([1, 2, 3]), m2: r.pick([2, 3, 4, 5]), v1: r.pick([4, 5, 6, 8]), vRebound: r.pick([1, 2, 3, 4]) }),
+    example: { m1: 1, m2: 4, v1: 5, vRebound: 3 },
+    text: p => `A ${n(p.m1)} kg ball moving at ${n(p.v1)} m/s hits a stationary ${n(p.m2)} kg ball head-on and rebounds at ${n(p.vRebound)} m/s. What is the ${n(p.m2)} kg ball’s speed afterward?`,
+    answer: p => p.m1 * (p.v1 + p.vRebound) / p.m2 },
+
+  { type: "frq", id: "P-sticky-cart-speed-variant", unit: "P", diff: "h", replaces: 47, label: "m/s",
+    gen: r => ({ m1: r.pick([1, 2, 3, 4]), m2: r.pick([1, 2, 3, 4]), v: r.pick([2, 3, 4, 5, 6]) }),
+    example: { m1: 2, m2: 1, v: 3 },
+    text: p => `A ${n(p.m1)} kg cart moving at ${n(p.v)} m/s collides with a stationary ${n(p.m2)} kg cart, and they stick together. What is their speed immediately after the collision?`,
+    answer: p => p.m1 * p.v / (p.m1 + p.m2) },
 ];

@@ -682,9 +682,30 @@ const wss = new WebSocketServer({
 const rooms = new Map();
 const matchmakingQueue = [];
 
-const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+const sendSerialized = (ws, message) => { if (ws && ws.readyState === 1) ws.send(message); };
+const send = (ws, o) => sendSerialized(ws, JSON.stringify(o));
 const both = (r, o) => { send(r.players.host.ws, o); send(r.players.guest && r.players.guest.ws, o); };
 const other = role => (role === "host" ? "guest" : "host");
+
+function broadcastQueueActivity(source, mode) {
+  wss.clients.forEach(ws => {
+    if (ws !== source && ws.readyState === 1 && ws.account && ws.account.id !== source.account.id) {
+      send(ws, { type: "queue_activity", mode });
+    }
+  });
+}
+
+function clearRematch(ws) {
+  const rematch = ws && ws.rematch;
+  if (!rematch) return;
+  rematch.accepted.clear();
+  for (const player of [rematch.players.host.ws, rematch.players.guest.ws]) {
+    if (player && player.rematch === rematch) {
+      player.rematch = null;
+      if (player !== ws) send(player, { type: "rematch_cancelled" });
+    }
+  }
+}
 
 function onlineCount() {
   const players = new Set();
@@ -1113,15 +1134,16 @@ function sendQuestion(r) {
     lockPendingPlayers(r, round);
     resolveQuestion(r, round);
   }, durationMs);
+  const questionMessage = JSON.stringify({
+    type: "question", round, total: r.total, t, text: b.q, mode: r.mode,
+    subject: bank.units[r.units], difficulty: bank.difficulties[b.diff],
+    durationMs, deadlineAt: r.questionDeadlineAt,
+    remainingMs: Math.max(0, r.questionDeadlineAt - Date.now()),
+    tiebreaker: r.tiebreakerActive && round === r.baseTotal,
+    ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
+  });
   for (const role of ["host", "guest"]) {
-    send(r.players[role].ws, {
-      type: "question", round, total: r.total, t, text: b.q, mode: r.mode,
-      subject: bank.units[r.units], difficulty: bank.difficulties[b.diff],
-      durationMs, deadlineAt: r.questionDeadlineAt,
-      remainingMs: Math.max(0, r.questionDeadlineAt - Date.now()),
-      tiebreaker: r.tiebreakerActive && round === r.baseTotal,
-      ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
-    });
+    sendSerialized(r.players[role].ws, questionMessage);
   }
   if (r.bot) scheduleBotAnswer(r, "guest");
   if (r.ghost) scheduleGhostAnswer(r, round, durationMs);
@@ -1161,8 +1183,13 @@ async function endMatch(r) {
     total: r.total,
     winner,
     historySaved,
+    rematchAllowed: !r.ghost,
   };
+  const rematch = result.rematchAllowed
+    ? { units: r.units, mode: r.mode, players: r.players, bot: r.bot, botDifficulty: r.botDifficulty, accepted: new Set() }
+    : null;
   for (const role of ["host", "guest"]) {
+    if (r.players[role].ws) r.players[role].ws.rematch = rematch;
     send(r.players[role].ws, {
       ...result,
       questions: questionsForPlayer(r.questionHistory, role),
@@ -1300,6 +1327,8 @@ function newCode() {
 }
 
 function makeRoom(units, mode, host, guest = null, replayItems = null) {
+  clearRematch(host.ws);
+  if (guest && guest.ws && guest.ws !== host.ws) clearRematch(guest.ws);
   const { pickWithTopics, pickTiebreaker } = questionSelector;
   const selection = replayItems ? null : pickWithTopics(units, mode);
   const items = replayItems || selection.questions.map(instantiateQuestion);
@@ -1431,6 +1460,54 @@ async function initializeSocket(ws, req) {
     try { m = JSON.parse(raw); } catch { return; }
     const name = ws.account ? ws.account.username : String(m.name || "Player").trim().slice(0, 16) || "Player";
 
+    if (m.type === "cancel_rematch") {
+      clearRematch(ws);
+      return;
+    }
+
+    if (m.type === "rematch") {
+      const rematch = ws.rematch;
+      if (!rematch || ws.room) {
+        clearRematch(ws);
+        return send(ws, { type: "rematch_unavailable" });
+      }
+      if (rematch.bot) {
+        if (rematch.players.host.ws !== ws) {
+          clearRematch(ws);
+          return send(ws, { type: "rematch_unavailable" });
+        }
+        const { units, mode, players, botDifficulty } = rematch;
+        ws.rematch = null;
+        const next = makeRoom(units, mode,
+          { ws, name: players.host.name, accountId: players.host.accountId },
+          { ws: null, name: players.guest.name, accountId: null, isBot: true, difficulty: botDifficulty });
+        startMatchSafely(next);
+        return;
+      }
+      const opponent = rematch.players.host.ws === ws
+        ? rematch.players.guest.ws
+        : rematch.players.host.ws;
+      if (!opponent || opponent.readyState !== 1 || opponent.rematch !== rematch) {
+        clearRematch(ws);
+        return send(ws, { type: "rematch_unavailable" });
+      }
+      rematch.accepted.add(ws);
+      if (rematch.accepted.size < 2) {
+        send(ws, { type: "rematch_waiting" });
+        send(opponent, { type: "rematch_requested" });
+        return;
+      }
+      const { units, mode, players } = rematch;
+      players.host.ws.rematch = null;
+      players.guest.ws.rematch = null;
+      rematch.accepted.clear();
+      const next = makeRoom(units, mode,
+        { ws: players.host.ws, name: players.host.name, accountId: players.host.accountId },
+        { ws: players.guest.ws, name: players.guest.name, accountId: players.guest.accountId });
+      startMatchSafely(next);
+      return;
+    }
+
     if (m.type === "unqueue") {
       leaveQueue(ws);
       return send(ws, { type: "queue_cancelled" });
@@ -1447,7 +1524,10 @@ async function initializeSocket(ws, req) {
       }
       matchmakingQueue.push({ ws, units, mode });
       ws.queued = true;
-      if (!matchQueuedPlayers()) send(ws, { type: "queued", mode });
+      if (!matchQueuedPlayers()) {
+        send(ws, { type: "queued", mode });
+        broadcastQueueActivity(ws, mode);
+      }
       return;
     }
 
@@ -1508,6 +1588,7 @@ async function initializeSocket(ws, req) {
 
   ws.on("close", () => {
     leaveQueue(ws);
+    clearRematch(ws);
     broadcastPresence();
     const r = ws.room;
     if (!r) return;

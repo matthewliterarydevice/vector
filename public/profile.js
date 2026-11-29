@@ -1,8 +1,181 @@
 import { createAuthClient } from "@neon/auth";
+import { aggregateTopicPerformance } from "../topic-performance.js";
+import { TOPICS_BY_UNIT } from "../question-topics.js";
 
 const $ = id => document.getElementById(id);
 
 const difficultyLabels = { e: "Easy", h: "Hard", a: "Hard" };
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function svgElement(name, attributes = {}) {
+  const element = document.createElementNS(SVG_NS, name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
+  return element;
+}
+
+function topicLabel(topic, index) {
+  const angle = -Math.PI / 2 + index * (Math.PI * 2 / 4);
+  const x = 220 + Math.cos(angle) * 157;
+  const y = 190 + Math.sin(angle) * 157;
+  const text = svgElement("text", {
+    x, y,
+    "text-anchor": Math.abs(x - 220) < 15 ? "middle" : x < 220 ? "end" : "start",
+    class: "topic-radar-label",
+  });
+  const words = topic.label.split(" ");
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (candidate.length > 21 && line) {
+      lines.push(line);
+      line = word;
+    } else line = candidate;
+  }
+  if (line) lines.push(line);
+  const lineHeight = 14;
+  lines.forEach((value, lineIndex) => {
+    const span = svgElement("tspan", {
+      x,
+      dy: lineIndex === 0 ? `${-(lines.length - 1) * lineHeight / 2}px` : `${lineHeight}px`,
+    });
+    span.textContent = value;
+    text.append(span);
+  });
+  return text;
+}
+
+function renderTopicPerformance(history) {
+  const card = $("topicPerformanceCard");
+  const matches = Array.isArray(history) ? history : [];
+  const hasQuestionHistory = matches.some(match => Array.isArray(match.questions));
+  const performance = aggregateTopicPerformance(matches);
+  if (!performance.some(topic => topic.attempted)) {
+    $("topicPerformanceSelectLabel").hidden = true;
+    $("topicPerformanceSubject").hidden = true;
+    $("topicPerformanceLayout").hidden = true;
+    $("topicPerformanceSummary").textContent = hasQuestionHistory
+      ? "Sub-subject data will appear after you play matches that include sub-subject tags."
+      : "Play matches to build your sub-subject strengths chart.";
+    $("topicPerformanceNote").textContent = hasQuestionHistory
+      ? "Older matches without sub-subject tags are not included."
+      : "";
+    card.hidden = false;
+    return;
+  }
+  $("topicPerformanceSelectLabel").hidden = false;
+  $("topicPerformanceSubject").hidden = false;
+  $("topicPerformanceLayout").hidden = false;
+
+  const units = Object.keys(TOPICS_BY_UNIT).map(unit => ({
+    unit,
+    topics: performance.filter(topic => topic.id.startsWith(`${unit}-`)),
+    attempted: performance.filter(topic => topic.id.startsWith(`${unit}-`))
+      .reduce((total, topic) => total + topic.attempted, 0),
+  })).filter(subject => subject.topics.length);
+  if (!units.length) return;
+
+  const select = $("topicPerformanceSubject");
+  select.replaceChildren();
+  for (const subject of units) {
+    const option = document.createElement("option");
+    option.value = subject.unit;
+    option.textContent = `${subject.unit} · ${subject.attempted} ${subject.attempted === 1 ? "answer" : "answers"}`;
+    select.append(option);
+  }
+  select.value = units.reduce((best, subject) => subject.attempted > best.attempted ? subject : best).unit;
+
+  function draw() {
+    const subject = units.find(candidate => candidate.unit === select.value);
+    if (!subject) return;
+    const svg = $("topicRadar");
+    svg.replaceChildren();
+    svg.setAttribute("aria-label", `${subject.unit} sub-subject accuracy radar chart`);
+    const center = { x: 220, y: 190 };
+    const radius = 108;
+    for (const level of [0.25, 0.5, 0.75, 1]) {
+      const points = subject.topics.map((_, index) => {
+        const angle = -Math.PI / 2 + index * Math.PI / 2;
+        return `${center.x + Math.cos(angle) * radius * level},${center.y + Math.sin(angle) * radius * level}`;
+      }).join(" ");
+      svg.append(svgElement("polygon", { points, class: "topic-radar-grid" }));
+    }
+    subject.topics.forEach((topic, index) => {
+      const angle = -Math.PI / 2 + index * Math.PI / 2;
+      const end = { x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius };
+      svg.append(svgElement("line", {
+        x1: center.x, y1: center.y, x2: end.x, y2: end.y, class: "topic-radar-axis",
+      }));
+      svg.append(topicLabel(topic, index));
+    });
+
+    const known = subject.topics.map((topic, index) => topic.attempted
+      ? {
+          topic,
+          x: center.x + Math.cos(-Math.PI / 2 + index * Math.PI / 2) * radius * topic.accuracy,
+          y: center.y + Math.sin(-Math.PI / 2 + index * Math.PI / 2) * radius * topic.accuracy,
+        }
+      : null);
+    if (known.every(Boolean)) {
+      svg.append(svgElement("polygon", {
+        points: known.map(point => `${point.x},${point.y}`).join(" "),
+        class: "topic-radar-area",
+      }));
+    } else {
+      for (let index = 0; index < known.length; index++) {
+        const next = (index + 1) % known.length;
+        if (known[index] && known[next]) {
+          svg.append(svgElement("line", {
+            x1: known[index].x, y1: known[index].y,
+            x2: known[next].x, y2: known[next].y,
+            class: "topic-radar-data-line",
+          }));
+        }
+      }
+    }
+    known.forEach(point => {
+      if (point) svg.append(svgElement("circle", {
+        cx: point.x, cy: point.y, r: 5, class: "topic-radar-point",
+      }));
+    });
+
+    const list = $("topicPerformanceList");
+    list.replaceChildren();
+    for (const topic of subject.topics) {
+      const item = document.createElement("li");
+      const label = document.createElement("span");
+      label.textContent = topic.label;
+      const score = document.createElement("strong");
+      score.textContent = topic.attempted
+        ? `${Math.round(topic.accuracy * 100)}% · ${topic.correct}/${topic.attempted}`
+        : "Not tried";
+      item.append(label, score);
+      list.append(item);
+    }
+
+    const ranked = subject.topics.filter(topic => topic.attempted)
+      .sort((first, second) => second.accuracy - first.accuracy);
+    const summary = $("topicPerformanceSummary");
+    if (ranked.length) {
+      const strongest = ranked[0];
+      const weakest = ranked[ranked.length - 1];
+      summary.textContent = strongest === weakest
+        ? `Your accuracy in ${strongest.label} is ${Math.round(strongest.accuracy * 100)}% (${strongest.attempted} answers).`
+        : `Strongest: ${strongest.label} (${Math.round(strongest.accuracy * 100)}%). Practice: ${weakest.label} (${Math.round(weakest.accuracy * 100)}%).`;
+    } else {
+      summary.textContent = "Answer questions in this subject to see your strengths and areas to practice.";
+    }
+  }
+
+  select.addEventListener("change", draw);
+  draw();
+  const hasLegacyQuestions = matches.some(match =>
+    Array.isArray(match.questions) && match.questions.some(question => !question.topic));
+  $("topicPerformanceNote").textContent = hasLegacyQuestions
+    ? "Older matches without sub-subject tags are not included."
+    : "Only submitted answers from matches with sub-subject tags are included.";
+  card.hidden = false;
+}
 
 function answerText(question, value) {
   if (value == null) return "No answer submitted";
@@ -172,6 +345,7 @@ async function loadProfile() {
     $("rankedGames").textContent = stats.rankedGames;
 
     const history = Array.isArray(user.history) ? user.history : [];
+    if (body.canReviewQuestions) renderTopicPerformance(history);
     $("historyCount").textContent = `${history.length} ${history.length === 1 ? "match" : "matches"}`;
     $("history").replaceChildren();
     if (!history.length) {

@@ -90,6 +90,7 @@
 
 <section id="lobby" class="card">
   <div class="online-count"><span class="online-dot"></span><strong id="onlineCount">0</strong> players online</div>
+  <p class="queue-status queue-activity" id="queueActivity" aria-live="polite" hidden></p>
   <div class="lobby-tabs" role="tablist" aria-label="Lobby">
     <button id="onlineTab" class="lobby-tab active" type="button" role="tab" aria-selected="true" aria-controls="onlineSection">Online match</button>
     <button id="botTab" class="lobby-tab" type="button" role="tab" aria-selected="false" aria-controls="botSection">Play a bot</button>
@@ -194,6 +195,8 @@
   <div class="hud"><div class="pl"><span id="en1"></span><b id="es1"></b></div><div class="pl"><span id="en2"></span><b id="es2"></b></div></div>
   <button class="btn ghost" id="reviewToggle" type="button" aria-expanded="false" aria-controls="reviewPanel" hidden>Review questions</button>
   <div class="review-list" id="reviewPanel" hidden></div>
+  <button class="btn" id="rematchBtn" type="button" hidden>Rematch</button>
+  <p class="queue-status" id="rematchStatus" aria-live="polite"></p>
   <button class="btn" id="again">Back to lobby</button>
 </section>
 </main>

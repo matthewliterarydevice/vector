@@ -41,32 +41,6 @@
       "topic": "K-freefall"
     },
     {
-      "unit": "K",
-      "diff": "h",
-      "q": "A particle moves along the x-axis with velocity v(t) = 3t² − 12t + 9 (in m/s). What is the total distance traveled by the particle between t = 0 s and t = 4 s?",
-      "choices": [
-        "4 m",
-        "8 m",
-        "12 m",
-        "16 m"
-      ],
-      "answer": 2,
-      "topic": "K-motion"
-    },
-    {
-      "unit": "K",
-      "diff": "h",
-      "q": "A projectile is launched from the base of a hill inclined at angle β = 30° above the horizontal. If the projectile is launched at angle α = 60° above the horizontal with speed v₀, how far up the incline does it land?",
-      "choices": [
-        "v₀² / (2g)",
-        "2v₀² / (3g)",
-        "√3 v₀² / (2g)",
-        "v₀² / g"
-      ],
-      "answer": 1,
-      "topic": "K-projectile"
-    },
-    {
       "unit": "F",
       "diff": "h",
       "q": "A block of mass m rests on a wedge of angle θ. The wedge is accelerated horizontally to the right with acceleration a such that the block does not slide up or down the frictionless incline. What is a?",
@@ -102,7 +76,7 @@
         "g / 11",
         "3g / 11"
       ],
-      "answer": 2,
+      "answer": 0,
       "topic": "F-systems"
     },
     {
@@ -862,19 +836,6 @@
     {
       "unit": "K",
       "diff": "h",
-      "q": "A particle moves along the x-axis with velocity v(t) = v₀ e^(−bt), where v₀ and b are positive constants. At t = 0, the particle is at x = 0. What is the maximum position x the particle ever reaches as t → ∞?",
-      "choices": [
-        "v₀b",
-        "v₀ / b",
-        "v₀ / b²",
-        "∞"
-      ],
-      "answer": 1,
-      "topic": "K-motion"
-    },
-    {
-      "unit": "K",
-      "diff": "h",
       "q": "Two projectiles are launched simultaneously from the same point on level ground with the same speed v₀ at angles θ₁ and θ₂ above the horizontal (θ₁ ≠ θ₂). What is the direction of the relative velocity vector of Projectile 1 with respect to Projectile 2 while both are in the air?",
       "choices": [
         "Straight downward",
@@ -1098,15 +1059,6 @@
     {
       "unit": "K",
       "diff": "h",
-      "q": "A particle starts from rest at x = 0 and moves along the x-axis with an acceleration that varies with position as a(x) = 8 − 2x (in m/s², with x in meters). What is the maximum speed reached by the particle?",
-      "answer": 8,
-      "unitLabel": "m/s",
-      "tolerance": 0.02,
-      "topic": "K-motion"
-    },
-    {
-      "unit": "K",
-      "diff": "h",
       "q": "A ball is thrown vertically upward from the ground at 25 m/s. Ignoring air resistance and using g = 10 m/s², how long after launch does it pass a height of 30 m on its way down?",
       "answer": 3,
       "unitLabel": "s",
@@ -1117,7 +1069,7 @@
       "unit": "F",
       "diff": "h",
       "q": "A 5 kg block sits on a 37° incline (sin 37° = 0.6, cos 37° = 0.8, g = 10 m/s²). The coefficient of static friction between the block and the incline is 0.5. What is the minimum horizontal force F (directed purely horizontally into the incline) required to prevent the block from sliding down?",
-      "answer": 10,
+      "answer": 9.090909090909092,
       "unitLabel": "N",
       "tolerance": 0.02,
       "topic": "F-friction"
@@ -1126,7 +1078,7 @@
       "unit": "F",
       "diff": "h",
       "q": "A triangular wedge of mass 4 kg and angle 30° rests on a frictionless horizontal floor. A 2 kg block is placed on the frictionless inclined face of the wedge and released from rest (g = 10 m/s²). What is the horizontal acceleration of the wedge?",
-      "answer": 1.81,
+      "answer": 1.9245008972987525,
       "unitLabel": "m/s²",
       "tolerance": 0.02,
       "topic": "F-friction"
@@ -1135,7 +1087,7 @@
       "unit": "E",
       "diff": "h",
       "q": "A 1.0 kg bead is threaded onto a fixed vertical circular wire hoop of radius 0.5 m. A massless spring of unstretched length 0.5 m and spring constant k = 80 N/m has one end fixed at the very bottom of the hoop and the other attached to the bead. The bead is released from rest at the top of the hoop and slides frictionlessly to the bottom (g = 10 m/s²). What is the speed of the bead at the bottom?",
-      "answer": 5.48,
+      "answer": 4.47213595499958,
       "unitLabel": "m/s",
       "tolerance": 0.02,
       "topic": "E-potential"
@@ -1171,7 +1123,7 @@
       "unit": "R",
       "diff": "h",
       "q": "A uniform rod of mass 6 kg and length 1.0 m lies at rest on a frictionless horizontal table. A 1 kg putty ball moving at 12 m/s perpendicular to the rod strikes and sticks to one end of the rod. What is the angular speed of the combined system immediately after the collision?",
-      "answer": 8,
+      "answer": 7.2,
       "unitLabel": "rad/s",
       "tolerance": 0.02,
       "topic": "R-inertia"
@@ -1189,7 +1141,7 @@
       "unit": "C",
       "diff": "h",
       "q": "In a bridge circuit, a 12 V ideal battery is connected across nodes A and B. Between A and C is a 2 Ω resistor; between C and B is a 4 Ω resistor; between A and D is a 4 Ω resistor; between D and B is a 2 Ω resistor; and between C and D is a 2 Ω bridge resistor. What is the total current drawn from the 12 V battery?",
-      "answer": 4.5,
+      "answer": 4.285714285714286,
       "unitLabel": "A",
       "tolerance": 0.02,
       "topic": "C-networks"
@@ -1222,15 +1174,6 @@
       "topic": "W-flow"
     },
     {
-      "unit": "K",
-      "diff": "h",
-      "q": "A particle moves along the x-axis with acceleration a(t) = 6t − 2 (in m/s²). At t = 0, its position is x = 4 m and its velocity is v = −3 m/s. What is its position x at t = 3 s?",
-      "answer": 13,
-      "unitLabel": "m",
-      "tolerance": 0.02,
-      "topic": "K-motion"
-    },
-    {
       "unit": "F",
       "diff": "h",
       "q": "A 2 kg block rests on top of a 5 kg block on a frictionless horizontal table. The coefficient of static friction between the two blocks is 0.4, and kinetic friction is 0.3 (g = 10 m/s²). If a horizontal force of 35 N is applied to the bottom 5 kg block, what is the acceleration of the 5 kg block?",
@@ -1256,15 +1199,6 @@
       "unitLabel": "m",
       "tolerance": 0.02,
       "topic": "E-potential"
-    },
-    {
-      "unit": "E",
-      "diff": "h",
-      "q": "A particle moves along the x-axis subject to a conservative force F(x) = −4x + 12 (in N, with x in meters). If its kinetic energy is 10 J at x = 1 m, what is its maximum kinetic energy as it oscillates?",
-      "answer": 18,
-      "unitLabel": "J",
-      "tolerance": 0.02,
-      "topic": "E-conservation"
     },
     {
       "unit": "P",
@@ -1315,7 +1249,7 @@
       "unit": "O",
       "diff": "h",
       "q": "A uniform meter stick (length 1.0 m) is pivoted at the 20 cm mark and swings as a physical pendulum with small oscillations (g = 10 m/s², π = 3.14). What is its period of oscillation?",
-      "answer": 1.54,
+      "answer": 1.50953,
       "unitLabel": "s",
       "tolerance": 0.02,
       "topic": "O-pendulum"

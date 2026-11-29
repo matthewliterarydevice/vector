@@ -11,7 +11,7 @@ const {
 
 test("question history captures generated prompts, choices, and answers", () => {
   const mc = createQuestionHistoryEntry(
-    { t: "m" },
+    { t: "m", topic: "K-motion" },
     { q: "Generated prompt", choices: ["A", "B"], answer: 1, diff: "h" },
   );
   const frq = createQuestionHistoryEntry(
@@ -20,6 +20,7 @@ test("question history captures generated prompts, choices, and answers", () => 
   );
 
   assert.deepEqual(mc.choices, ["A", "B"]);
+  assert.equal(mc.topic, "K-motion");
   assert.equal(frq.unit, "m/s²");
   assert.equal(frq.tolerance, 0.05);
 });

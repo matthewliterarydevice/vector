@@ -10,6 +10,7 @@ let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = fa
 let laughReactionTimer = null, roundTransitionTimer = null, nextTimerTickAt = null;
 let soundEnabled = true;
 let playerOffset = 0, playerRequestId = 0, playerSearchTimer = null;
+let queueActivityTimer = null;
 try { soundEnabled = localStorage.getItem("vector_sound") !== "off"; } catch {}
 
 async function getAuthToken() {
@@ -274,6 +275,13 @@ function updateMatchControls() {
   $("conn").hidden = ready && canPlay && !account.isGuest;
   $("conn").textContent = !ready ? "Connecting…" : !canPlay ? "Creating your guest profile…" :
     account.isGuest ? "Guest mode · Sign in to unlock Ranked." : "";
+}
+
+function resetRematch() {
+  $("rematchBtn").hidden = true;
+  $("rematchBtn").disabled = false;
+  $("rematchBtn").textContent = "Rematch";
+  $("rematchStatus").textContent = "";
 }
 
 function updateSelectedModeInfo() {
@@ -665,6 +673,15 @@ function handle(m) {
     case "presence":
       $("onlineCount").textContent = m.online;
       break;
+    case "queue_activity":
+      $("queueActivity").textContent = `Another player just started searching for a ${modes[m.mode] || "quick match"} quick match.`;
+      $("queueActivity").hidden = false;
+      clearTimeout(queueActivityTimer);
+      queueActivityTimer = setTimeout(() => {
+        $("queueActivity").hidden = true;
+        $("queueActivity").textContent = "";
+      }, 6000);
+      break;
     case "player_renamed":
       names[m.role] = m.username;
       $("matchHost").textContent = names.host || "";
@@ -702,6 +719,7 @@ function handle(m) {
       break;
     }
     case "matchup": {
+      resetRematch();
       playSound("vs");
       reviewQuestions = [];
       currentReviewQuestion = null;
@@ -897,6 +915,30 @@ function handle(m) {
       if (m.timedOut) lastAnswerMessage = "";
       break;
     }
+    case "rematch_requested":
+      $("rematchBtn").hidden = false;
+      $("rematchBtn").disabled = false;
+      $("rematchBtn").textContent = "Accept rematch";
+      $("rematchStatus").textContent = `${names[opp()]} wants to play again.`;
+      break;
+    case "rematch_waiting":
+      $("rematchBtn").hidden = false;
+      $("rematchBtn").disabled = true;
+      $("rematchBtn").textContent = "Waiting for opponent";
+      $("rematchStatus").textContent = "Waiting for your opponent to accept the rematch…";
+      break;
+    case "rematch_cancelled":
+      $("rematchBtn").hidden = false;
+      $("rematchBtn").disabled = true;
+      $("rematchBtn").textContent = "Rematch unavailable";
+      $("rematchStatus").textContent = "The rematch request was canceled.";
+      break;
+    case "rematch_unavailable":
+      $("rematchBtn").hidden = false;
+      $("rematchBtn").disabled = true;
+      $("rematchBtn").textContent = "Rematch unavailable";
+      $("rematchStatus").textContent = "Your opponent is no longer available for a rematch.";
+      break;
     case "opponent_answer":
       $("clock").classList.add("opponent-answered");
       playSound(m.correct ? "opponentCorrect" : "opponentIncorrect");
@@ -918,6 +960,10 @@ function handle(m) {
       $("reviewToggle").setAttribute("aria-expanded", "false");
       const my = m.scores[role], op = m.scores[opp()];
       $("res").textContent = m.winner === role ? "Victory" : m.winner ? "Defeat" : "Draw";
+      $("rematchBtn").hidden = !m.rematchAllowed;
+      $("rematchBtn").disabled = false;
+      $("rematchBtn").textContent = "Rematch";
+      $("rematchStatus").textContent = "";
       if (lastAnswerMessage.includes("laughed at you")) $("res").textContent += ` · ${lastAnswerMessage}`;
       $("en1").textContent = names[role] + " (you)"; $("es1").textContent = my;
       $("en2").textContent = names[opp()]; $("es2").textContent = op;
@@ -1010,6 +1056,13 @@ $("fsub").onclick = () => {
   answer(v);
 };
 $("laughButton").onclick = () => send({ type: "laugh" });
+$("rematchBtn").onclick = () => {
+  if ($("rematchBtn").disabled) return;
+  $("rematchBtn").disabled = true;
+  $("rematchBtn").textContent = "Waiting for opponent";
+  $("rematchStatus").textContent = "Waiting for your opponent to accept the rematch…";
+  send({ type: "rematch" });
+};
 $("fv").onkeydown = e => { if (e.key === "Enter") $("fsub").click(); };
 $("reviewToggle").onclick = () => {
   toggleQuestionReview($("reviewToggle"), $("reviewPanel"));
@@ -1017,7 +1070,11 @@ $("reviewToggle").onclick = () => {
 $("waitingReviewToggle").onclick = () => {
   toggleQuestionReview($("waitingReviewToggle"), $("waitingReviewPanel"));
 };
-$("again").onclick = () => { role = null; names = {}; show("lobby"); };
+$("again").onclick = () => {
+  if (!$("rematchBtn").hidden) send({ type: "cancel_rematch" });
+  resetRematch();
+  role = null; names = {}; show("lobby");
+};
 
 async function reconnectAfterAuth() {
   await new Promise(resolve => setTimeout(resolve, 50));
