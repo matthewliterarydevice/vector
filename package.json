@@ -7,6 +7,7 @@
     "build": "esbuild public/app.js --bundle --platform=browser --target=es2020 --outfile=public/app.bundle.js && node --check server.js",
     "start": "npm run build && node server.js",
     "test": "node --test",
+    "templates:preview": "node scripts/preview-templates.js",
     "import:accounts": "node scripts/import-accounts-to-neon.js"
   },
   "engines": {

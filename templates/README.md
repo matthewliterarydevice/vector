@@ -1,0 +1,88 @@
+# Question templates
+
+A template is a question with **random numbers**. Each match gets a fresh version
+(new masses, speeds, angles, distances), the answer and the wrong choices are
+recomputed to match, and nothing you write can ship unless the tests prove it
+produces valid questions.
+
+To add a question you edit **one file** (`templates/K.js`, `F.js`, … one per unit)
+and add one object. Nothing else: no ids to register, no indexes to track.
+
+```
+node scripts/preview-templates.js K-catch-up 5    # see 5 samples while you write it
+npm test                                          # prove every template is valid
+```
+
+## 1. Numeric multiple choice
+
+```js
+{ type: "mc", id: "K-brake-accel", unit: "K", diff: "h",
+  gen: r => ({ a: r.pick([2, 4, 5, 8]), v: r.pick([20, 30, 40]) }),   // random numbers
+  ok:  p => isInt(p.v * p.v / (2 * p.a)),                              // keep only feasible ones
+  example: { a: 5, v: 30 },                                            // optional: one known-good draw
+  text:   p => `A car brakes from ${p.v} m/s to rest over ${n(p.v * p.v / (2 * p.a))} m. Its acceleration is:`,
+  answer: p => p.a,                                                    // the correct number
+  wrong:  p => [p.a / 2, 2 * p.a, 3 * p.a],                            // typical mistakes
+  suffix: "m/s²" }
+```
+
+## 2. Text multiple choice (concepts, or numbers inside words)
+
+```js
+{ type: "mc", id: "K-vector", unit: "K", diff: "e",
+  text: "Which of the following quantities is a vector?",
+  correct: "displacement", wrong: ["distance", "speed", "time interval"] }
+```
+`text`, `correct` and `wrong` can each be a plain value or a function of the params
+(`p => ...`), and `gen` is optional. Use this form for "doubles / quadruples" answers.
+
+## 3. Free response
+
+```js
+{ type: "frq", id: "K-throw-up-height", unit: "K", diff: "h", label: "m",
+  gen: r => ({ v: r.pick([15, 20, 25, 30]) }),
+  text: p => `A stone is thrown straight up at ${p.v} m/s (g = 10 m/s²). What maximum height does it reach?`,
+  answer: p => p.v * p.v / 20 }          // tol: 0.02 (2%) unless you set  tol: 0.05
+```
+Players are marked right when they are within `tol` of the answer, so extra decimals are fine.
+
+## Fields
+
+| field | meaning |
+|---|---|
+| `type` | `"mc"` or `"frq"` |
+| `id` | unique name, e.g. `"E-spring-launch"` (shown in test errors and by the preview tool) |
+| `unit` | `K F E P R O C W S` (Kinematics, Forces, Energy, Momentum, Rotation, Oscillations, Circuits, Waves/fluids, Electrostatics) |
+| `diff` | `"e"` easy, `"h"` hard, `"a"` AP-level. Casual mode uses e+h, ranked uses h+a |
+| `gen(r)` | returns the random numbers as an object. `r.int(min, max, step)`, `r.pick(list)`, `r.dec(min, max, places)`, `r.chance()`, `r.shuffle(list)` |
+| `ok(p)` | optional. Return false to throw the draw away and re-roll |
+| `example` | optional. A known-good set of numbers; the tests check it builds |
+| `text` | question text (string, or `p => string`) |
+| `answer` | numeric answer (`p => number`). For MC also give `wrong` |
+| `wrong` | MC: the wrong choices (3 or more; extras are dropped, too few are padded) |
+| `correct` | MC text form: the right choice, instead of `answer` |
+| `suffix` / `fmt` | MC numeric form: unit shown after each number, and how the number prints (default `n`) |
+| `label` / `tol` | FRQ: unit next to the box, and relative tolerance (default 0.02) |
+| `replaces` | optional index of an old hand-written variant to override (same unit and diff) |
+
+Formatters (import from `../template-engine`): `n` (drops trailing zeros), `n2`, `f1`/`f2`/`f3`
+(fixed decimals), `int`, `commas`, `sci` (1.5 × 10³), `pi` (4π), `ORD` (third, fourth), `aan` ("a" / "an").
+Checks for `ok`: `isInt(x)`, `dp(x, places)` ("at most that many decimals"), `sciExact(x)`.
+
+## Making numbers feasible
+
+1. **Pick the answer-side numbers first, then derive the rest** so everything is tidy:
+   choose the launch speed and spring constant, then solve for the mass
+   (see `springGen` in `E.js`, or `T = v1 / a` in `K-reversal-distance`).
+2. **Pick from short lists** of sensible values instead of wide ranges.
+3. **Use `ok`** to reject the rest ("the car must actually slow down", "mass is not zero",
+   "answer has at most 2 decimals"). The tests fail if more than about 1 draw in 25 is rejected, so keep the lists friendly.
+4. **Angles:** use 37°/53° (sin and cos are 0.6/0.8, printed in the question), 30°/60°, or 45°.
+5. **Give the wrong choices real mistakes** (forgot g, used the wrong formula, off by 2), not random numbers.
+   Duplicates are removed automatically and padded if needed.
+
+## What the engine does for you
+
+* appends each template to the question bank at startup (old question numbers never move),
+* makes **every** question, old and new, count as randomized, so plain questions are never hidden,
+* shuffles the choices, formats the numbers, and re-rolls infeasible draws.

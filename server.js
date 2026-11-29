@@ -6,6 +6,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 const { createQuestionSelector, questionKey } = require("./question-selection");
+const { attachTemplates } = require("./template-engine");
 const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("./bot-timing");
 const {
   createCollisionTimeVariant,
@@ -646,6 +647,9 @@ const frqVariants = {
     return makeFRQ(44, `Water flows at ${speed1} m/s through a pipe section of area ${formatNumber(area1)} m², then into a section of area ${formatNumber(area2)} m². What is its speed in the narrow section?`, speed2);
   },
 };
+
+// Question templates (templates/*.js): adds randomized questions to the bank and makes every question eligible.
+attachTemplates({ bank, mcVariants, frqVariants });
 
 const { pick, pickTiebreaker } = createQuestionSelector({
   bank,
