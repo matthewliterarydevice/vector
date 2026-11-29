@@ -662,7 +662,7 @@ const { pick, pickTiebreaker } = createQuestionSelector({
 function scheduleBotAnswer(r) {
   const difficulty = BOT_DIFFICULTIES[r.botDifficulty];
   const it = r.items[r.round];
-  const delay = getBotAnswerDelay(difficulty, it.t, randInt);
+  const delay = getBotAnswerDelay(difficulty, entry(it).diff, randInt);
   r.botTimer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "q") return;
     const question = entry(it);
