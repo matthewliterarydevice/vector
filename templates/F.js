@@ -170,7 +170,7 @@ module.exports = [
     answer: p => p.F / (p.a + 10 * p.mu) },
 
   // ---------------------------------------------------------- static replacements
-  { type: "mc", id: "F-double-atwood-acceleration", unit: "F", diff: "h", replaces: 5,
+  { type: "mc", id: "F-double-atwood-acceleration", unit: "F", diff: "h", replaces: 4,
     gen: r => {
       const [m4, m2, m1] = r.pick([[4, 2, 1], [5, 2, 1], [6, 2, 1], [6, 3, 1], [7, 3, 2], [8, 3, 2], [8, 4, 1]]);
       return { m4, m2, m1 };
@@ -193,7 +193,7 @@ module.exports = [
       return [gFraction(simpleNum, simpleDen), "g / 11", "3g / 11"];
     } },
 
-  { type: "mc", id: "F-net-force-acceleration", unit: "F", diff: "e", replaces: 26,
+  { type: "mc", id: "F-net-force-acceleration", unit: "F", diff: "e", replaces: 25,
     gen: r => {
       const m = r.pick([2, 3, 4, 5, 6]), a = r.pick([2, 3, 4, 5, 6]);
       return { m, a, F: m * a };
@@ -203,14 +203,14 @@ module.exports = [
     answer: p => p.F / p.m,
     wrong: p => [1 / p.a, p.F + p.m, p.F * p.m], suffix: "m/s²" },
 
-  { type: "mc", id: "F-elevator-up-normal-force", unit: "F", diff: "h", replaces: 27,
+  { type: "mc", id: "F-elevator-up-normal-force", unit: "F", diff: "h", replaces: 26,
     gen: r => ({ m: r.pick([50, 60, 70, 80]), a: r.pick([1, 2, 3, 4]), g: 9.8 }),
     example: { m: 60, a: 2, g: 9.8 },
     text: p => `A ${p.m} kg person stands in an elevator accelerating upward at ${p.a} m/s². The normal force (g = ${n(p.g)} m/s²) is about:`,
     answer: p => p.m * (p.g + p.a),
     wrong: p => [p.m * p.g, p.m * p.a, p.m * (p.g - p.a)], suffix: "N", fmt: int },
 
-  { type: "mc", id: "F-atwood-acceleration-mc", unit: "F", diff: "h", replaces: 50,
+  { type: "mc", id: "F-atwood-acceleration-mc", unit: "F", diff: "h", replaces: 49,
     gen: r => {
       const m1 = r.pick([1, 2, 3, 4]), m2 = r.pick([3, 4, 5, 6]);
       return { m1, m2, g: 10 };
@@ -221,21 +221,21 @@ module.exports = [
     answer: p => p.g * (p.m2 - p.m1) / (p.m1 + p.m2),
     wrong: p => [p.g * (p.m2 - p.m1) / (2 * (p.m1 + p.m2)), p.g / 2, p.g], suffix: "m/s²" },
 
-  { type: "mc", id: "F-incline-net-force", unit: "F", diff: "h", replaces: 51,
+  { type: "mc", id: "F-incline-net-force", unit: "F", diff: "h", replaces: 50,
     gen: r => ({ m: r.pick([2, 3, 4, 5, 6]), ...r.pick([{ deg: 30, s: 0.5, c: Math.sqrt(3) / 2 }, ...TRI]) }),
     example: { m: 5, deg: 30, s: 0.5, c: Math.sqrt(3) / 2 },
     text: p => `A ${p.m} kg block sits on a frictionless ${p.deg}° incline${p.deg === 30 ? "" : ` (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)})`} (g = 10 m/s²). The net force along the incline is:`,
     answer: p => 10 * p.m * p.s,
     wrong: p => [10 * p.m, 10 * p.m * p.c, 0], suffix: "N", fmt: int },
 
-  { type: "frq", id: "F-horizontal-force-to-hold-incline", unit: "F", diff: "h", replaces: 2, label: "N",
+  { type: "frq", id: "F-horizontal-force-to-hold-incline", unit: "F", diff: "h", replaces: 1, label: "N",
     gen: r => ({ m: r.pick([3, 4, 5, 6]), mu: r.pick([0.2, 0.25, 0.3, 0.4, 0.5]), ...r.pick(TRI) }),
     ok: p => p.s > p.mu * p.c,
     example: { m: 5, deg: 37, s: 0.6, c: 0.8, mu: 0.5 },
     text: p => `A ${p.m} kg block sits on a ${p.deg}° incline (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}, g = 10 m/s²). The coefficient of static friction between the block and the incline is ${f1(p.mu)}. What is the minimum horizontal force F (directed purely horizontally into the incline) required to prevent the block from sliding down?`,
     answer: p => 10 * p.m * (p.s - p.mu * p.c) / (p.c + p.mu * p.s) },
 
-  { type: "frq", id: "F-frictionless-wedge-acceleration", unit: "F", diff: "h", replaces: 3, label: "m/s²",
+  { type: "frq", id: "F-frictionless-wedge-acceleration", unit: "F", diff: "h", replaces: 2, label: "m/s²",
     gen: r => ({ M: r.pick([3, 4, 5, 6]), m: r.pick([1, 2, 3, 4]), deg: r.pick([30, 37, 53]) }),
     example: { M: 4, m: 2, deg: 30 },
     text: p => `A triangular wedge of mass ${p.M} kg and angle ${p.deg}° rests on a frictionless horizontal floor. A ${p.m} kg block is placed on the frictionless inclined face of the wedge and released from rest (g = 10 m/s²). What is the horizontal acceleration of the wedge?`,
@@ -244,7 +244,7 @@ module.exports = [
       return p.m * 10 * Math.sin(theta) * Math.cos(theta) / (p.M + p.m * Math.sin(theta) ** 2);
     } },
 
-  { type: "frq", id: "F-two-blocks-with-friction", unit: "F", diff: "h", replaces: 15, label: "m/s²",
+  { type: "frq", id: "F-two-blocks-with-friction", unit: "F", diff: "h", replaces: 13, label: "m/s²",
     gen: r => ({
       mt: r.pick([1, 2, 3]), mb: r.pick([4, 5, 6]),
       muS: r.pick([0.3, 0.4, 0.5]), muK: r.pick([0.2, 0.3]), F: r.pick([20, 25, 30, 35, 40, 50]),
@@ -255,13 +255,13 @@ module.exports = [
       ? p.F / (p.mt + p.mb)
       : (p.F - p.muK * p.mt * 10) / p.mb },
 
-  { type: "frq", id: "F-conical-pendulum-speed", unit: "F", diff: "h", replaces: 16, label: "m/s",
+  { type: "frq", id: "F-conical-pendulum-speed", unit: "F", diff: "h", replaces: 14, label: "m/s",
     gen: r => ({ m: r.pick([0.2, 0.5, 1, 2]), L: r.pick([0.8, 1, 1.2, 1.5, 2]), ...r.pick(TRI) }),
     example: { m: 0.5, L: 1, deg: 37, s: 0.6, c: 0.8 },
     text: p => `A conical pendulum consists of a ${n(p.m)} kg bob attached to a ${f1(p.L)} m string swinging in a horizontal circle such that the string makes a ${p.deg}° angle with the vertical (cos ${p.deg}° = ${f2(p.c)}, sin ${p.deg}° = ${f2(p.s)}, g = 10 m/s²). What is the speed of the bob?`,
     answer: p => rnd(Math.sqrt(10 * p.L * p.s ** 2 / p.c), 2) },
 
-  { type: "frq", id: "F-crate-acceleration-friction", unit: "F", diff: "h", replaces: 31, label: "m/s²",
+  { type: "frq", id: "F-crate-acceleration-friction", unit: "F", diff: "h", replaces: 28, label: "m/s²",
     gen: r => {
       const m = r.pick([3, 4, 5, 6, 8]), mu = r.pick([0.2, 0.3, 0.4, 0.5]), a = r.pick([1, 1.5, 2, 2.5, 3]);
       return { m, mu, a, F: m * (a + 10 * mu) };
@@ -270,7 +270,7 @@ module.exports = [
     text: p => `A ${p.m} kg block is pulled along a horizontal floor by a ${n(p.F)} N horizontal force. The coefficient of kinetic friction is ${f1(p.mu)} (g = 10 m/s²). What is the block’s acceleration?`,
     answer: p => (p.F - 10 * p.mu * p.m) / p.m },
 
-  { type: "frq", id: "F-connected-blocks-tension", unit: "F", diff: "h", replaces: 32, label: "N",
+  { type: "frq", id: "F-connected-blocks-tension", unit: "F", diff: "h", replaces: 29, label: "N",
     gen: r => {
       const m1 = r.pick([2, 3, 4, 5]), m2 = r.pick([1, 2, 3, 4]), a = r.pick([1, 2, 3]);
       return { m1, m2, a, F: a * (m1 + m2) };
@@ -279,7 +279,7 @@ module.exports = [
     text: p => `A ${p.m1} kg block and a ${p.m2} kg block sit on a frictionless table, joined by a light string. A ${p.F} N horizontal force pulls the ${p.m1} kg block directly away from the ${p.m2} kg block. What is the tension in the string?`,
     answer: p => p.m2 * p.F / (p.m1 + p.m2) },
 
-  { type: "frq", id: "F-box-acceleration-known-friction", unit: "F", diff: "h", replaces: 45, label: "m/s²",
+  { type: "frq", id: "F-box-acceleration-known-friction", unit: "F", diff: "h", replaces: 42, label: "m/s²",
     gen: r => {
       const m = r.pick([1, 2, 3, 4]), friction = r.pick([2, 3, 4, 5, 6, 8]), a = r.pick([1, 1.5, 2, 2.5, 3]);
       return { m, friction, a, F: friction + m * a };

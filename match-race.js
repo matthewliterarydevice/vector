@@ -34,6 +34,12 @@ function lockAnswer(state, role, total, elapsedMs) {
   return true;
 }
 
+function finishPlayerEarly(state, role, total) {
+  if (state.progress[role] !== total - 1 || state.answers[role] !== "correct") return false;
+  state.progress[role] = total;
+  return true;
+}
+
 function questionResolved(state) {
   return state.answers.host !== null && state.answers.guest !== null;
 }
@@ -75,6 +81,7 @@ module.exports = {
   addLaughPenalty,
   submitAnswer,
   lockAnswer,
+  finishPlayerEarly,
   questionResolved,
   advanceQuestion,
   raceComplete,

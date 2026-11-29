@@ -1,14 +1,6 @@
 "use strict";
 const { n, n2, f1, f2, f3, int, rnd, isInt, dp, commas, pi, sci, sciExact, ORD, aan } = require("../template-engine");
 const TRI = [{ deg: 37, s: 0.6, c: 0.8 }, { deg: 53, s: 0.8, c: 0.6 }];
-const velocityPrimitive = (p, t) => p.A * t ** 3 / 3 + p.B * t ** 2 / 2 + p.C * t;
-const velocityDistance = p => {
-  const points = [0, p.r1, p.r2, p.T];
-  return points.slice(1).reduce((total, end, i) =>
-    total + Math.abs(velocityPrimitive(p, end) - velocityPrimitive(p, points[i])), 0);
-};
-const velocityDisplacement = p => velocityPrimitive(p, p.T) - velocityPrimitive(p, 0);
-
 module.exports = [
   // ------------------------------------------------------------------ multiple choice
   { type: "mc", id: "K-vt-area", unit: "K", diff: "e",
@@ -236,25 +228,14 @@ module.exports = [
     answer: p => 2 * (p.dx - p.vi * p.t) / (p.t * p.t) },
 
   // ---------------------------------------------------------- static replacements
-  { type: "mc", id: "K-particle-total-distance", unit: "K", diff: "h", replaces: 2,
-    gen: r => {
-      const A = r.pick([1, 2, 3]), r1 = r.pick([1, 2]), r2 = r.pick([3, 4]);
-      const T = r.pick([r2 + 1, r2 + 2]);
-      return { A, r1, r2, B: -A * (r1 + r2), C: A * r1 * r2, T };
-    },
-    example: { A: 3, r1: 1, r2: 3, B: -12, C: 9, T: 4 },
-    text: p => `A particle moves along the x-axis with velocity v(t) = ${n(p.A)}t² ${p.B < 0 ? "−" : "+"} ${n(Math.abs(p.B))}t ${p.C < 0 ? "−" : "+"} ${n(Math.abs(p.C))} (in m/s). What is the total distance traveled by the particle between t = 0 s and t = ${p.T} s?`,
-    answer: velocityDistance,
-    wrong: p => [Math.abs(velocityDisplacement(p)), velocityDistance(p) / 2, velocityDistance(p) * 2], suffix: "m" },
-
-  { type: "mc", id: "K-car-from-rest-distance", unit: "K", diff: "e", replaces: 25,
+  { type: "mc", id: "K-car-from-rest-distance", unit: "K", diff: "e", replaces: 24,
     gen: r => ({ a: r.pick([1.5, 2, 2.5, 3, 4]), t: r.pick([3, 4, 5, 6, 8]) }),
     example: { a: 3, t: 4 },
     text: p => `A car accelerates from rest at ${n(p.a)} m/s² for ${p.t} s. How far does it travel?`,
     answer: p => 0.5 * p.a * p.t ** 2,
     wrong: p => [p.a * p.t, 1.5 * p.a * p.t ** 2, p.a * p.t ** 2], suffix: "m" },
 
-  { type: "mc", id: "K-velocity-graph-displacement", unit: "K", diff: "h", replaces: 48,
+  { type: "mc", id: "K-velocity-graph-displacement", unit: "K", diff: "h", replaces: 47,
     gen: r => ({ v0: r.pick([4, 6, 8]), v1: r.pick([-1, -2, -3]), t: r.pick([2, 3, 4]) }),
     example: { v0: 4, v1: -2, t: 3 },
     text: p => `A cart’s velocity goes in a straight line from +${n(p.v0)} m/s at t = 0 to −${n(-p.v1)} m/s at t = ${p.t} s. Its displacement over the ${p.t} s is:`,
@@ -264,7 +245,7 @@ module.exports = [
       return [`+${n(3 * d)} m`, `${n(-d)} m`, `+${n(2 * d)} m`];
     } },
 
-  { type: "mc", id: "K-horizontal-projectile-range", unit: "K", diff: "h", replaces: 49,
+  { type: "mc", id: "K-horizontal-projectile-range", unit: "K", diff: "h", replaces: 48,
     gen: r => {
       const vx = r.pick([8, 10, 12, 15]), t = r.pick([2, 3, 4, 5]);
       return { vx, t, h: 5 * t * t };
@@ -274,7 +255,7 @@ module.exports = [
     answer: p => p.vx * p.t,
     wrong: p => [p.h / 2, 2 * p.vx * p.t, 10 * p.h], suffix: "m" },
 
-  { type: "frq", id: "K-freefall-height-descending-time", unit: "K", diff: "h", replaces: 1, label: "s",
+  { type: "frq", id: "K-freefall-height-descending-time", unit: "K", diff: "h", replaces: 0, label: "s",
     gen: r => {
       const v0 = r.pick([20, 25, 30, 35]), t = r.pick([3, 4, 5, 6]);
       return { v0, t, h: v0 * t - 5 * t * t };
@@ -284,23 +265,13 @@ module.exports = [
     text: p => `A ball is thrown vertically upward from the ground at ${p.v0} m/s. Ignoring air resistance and using g = 10 m/s², how long after launch does it pass a height of ${p.h} m on its way down?`,
     answer: p => p.t },
 
-  { type: "frq", id: "K-position-from-time-acceleration", unit: "K", diff: "h", replaces: 14, label: "m",
-    gen: r => ({
-      alpha: r.pick([2, 4, 6, 8]), beta: r.pick([-4, -2, 0, 2]),
-      x0: r.pick([0, 2, 4]), v0: r.pick([-3, -2, 0, 2]), t: r.pick([2, 3, 4]),
-    }),
-    ok: p => Math.abs(p.x0 + p.v0 * p.t + 0.5 * p.beta * p.t ** 2 + p.alpha * p.t ** 3 / 6) > 0.1,
-    example: { alpha: 6, beta: -2, x0: 4, v0: -3, t: 3 },
-    text: p => `A particle moves along the x-axis with acceleration a(t) = ${n(p.alpha)}t ${p.beta < 0 ? "−" : "+"} ${n(Math.abs(p.beta))} (in m/s²). At t = 0, its position is x = ${n(p.x0)} m and its velocity is v = ${p.v0 < 0 ? `−${n(-p.v0)}` : n(p.v0)} m/s. What is its position x at t = ${p.t} s?`,
-    answer: p => p.x0 + p.v0 * p.t + 0.5 * p.beta * p.t ** 2 + p.alpha * p.t ** 3 / 6 },
-
-  { type: "frq", id: "K-car-accelerating-distance", unit: "K", diff: "e", replaces: 29, label: "m",
+  { type: "frq", id: "K-car-accelerating-distance", unit: "K", diff: "e", replaces: 26, label: "m",
     gen: r => ({ a: r.pick([1.5, 2, 2.5, 3]), t: r.pick([4, 5, 6, 8, 10]) }),
     example: { a: 2.5, t: 8 },
     text: p => `A car starts from rest and accelerates uniformly at ${n(p.a)} m/s² for ${p.t} s. How far does it travel?`,
     answer: p => 0.5 * p.a * p.t ** 2 },
 
-  { type: "frq", id: "K-horizontal-projectile-frq-range", unit: "K", diff: "h", replaces: 30, label: "m",
+  { type: "frq", id: "K-horizontal-projectile-frq-range", unit: "K", diff: "h", replaces: 27, label: "m",
     gen: r => {
       const vx = r.pick([8, 10, 12, 15, 20]), t = r.pick([2, 3, 4, 5]);
       return { vx, t, h: 5 * t * t };
@@ -309,9 +280,4 @@ module.exports = [
     text: p => `A ball is launched horizontally at ${p.vx} m/s from a cliff ${p.h} m high (g = 10 m/s²). How far from the base of the cliff does it land?`,
     answer: p => p.vx * p.t },
 
-  { type: "frq", id: "K-maximum-speed-position-dependent-acceleration", unit: "K", diff: "h", replaces: 0, label: "m/s",
-    gen: r => ({ a0: r.pick([4, 6, 8, 10]), k: r.pick([1, 2, 4]) }),
-    example: { a0: 8, k: 2 },
-    text: p => `A particle starts from rest at x = 0 and moves along the x-axis with an acceleration that varies with position as a(x) = ${p.a0} − ${p.k}x (in m/s², with x in meters). What is the maximum speed reached by the particle?`,
-    answer: p => p.a0 / Math.sqrt(p.k) },
 ];

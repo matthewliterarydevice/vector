@@ -172,19 +172,19 @@ module.exports = [
     answer: p => p.torque / p.alpha },
 
   // ------------------------------------------------------------------ replacements for static numerical questions
-  { type: "mc", id: "R-perpendicular-force-torque", unit: "R", diff: "e", replaces: 36,
+  { type: "mc", id: "R-perpendicular-force-torque", unit: "R", diff: "e", replaces: 35,
     gen: r => ({ F: r.pick([10, 15, 20, 25, 30]), r: r.pick([0.25, 0.5, 0.75, 1]) }),
     example: { F: 20, r: 0.5 },
     text: p => `A ${n(p.F)} N force acts perpendicular to a wrench ${f1(p.r)} m from the pivot. The torque is:`,
     answer: p => p.F * p.r, wrong: p => [p.F, 2 * p.F, p.r / p.F], suffix: "N·m" },
 
-  { type: "frq", id: "R-backspin-sphere-final-speed", unit: "R", diff: "h", replaces: 7, label: "m/s",
+  { type: "frq", id: "R-backspin-sphere-final-speed", unit: "R", diff: "h", replaces: 6, label: "m/s",
     gen: r => ({ M: r.pick([1, 2, 3, 4]), R: r.pick([0.1, 0.2, 0.3, 0.4]), w0: r.pick([20, 30, 40, 50, 60]), mu: r.pick([0.1, 0.2, 0.3, 0.4]), g: 10 }),
     example: { M: 2, R: 0.2, w0: 50, mu: 0.2, g: 10 },
     text: p => `A uniform solid sphere of mass ${n(p.M)} kg and radius ${n(p.R)} m is given a pure backspin of ω₀ = ${n(p.w0)} rad/s and placed gently onto a rough horizontal floor (μ_k = ${n(p.mu)}, g = ${n(p.g)} m/s²) with zero initial linear velocity. What is its final translational speed once it begins rolling without slipping?`,
     answer: p => 2 * p.R * p.w0 / 7 },
 
-  { type: "frq", id: "R-rod-end-impact-angular-speed", unit: "R", diff: "h", replaces: 8, label: "rad/s",
+  { type: "frq", id: "R-rod-end-impact-angular-speed", unit: "R", diff: "h", replaces: 7, label: "rad/s",
     gen: r => ({ M: r.pick([2, 4, 6, 8]), L: r.pick([0.5, 1, 1.5, 2]), m: r.pick([0.5, 1, 2]), v: r.pick([4, 8, 10, 12]) }),
     example: { M: 6, L: 1, m: 1, v: 12 },
     text: p => `A uniform rod of mass ${n(p.M)} kg and length ${n(p.L)} m lies at rest on a frictionless horizontal table. A ${n(p.m)} kg putty ball moving at ${n(p.v)} m/s perpendicular to the rod strikes and sticks to one end of the rod. What is the angular speed of the combined system immediately after the collision?`,
@@ -194,31 +194,31 @@ module.exports = [
       return angularMomentumCm / Icm;
     } },
 
-  { type: "frq", id: "R-rolling-cylinder-static-friction", unit: "R", diff: "h", replaces: 21, label: "N",
+  { type: "frq", id: "R-rolling-cylinder-static-friction", unit: "R", diff: "h", replaces: 18, label: "N",
     gen: r => ({ M: r.pick([2, 3, 4, 5, 6, 8]), R: r.pick([0.25, 0.5, 0.75, 1]), theta: 30, g: 10 }),
     example: { M: 4, R: 0.5, theta: 30, g: 10 },
     text: p => `A solid cylinder of mass ${n(p.M)} kg and radius ${n(p.R)} m rolls without slipping down a ${p.theta}° incline (g = ${n(p.g)} m/s²). What is the magnitude of the static friction force acting on the cylinder?`,
     answer: p => p.M * p.g * Math.sin(p.theta * Math.PI / 180) / 3 },
 
-  { type: "frq", id: "R-rod-pivot-fall-angular-speed", unit: "R", diff: "h", replaces: 22, label: "rad/s",
+  { type: "frq", id: "R-rod-pivot-fall-angular-speed", unit: "R", diff: "h", replaces: 19, label: "rad/s",
     gen: r => ({ M: r.pick([1, 2, 3, 4, 5]), L: r.pick([0.5, 1, 1.5, 2, 2.5, 3]), g: 10 }),
     example: { M: 3, L: 2, g: 10 },
     text: p => `A uniform thin rod of mass ${n(p.M)} kg and length ${n(p.L)} m is pivoted frictionlessly at one end and released from rest from a horizontal position (g = ${n(p.g)} m/s²). What is the angular speed of the rod when it passes through the vertical position?`,
     answer: p => Math.sqrt(3 * p.g / p.L) },
 
-  { type: "frq", id: "R-force-rod-angular-acceleration", unit: "R", diff: "h", replaces: 37, label: "rad/s²",
+  { type: "frq", id: "R-force-rod-angular-acceleration", unit: "R", diff: "h", replaces: 34, label: "rad/s²",
     gen: r => ({ F: r.pick([2, 4, 6, 8, 10]), r: r.pick([0.5, 1, 1.5, 2]), I: r.pick([0.25, 0.5, 0.75, 1, 1.5, 2]) }),
     example: { F: 2, r: 1.5, I: 0.75 },
     text: p => `A ${n(p.F)} N force acts perpendicular to a rod, ${n(p.r)} m from the pivot. The rod’s moment of inertia is ${n(p.I)} kg·m². What is its angular acceleration?`,
     answer: p => p.F * p.r / p.I },
 
-  { type: "frq", id: "R-car-flat-curve-friction-force", unit: "R", diff: "h", replaces: 38, label: "N",
+  { type: "frq", id: "R-car-flat-curve-friction-force", unit: "R", diff: "h", replaces: 35, label: "N",
     gen: r => ({ M: r.pick([800, 1000, 1200, 1500]), v: r.pick([10, 12, 15, 20, 25]), r: r.pick([25, 40, 50, 60, 80]) }),
     example: { M: 1200, v: 15, r: 50 },
     text: p => `A ${n(p.M)} kg car travels at ${n(p.v)} m/s around a flat circular curve of radius ${n(p.r)} m. What friction force is required?`,
     answer: p => p.M * p.v * p.v / p.r },
 
-  { type: "frq", id: "R-perpendicular-force-torque-frq", unit: "R", diff: "e", replaces: 48, label: "N·m",
+  { type: "frq", id: "R-perpendicular-force-torque-frq", unit: "R", diff: "e", replaces: 45, label: "N·m",
     gen: r => ({ F: r.pick([2, 4, 6, 8, 10, 12]), r: r.pick([0.25, 0.5, 0.75, 1, 1.5]) }),
     example: { F: 4, r: 0.5 },
     text: p => `A ${n(p.F)} N force acts perpendicular to a wrench ${n(p.r)} m from its pivot. What is the magnitude of the torque about the pivot?`,

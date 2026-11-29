@@ -166,38 +166,38 @@ module.exports = [
     answer: p => 2 * p.K / (p.v * p.v) },
 
   // ------------------------------------------------------------------ replacements for static numerical questions
-  { type: "mc", id: "E-gravity-work-object", unit: "E", diff: "e", replaces: 29,
+  { type: "mc", id: "E-gravity-work-object", unit: "E", diff: "e", replaces: 28,
     gen: r => ({ m: r.pick([1, 2, 3, 4, 5]), h: r.pick([2, 3, 4, 5, 6, 8]) }),
     example: { m: 2, h: 5 },
     text: p => `How much work does gravity do on a ${n(p.m)} kg object falling ${n(p.h)} m? (g = 10 m/s²)`,
     answer: p => 10 * p.m * p.h, wrong: p => [p.m * p.h, 5 * p.m * p.h, 20 * p.m * p.h], suffix: "J" },
 
-  { type: "mc", id: "E-kinetic-energy-ball", unit: "E", diff: "e", replaces: 30,
+  { type: "mc", id: "E-kinetic-energy-ball", unit: "E", diff: "e", replaces: 29,
     gen: r => ({ m: r.pick([2, 3, 4, 5, 6]), v: r.pick([2, 3, 4, 5, 6]) }),
     example: { m: 4, v: 3 },
     text: p => `What is the kinetic energy of a ${n(p.m)} kg object moving at ${n(p.v)} m/s?`,
     answer: p => 0.5 * p.m * p.v * p.v, wrong: p => [p.m * p.v / 2, p.m * p.v, p.m * p.v * p.v], suffix: "J" },
 
-  { type: "mc", id: "E-spring-energy-compression", unit: "E", diff: "e", replaces: 32,
+  { type: "mc", id: "E-spring-energy-compression", unit: "E", diff: "e", replaces: 31,
     gen: r => ({ k: r.pick([100, 200, 300, 400, 500]), x: r.pick([0.05, 0.1, 0.15, 0.2]) }),
     example: { k: 200, x: 0.1 },
     text: p => `A spring (k = ${n(p.k)} N/m) is compressed ${f1(p.x)} m. Its elastic potential energy is:`,
     answer: p => 0.5 * p.k * p.x * p.x, wrong: p => [p.k * p.x * p.x, p.k * p.x, 0.5 * p.k * p.x], suffix: "J" },
 
-  { type: "mc", id: "E-lifting-power-load", unit: "E", diff: "h", replaces: 52,
+  { type: "mc", id: "E-lifting-power-load", unit: "E", diff: "h", replaces: 51,
     gen: r => ({ m: r.pick([1, 2, 3, 4, 5]), h: r.pick([2, 3, 4, 5]), t: r.pick([2, 3, 4, 5, 6]) }),
     example: { m: 2, h: 3, t: 2 },
     text: p => `A motor lifts a ${n(p.m)} kg load ${n(p.h)} m at constant speed in ${n(p.t)} s (g = 10 m/s²). The power it delivers to the load is:`,
     answer: p => 10 * p.m * p.h / p.t, wrong: p => [5 * p.m * p.h / p.t, 20 * p.m * p.h / p.t, 40 * p.m * p.h / p.t], suffix: "W" },
 
-  { type: "mc", id: "E-friction-force-from-stop", unit: "E", diff: "h", replaces: 53,
+  { type: "mc", id: "E-friction-force-from-stop", unit: "E", diff: "h", replaces: 52,
     gen: r => ({ m: r.pick([1, 2, 3, 4]), v: r.pick([2, 3, 4, 5, 6]), d: r.pick([1, 2, 3, 4, 5]) }),
     example: { m: 1, v: 4, d: 2 },
     text: p => `A ${n(p.m)} kg block sliding at ${n(p.v)} m/s stops after ${n(p.d)} m on a rough floor. The friction force is:`,
     answer: p => p.m * p.v * p.v / (2 * p.d),
     wrong: p => [p.m * p.v / p.d, p.m * p.v * p.v / p.d, p.m * p.v * p.v], suffix: "N" },
 
-  { type: "frq", id: "E-hoop-spring-bead-speed", unit: "E", diff: "h", replaces: 4, label: "m/s",
+  { type: "frq", id: "E-hoop-spring-bead-speed", unit: "E", diff: "h", replaces: 3, label: "m/s",
     gen: r => {
       const R = r.pick([0.5, 1, 1.5]), l0 = r.pick([R, R / 2]);
       return { m: r.pick([1, 2, 3]), R, l0, k: r.pick([40, 80, 120]), g: 10 };
@@ -206,33 +206,27 @@ module.exports = [
     text: p => `A ${f1(p.m)} kg bead is threaded onto a fixed vertical circular wire hoop of radius ${f1(p.R)} m. A massless spring of unstretched length ${f1(p.l0)} m and spring constant k = ${n(p.k)} N/m has one end fixed at the very bottom of the hoop and the other attached to the bead. The bead is released from rest at the top of the hoop and slides frictionlessly to the bottom (g = ${n(p.g)} m/s²). What is the speed of the bead at the bottom?`,
     answer: p => Math.sqrt(4 * p.g * p.R + (p.k / p.m) * ((2 * p.R - p.l0) ** 2 - p.l0 ** 2)) },
 
-  { type: "frq", id: "E-spring-ramp-friction-distance", unit: "E", diff: "h", replaces: 17, label: "m",
+  { type: "frq", id: "E-spring-ramp-friction-distance", unit: "E", diff: "h", replaces: 15, label: "m",
     gen: r => ({ m: r.pick([1, 2, 3]), k: r.pick([800, 1200, 1600]), x: r.pick([0.25, 0.3, 0.4]), mu: r.pick([0.1, 0.2, 0.25]), d: r.pick([1, 1.5, 2]), deg: 30, g: 10 }),
     ok: p => p.k * p.x * p.x / 2 > p.mu * p.m * p.g * p.d,
     example: { m: 2, k: 800, x: 0.25, mu: 0.25, d: 1.5, deg: 30, g: 10 },
     text: p => `A ${n(p.m)} kg block is pushed against a horizontal spring (k = ${n(p.k)} N/m), compressing it by ${f2(p.x)} m, and then released. It slides ${n(p.d)} m across a rough horizontal floor (μ_k = ${f2(p.mu)}) before reaching the base of a frictionless ${p.deg}° incline (g = ${n(p.g)} m/s²). How far up the incline (distance along the ramp) does the block travel before stopping?`,
     answer: p => (0.5 * p.k * p.x * p.x - p.mu * p.m * p.g * p.d) / (p.m * p.g * Math.sin(p.deg * Math.PI / 180)) },
 
-  { type: "frq", id: "E-linear-force-maximum-kinetic-energy", unit: "E", diff: "h", replaces: 18, label: "J",
-    gen: r => ({ k: r.pick([2, 4, 6, 8]), b: r.pick([6, 8, 12, 16]), x: r.pick([0, 1, 2, 4]), K: r.pick([5, 10, 15, 20]) }),
-    example: { k: 4, b: 12, x: 1, K: 10 },
-    text: p => `A particle moves along the x-axis subject to a conservative force F(x) = −${n(p.k)}x + ${n(p.b)} (in N, with x in meters). If its kinetic energy is ${n(p.K)} J at x = ${n(p.x)} m, what is its maximum kinetic energy as it oscillates?`,
-    answer: p => p.K + 0.5 * p.k * (p.x - p.b / p.k) ** 2 },
-
-  { type: "frq", id: "E-frictionless-ramp-bottom-speed", unit: "E", diff: "h", replaces: 33, label: "m/s",
+  { type: "frq", id: "E-frictionless-ramp-bottom-speed", unit: "E", diff: "h", replaces: 30, label: "m/s",
     gen: r => { const v = r.pick([4, 5, 6, 8, 10]); return { m: r.pick([1, 2, 3, 4]), h: v * v / 20, v, g: 10 }; },
     example: { m: 2, h: 1.8, v: 6, g: 10 },
     text: p => `A ${n(p.m)} kg block slides from rest down a frictionless ramp starting ${n(p.h)} m above the bottom (g = ${n(p.g)} m/s²). What is its speed at the bottom?`,
     answer: p => Math.sqrt(2 * p.g * p.h) },
 
-  { type: "frq", id: "E-bounce-energy-loss", unit: "E", diff: "h", replaces: 34, label: "J",
+  { type: "frq", id: "E-bounce-energy-loss", unit: "E", diff: "h", replaces: 31, label: "J",
     gen: r => ({ m: r.pick([0.25, 0.5, 1, 2]), h1: r.pick([1, 1.5, 2, 2.5, 3]), h2: r.pick([0.25, 0.5, 0.75, 1, 1.25, 1.5]), g: 10 }),
     ok: p => p.h2 < p.h1,
     example: { m: 0.5, h1: 2, h2: 1.25, g: 10 },
     text: p => `A ${n(p.m)} kg ball dropped from ${n(p.h1)} m rebounds to ${n(p.h2)} m after hitting the floor (g = ${n(p.g)} m/s²). How much mechanical energy is lost in the bounce?`,
     answer: p => p.m * p.g * (p.h1 - p.h2) },
 
-  { type: "frq", id: "E-gravitational-potential-increase", unit: "E", diff: "e", replaces: 46, label: "J",
+  { type: "frq", id: "E-gravitational-potential-increase", unit: "E", diff: "e", replaces: 43, label: "J",
     gen: r => ({ m: r.pick([1, 2, 3, 4, 5]), h: r.pick([1, 1.5, 2, 2.5, 3, 4, 5]), g: 10 }),
     example: { m: 2, h: 3, g: 10 },
     text: p => `A ${n(p.m)} kg object is lifted ${n(p.h)} m vertically near Earth's surface. What is its increase in gravitational potential energy? (g = ${n(p.g)} m/s²)`,

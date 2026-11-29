@@ -20,6 +20,7 @@ const {
   addLaughPenalty,
   submitAnswer,
   lockAnswer,
+  finishPlayerEarly,
   questionResolved,
   advanceQuestion,
   raceComplete,
@@ -1098,7 +1099,16 @@ function startGracePeriod(r, questionIndex) {
 
 function startSuddenDeath(r, finishedRole) {
   const remainingRole = other(finishedRole);
-  if (r.race.progress[remainingRole] >= r.total || r.suddenDeathTimer) return;
+  if (r.race.progress[remainingRole] >= r.total || r.suddenDeathTimer ||
+      !finishPlayerEarly(r.race, finishedRole, r.total)) return;
+  clearTimeout(r.questionTimer);
+  clearTimeout(r.graceTimer);
+  r.questionTimer = null;
+  r.graceTimer = null;
+  r.graceEndsAt = null;
+  r.questionDeadlineAt = Date.now() + SUDDEN_DEATH_START_DELAY_MS + SUDDEN_DEATH_MS;
+  sendProgress(r);
+  sendRoundState(r);
   r.suddenDeathTimer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase === "done") return;
     if (raceComplete(r.race, r.total)) {
@@ -1290,6 +1300,10 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
   const tiebreakerRound = r.tiebreakerActive && questionIndex === r.baseTotal;
   if (tiebreakerRound && ok) {
     void endMatch(r);
+    return;
+  }
+  if (!tiebreakerRound && ok && questionIndex === r.total - 1 && !questionResolved(r.race)) {
+    startSuddenDeath(r, role);
     return;
   }
   if (ok && !tiebreakerRound && !questionResolved(r.race) && r.graceEndsAt === null) {

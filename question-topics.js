@@ -58,7 +58,7 @@ const TOPICS_BY_UNIT = {
 };
 
 const TEMPLATE_TOPIC_GROUPS = {
-  "K-motion": "K-vt-area K-xt-slope K-brake-accel K-reversal-distance K-cyclist K-train-slow K-constant-speed-time K-accel-from-speeds K-accel-from-distance K-accelerate-then-brake K-solve-acceleration-from-displacement K-particle-total-distance K-car-from-rest-distance K-velocity-graph-displacement K-position-from-time-acceleration K-car-accelerating-distance K-maximum-speed-position-dependent-acceleration",
+  "K-motion": "K-vt-area K-xt-slope K-brake-accel K-reversal-distance K-cyclist K-train-slow K-constant-speed-time K-accel-from-speeds K-accel-from-distance K-accelerate-then-brake K-solve-acceleration-from-displacement K-car-from-rest-distance K-velocity-graph-displacement K-car-accelerating-distance",
   "K-freefall": "K-free-fall-dist K-up-time K-throw-up-height K-drop-time K-impact-speed K-thrown-down-speed K-speed-at-height K-freefall-height-descending-time",
   "K-projectile": "K-table-height K-top-speed K-plane-package K-kick-range K-max-height-angle K-horizontal-projectile-range K-horizontal-projectile-frq-range",
   "K-relative": "K-vector K-catch-up K-cars-meet K-river-direct-drift K-river-direct-track-angle K-river-straight-crossing-angle K-river-compensated-cross-time K-river-angled-drift K-plane-wind-crosswind-track K-plane-wind-crosswind-speed K-plane-wind-corrected-heading K-plane-wind-head-crosswind-track K-plane-wind-oblique-resultant",
@@ -69,7 +69,7 @@ const TEMPLATE_TOPIC_GROUPS = {
   "E-work": "E-lift-work E-power E-joule-units E-work-at-angle E-lifting-power E-push-work E-engine-power E-lifting-power-load E-gravitational-potential-increase",
   "E-kinetic": "E-kinetic-energy E-equal-ke-ratio E-work-speed-change E-solve-mass-from-kinetic-energy E-kinetic-energy-ball",
   "E-potential": "E-spring-launch E-spring-speed E-spring-energy E-pendulum-release E-pendulum-lowest-speed E-loop-top-speed E-coaster-speed E-spring-energy-compression E-hoop-spring-bead-speed E-spring-ramp-friction-distance",
-  "E-conservation": "E-friction-work E-throw-energy E-braking-force E-ramp-friction-loss E-spring-slide-distance E-ramp-then-rough-floor E-car-power E-gravity-work-object E-friction-force-from-stop E-linear-force-maximum-kinetic-energy E-frictionless-ramp-bottom-speed E-bounce-energy-loss",
+  "E-conservation": "E-friction-work E-throw-energy E-braking-force E-ramp-friction-loss E-spring-slide-distance E-ramp-then-rough-floor E-car-power E-gravity-work-object E-friction-force-from-stop E-frictionless-ramp-bottom-speed E-bounce-energy-loss",
   "P-impulse": "P-impulse-speed P-bat-force P-impulse-final-speed P-wall-rebound-impulse P-floor-force P-bullet-wall-force P-impulse-force-time P-speed-after-impulse P-solve-initial-velocity-from-impulse P-wall-rebound-impulse-magnitude P-cannon-recoil-angle",
   "P-conservation": "P-car-momentum P-compare-momentum P-momentum-value P-recoil P-explosion P-explosion-speed P-cannon-recoil P-ballistic-pendulum-height P-elastic-head-on-second-speed",
   "P-collisions": "P-sticky-ke-loss P-elastic-equal-masses P-elastic-target-speed P-stick-speed P-stick-then-slide P-two-dimensional-stick P-equal-mass-elastic-deflection-angle P-sticky-cart-final-speed P-glancing-elastic-second-puck-speed P-sticky-cart-pair-speed P-sticky-cart-speed-variant",
