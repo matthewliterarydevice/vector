@@ -102,7 +102,7 @@ module.exports = [
     text: p => `A constant ${p.F} N force acts on an object for ${n(p.t)} s. What is the magnitude of the impulse delivered to the object?`,
     answer: p => p.F * p.t },
 
-  { type: "frq", id: "P-speed-after-impulse", unit: "P", diff: "e", label: "m/s",
+  { type: "frq", id: "P-speed-after-impulse", unit: "P", diff: "h", label: "m/s",
     gen: r => ({ v0: r.pick([2, 3, 5, 8]), J: r.pick([2, 3, 4, 6, 8, 12]), m: r.pick([0.5, 1, 2, 4]) }),
     ok: p => dp(p.J / p.m, 2),
     text: p => `A ${n(p.m)} kg ball moving at ${p.v0} m/s receives a ${p.J} N·s impulse in its direction of motion. What is its new speed?`,

@@ -60,8 +60,8 @@ module.exports = [
     wrong: p => [0.5 * p.v1 * p.ts - 0.5 * p.v2 * p.tau, p.v1 - p.v2, (p.v1 + p.v2) * p.T / 2], suffix: "m" },
 
   // ------------------------------------------------------------------ free response
-  { type: "frq", id: "K-cyclist", unit: "K", diff: "e", label: "m",
-    gen: r => ({ a: r.pick([1, 1.5, 2, 2.5, 3]), t1: r.pick([4, 5, 6, 8]), t2: r.pick([3, 4, 5, 6]) }), example: { a: 1.5, t1: 6, t2: 4 },
+  { type: "frq", id: "K-cyclist", unit: "K", diff: "h", label: "m",
+    gen: r => ({ a: r.pick([1, 1.5, 2, 2.5, 3]), t1: r.pick([4, 5, 6, 8]), t2: r.pick([3, 4, 5, 6]) }), example: { a: 1.5, t1: 6, t2: 5 },
     text: p => `A cyclist starts from rest and accelerates uniformly at ${n(p.a)} m/s² for ${f1(p.t1)} s, then coasts at constant speed for another ${f1(p.t2)} s. What total distance does she travel?`,
     answer: p => 0.5 * p.a * p.t1 ** 2 + p.a * p.t1 * p.t2 },
 

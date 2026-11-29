@@ -1375,7 +1375,7 @@
     },
     {
       "unit": "F",
-      "diff": "e",
+      "diff": "h",
       "q": "A 2 kg box is pushed horizontally with a 10 N force across a level floor. Kinetic friction is 5 N. What is the box's acceleration?",
       "answer": 2.5,
       "unitLabel": "m/s²",
@@ -1391,7 +1391,7 @@
     },
     {
       "unit": "P",
-      "diff": "e",
+      "diff": "h",
       "q": "A 2 kg cart moving at 3 m/s collides with a stationary 1 kg cart, and they stick together. What is their speed immediately after the collision?",
       "answer": 2,
       "unitLabel": "m/s",

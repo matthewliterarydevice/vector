@@ -71,7 +71,7 @@ module.exports = [
     wrong: p => (p.deg === 60 ? ["√(2gL)", "√(gL/2)", "½√(gL)"] : ["√(gL)", "√(gL/2)", "2√(gL)"]) },
 
   // ------------------------------------------------------------------ free response
-  { type: "frq", id: "E-work-at-angle", unit: "E", diff: "e", label: "J",
+  { type: "frq", id: "E-work-at-angle", unit: "E", diff: "h", label: "J",
     gen: r => ({ F: r.pick([10, 15, 20, 25, 30, 40]), d: r.pick([2, 3, 4, 5, 6, 8]), ...r.pick(WORK_ANGLES) }),
     example: { F: 20, d: 6, deg: 60, c: 0.5, show: false },
     text: p => `A ${p.F} N force pulls a box ${f1(p.d)} m along the floor, directed ${p.deg}° above the horizontal${p.show ? ` (cos ${p.deg}° = ${f2(p.c)})` : ""}. How much work does the force do on the box?`,
@@ -100,7 +100,7 @@ module.exports = [
     answer: p => 0.5 * p.m * (p.v1 ** 2 - p.v2 ** 2) / p.d },
 
   // ------------------------------------------------------------------ more free response
-  { type: "frq", id: "E-lifting-power", unit: "E", diff: "e", label: "W",
+  { type: "frq", id: "E-lifting-power", unit: "E", diff: "h", label: "W",
     gen: r => ({ m: r.pick([20, 40, 50, 100, 200]), v: r.pick([0.5, 1, 1.5, 2]) }),
     text: p => `A motor lifts a ${p.m} kg load straight up at a constant ${n(p.v)} m/s (g = 10 m/s²). What power must the motor supply?`,
     answer: p => 10 * p.m * p.v },

@@ -91,7 +91,7 @@ module.exports = [
     text: p => `A device connected to a ${p.V} V source draws a current of ${n(p.I)} A. What is its resistance?`,
     answer: p => p.V / p.I },
 
-  { type: "frq", id: "C-series-current", unit: "C", diff: "e", label: "A",
+  { type: "frq", id: "C-series-current", unit: "C", diff: "h", label: "A",
     gen: r => ({ V: r.pick([12, 18, 24, 30, 36]), R1: r.pick([2, 4, 5, 6, 10]), R2: r.pick([4, 6, 10, 12, 20]) }),
     ok: p => dp(p.V / (p.R1 + p.R2), 2),
     text: p => `A ${p.R1} Ω resistor and a ${p.R2} Ω resistor are connected in series to a ${p.V} V battery. What current flows in the circuit?`,

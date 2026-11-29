@@ -23,6 +23,34 @@ test("every template's example parameters build a valid question", () => {
   }
 });
 
+test("questions requiring intermediate results are rated hard", () => {
+  const multiStepTemplateIds = [
+    "K-cyclist",
+    "F-crate-accel",
+    "C-series-current",
+    "O-spring-constant-from-hang",
+    "P-speed-after-impulse",
+    "W-wave-speed-frq",
+    "E-work-at-angle",
+    "E-lifting-power",
+  ];
+  for (const id of multiStepTemplateIds) {
+    const template = templates.list.find(candidate => candidate.id === id);
+    assert.ok(template, `${id}: template is missing`);
+    assert.equal(template.diff, "h", `${id}: multi-step question should be Hard`);
+  }
+
+  const bank = freshBank().frq;
+  for (const prompt of [
+    "A 2 kg box is pushed horizontally with a 10 N force",
+    "A 2 kg cart moving at 3 m/s collides with a stationary 1 kg cart",
+  ]) {
+    const question = bank.find(candidate => candidate.q.startsWith(prompt));
+    assert.ok(question, `${prompt}: question is missing`);
+    assert.equal(question.diff, "h", `${prompt}: multi-step question should be Hard`);
+  }
+});
+
 test("random instances are always valid, feasible and cheap to generate", () => {
   for (const t of templates.list) {
     const rng = createRng(seededRandom(12345));

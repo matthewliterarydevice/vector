@@ -54,7 +54,7 @@ module.exports = [
     text: p => `A sound wave in air has a frequency of ${p.f} Hz and travels at ${p.v} m/s. What is its wavelength?`,
     answer: p => p.v / p.f },
 
-  { type: "frq", id: "W-wave-speed-frq", unit: "W", diff: "e", label: "m/s",
+  { type: "frq", id: "W-wave-speed-frq", unit: "W", diff: "h", label: "m/s",
     gen: r => ({ lam: r.pick([1.5, 2, 2.5, 3, 4, 5]), T: r.pick([0.25, 0.5, 1, 2]) }), example: { lam: 3, T: 0.5 },
     text: p => `A wave has a wavelength of ${f1(p.lam)} m and a period of ${f2(p.T)} s. What is its speed?`,
     answer: p => p.lam / p.T },

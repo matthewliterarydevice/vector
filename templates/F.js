@@ -58,7 +58,7 @@ module.exports = [
     correct: p => `${n(10 * p.m)} N`, wrong: p => [`${n(p.mu * p.N)} N`, `${n(p.N)} N`, "0 N"] },
 
   // ------------------------------------------------------------------ free response
-  { type: "frq", id: "F-crate-accel", unit: "F", diff: "e", label: "m/s²",
+  { type: "frq", id: "F-crate-accel", unit: "F", diff: "h", label: "m/s²",
     gen: r => {
       const m = r.pick([8, 10, 12, 15, 20]), mu = r.pick([0.1, 0.2, 0.25, 0.3, 0.4]), a = r.pick([1, 1.5, 2, 2.5, 3]);
       return { m, mu, a, F: rnd(m * (a + 10 * mu), 2) };

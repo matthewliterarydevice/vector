@@ -83,7 +83,7 @@ module.exports = [
     text: p => `A speaker cone vibrates ${p.f} times each second. What is its period of vibration?`,
     answer: p => 1 / p.f },
 
-  { type: "frq", id: "O-spring-constant-from-hang", unit: "O", diff: "e", label: "N/m",
+  { type: "frq", id: "O-spring-constant-from-hang", unit: "O", diff: "h", label: "N/m",
     gen: r => ({ m: r.pick([0.5, 1, 2, 3]), x: r.pick([0.05, 0.1, 0.2, 0.25]) }),
     ok: p => dp(10 * p.m / p.x, 2),
     text: p => `A ${n(p.m)} kg mass hangs at rest from a vertical spring and stretches it ${f2(p.x)} m (g = 10 m/s²). What is the spring constant?`,

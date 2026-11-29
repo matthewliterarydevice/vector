@@ -1,7 +1,7 @@
 "use strict";
 
 const QUESTION_TIME_LIMITS_MS = {
-  e: 45_000,
+  e: 60_000,
   h: 120_000,
   a: 180_000,
 };
