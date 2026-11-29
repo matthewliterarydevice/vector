@@ -622,6 +622,7 @@ function handle(m) {
       const questionType = m.t === "m" ? "MC" : "FRQ";
       $("qt").textContent = [m.subject, questionType, m.difficulty].filter(Boolean).join(" - ");
       $("q").textContent = m.text;
+      $("clock").classList.remove("opponent-answered");
       const box = $("chs"); box.textContent = ""; box.hidden = m.t !== "m"; $("frq").hidden = m.t === "m";
       if (m.t === "m") m.choices.forEach((t, i) => {
         const b = document.createElement("button");
@@ -673,6 +674,7 @@ function handle(m) {
       break;
     }
     case "opponent_answer":
+      $("clock").classList.add("opponent-answered");
       playSound(m.correct ? "opponentCorrect" : "opponentIncorrect");
       break;
     case "end": {

@@ -65,7 +65,7 @@ input:focus{outline:2px solid var(--acc);outline-offset:1px}
 .ch:hover:not(:disabled){border-color:var(--acc)}
 .big{font-size:36px;font-weight:800;letter-spacing:-.02em}
 .foot{max-width:620px;margin:0 auto;padding:0 16px 28px;color:var(--mute);font-size:12px}
-.clock{font-variant-numeric:tabular-nums;font-size:28px;font-weight:800;text-align:center;margin:0 0 12px;letter-spacing:.02em}
+.clock{font-variant-numeric:tabular-nums;font-size:28px;font-weight:800;text-align:center;margin:0 0 12px;letter-spacing:.02em}.clock.opponent-answered{color:var(--bad)}
 .qt{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--acc);margin-bottom:8px}
 .frqrow{display:flex;align-items:center;gap:10px}.frqrow input{margin:0}.frqrow span{color:var(--mute);white-space:nowrap}
 #frq .btn{margin-top:12px}
