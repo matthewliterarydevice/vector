@@ -4,7 +4,6 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const bank = require("../questions.json");
 const { createQuestionSelector, questionKey } = require("../question-selection");
-const { attachTemplates } = require("../template-engine");
 
 const modeLevels = { casual: ["e", "h"], ranked: ["h", "a"] };
 const identityShuffle = items => items;
@@ -28,23 +27,6 @@ test("each subject and mode starts with five distinct questions", () => {
       assert.equal(new Set(questions.map(questionKey)).size, 5);
       assert.equal(questions.filter(question => question.t === "m").length, 3);
       assert.equal(questions.filter(question => question.t === "f").length, 2);
-    }
-  }
-});
-
-test("each subject and mode has a distinct tiebreaker question", () => {
-  const questionBank = structuredClone(bank);
-  const mcVariants = {};
-  const frqVariants = {};
-  attachTemplates({ bank: questionBank, mcVariants, frqVariants });
-  const selector = selectorFor(questionBank, mcVariants, frqVariants);
-  for (const unit of Object.keys(questionBank.units)) {
-    for (const mode of Object.keys(modeLevels)) {
-      const questions = selector.pick(unit, mode);
-      const tiebreaker = selector.pickTiebreaker(unit, mode, questions);
-
-      assert.ok(tiebreaker, `${unit} in ${mode} mode should have a tiebreaker`);
-      assert.equal(new Set([...questions, tiebreaker].map(questionKey)).size, 6);
     }
   }
 });

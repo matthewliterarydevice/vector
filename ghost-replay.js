@@ -22,7 +22,7 @@ function isReplayableQuestion(question) {
 
 function replayableMatches(history) {
   return (Array.isArray(history) ? history : []).filter(match =>
-    Array.isArray(match?.questions) && [5, 6].includes(match.questions.length) &&
+    Array.isArray(match?.questions) && match.questions.length === 5 &&
     match.questions.every(isReplayableQuestion));
 }
 

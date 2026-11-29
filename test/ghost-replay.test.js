@@ -19,11 +19,10 @@ function question(index, overrides = {}) {
 test("ghost selection chooses one complete replayable match at random", () => {
   const older = { questions: Array.from({ length: 5 }, (_, index) => question(index)) };
   const newer = { questions: Array.from({ length: 5 }, (_, index) => question(index + 5)) };
-  const tiebreaker = { questions: Array.from({ length: 6 }, (_, index) => question(index + 10)) };
   const invalid = { questions: [question(10)] };
 
-  assert.deepEqual(replayableMatches([older, invalid, newer, tiebreaker]), [older, newer, tiebreaker]);
-  assert.equal(selectGhostMatch([older, invalid, newer, tiebreaker], () => 0.75).match, tiebreaker);
+  assert.deepEqual(replayableMatches([older, invalid, newer]), [older, newer]);
+  assert.equal(selectGhostMatch([older, invalid, newer], () => 0.75).match, newer);
 });
 
 test("older matches replay without recorded timing and unanswered questions wait out the limit", () => {

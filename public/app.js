@@ -8,7 +8,6 @@ let authEnabled = false, authClient = null, authSessionActive = false, profileSe
 let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, opponentFinished = false, lastAnswerMessage = "";
 let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false;
 let laughReactionTimer = null, roundTransitionTimer = null, nextTimerTickAt = null;
-let questionDurationMs = 0, questionTimerStarted = false;
 let soundEnabled = true;
 let playerOffset = 0, playerRequestId = 0, playerSearchTimer = null;
 try { soundEnabled = localStorage.getItem("vector_sound") !== "off"; } catch {}
@@ -188,7 +187,7 @@ function hideRoundTransition() {
   $("roundTransition").hidden = true;
 }
 
-function showRoundTransition(nextQuestion, total, scores, durationMs, tiebreaker = false) {
+function showRoundTransition(nextQuestion, total, scores, durationMs) {
   clearInterval(roundTransitionTimer);
   setGameAvatar("Break1", matchAvatars[role], names[role]);
   setGameAvatar("Break2", matchAvatars[opp()], names[opp()]);
@@ -196,9 +195,7 @@ function showRoundTransition(nextQuestion, total, scores, durationMs, tiebreaker
   $("roundPlayer2").textContent = names[opp()];
   $("roundScore1").textContent = scores[role];
   $("roundScore2").textContent = scores[opp()];
-  $("roundNextQuestion").textContent = tiebreaker
-    ? `TIEBREAKER · QUESTION ${nextQuestion} / ${total}`
-    : `QUESTION ${nextQuestion} / ${total}`;
+  $("roundNextQuestion").textContent = `QUESTION ${nextQuestion} / ${total}`;
   $("roundTransition").hidden = false;
   const nextAt = Date.now() + durationMs;
   const updateCountdown = () => {
@@ -765,7 +762,6 @@ function handle(m) {
       $("laughPenalty").textContent = "Costs 0.5 seconds on your finish time per laugh";
       $("note").textContent = ""; questionIndex = null; mine = null; lastAnswerMessage = "";
       deadlineAt = null; graceEndsAt = null;
-      questionDurationMs = 0; questionTimerStarted = false;
       break;
     case "progress":
       updateGameProgress(m.progress, m.scores, m.total);
@@ -776,7 +772,7 @@ function handle(m) {
       $("waitingCard").hidden = true;
       $("clock").hidden = true;
       $("laughButton").disabled = true;
-      showRoundTransition(m.nextQuestion, m.total, m.scores, m.durationMs, m.tiebreaker);
+      showRoundTransition(m.nextQuestion, m.total, m.scores, m.durationMs);
       break;
     case "sudden_death":
       startSuddenDeathCountdown(m.durationMs, m.remainingRole);
@@ -796,8 +792,6 @@ function handle(m) {
       mine = null;
       deadlineAt = m.deadlineAt;
       graceEndsAt = null;
-      questionDurationMs = m.durationMs;
-      questionTimerStarted = false;
       $("clock").hidden = false;
       $("note").textContent = "";
       lastAnswerMessage = "";
@@ -812,7 +806,7 @@ function handle(m) {
         correctAnswer: null,
       };
       reviewQuestions.push(currentReviewQuestion);
-      $("rd").textContent = m.tiebreaker ? "TIEBREAKER" : "Q " + (m.round + 1) + "/" + m.total;
+      $("rd").textContent = "Q " + (m.round + 1) + "/" + m.total;
       const questionType = m.t === "m" ? "MC" : "FRQ";
       $("qt").textContent = [m.subject, questionType, m.difficulty].filter(Boolean).join(" - ");
       $("q").textContent = m.text;
@@ -827,11 +821,9 @@ function handle(m) {
       clearInterval(timer);
       const updateQuestionClock = () => {
         const deadline = graceEndsAt ?? deadlineAt;
-        const remaining = questionTimerStarted
-          ? Math.max(0, deadline - Date.now())
-          : questionDurationMs;
+        const remaining = Math.max(0, deadline - Date.now());
         $("clock").textContent = fmt(remaining);
-        if (questionTimerStarted && remaining > 0 && mine === null && document.visibilityState === "visible") {
+        if (remaining > 0 && mine === null && document.visibilityState === "visible") {
           const tickInterval = Math.max(0.22, Math.min(1, remaining / 10_000));
           const now = Date.now();
           if (nextTimerTickAt === null) {
@@ -847,8 +839,6 @@ function handle(m) {
       break;
     }
     case "round_state": {
-      if (m.round !== questionIndex) break;
-      deadlineAt = m.deadlineAt;
       graceEndsAt = m.graceEndsAt;
       const opponentAnswer = m.answers[opp()];
       if (m.answers[role] === "locked") {
@@ -892,12 +882,8 @@ function handle(m) {
       break;
     }
     case "opponent_answer":
-      if (m.questionIndex === questionIndex) {
-        questionTimerStarted = true;
-        nextTimerTickAt = null;
-        $("clock").classList.add("opponent-answered");
-        playSound(m.correct ? "opponentCorrect" : "opponentIncorrect");
-      }
+      $("clock").classList.add("opponent-answered");
+      playSound(m.correct ? "opponentCorrect" : "opponentIncorrect");
       break;
     case "end": {
       playSound(m.winner ? (m.winner === role ? "win" : "loss") : "question");

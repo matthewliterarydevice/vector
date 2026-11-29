@@ -17,26 +17,6 @@ module.exports = [
     text: "Which of the following quantities is a vector?",
     correct: "displacement", wrong: ["distance", "speed", "time interval"] },
 
-  { type: "mc", id: "K-vector-add-perpendicular", unit: "K", diff: "e",
-    gen: r => r.pick([{ x: 3, y: 4, magnitude: 5 }, { x: 5, y: 12, magnitude: 13 }, { x: 8, y: 15, magnitude: 17 }]),
-    example: { x: 3, y: 4, magnitude: 5 },
-    text: p => `A hiker walks ${p.x} m east and then ${p.y} m north. What is the magnitude of the hiker’s net displacement?`,
-    answer: p => p.magnitude,
-    wrong: p => [p.x + p.y, Math.abs(p.x - p.y), p.x * p.y],
-    suffix: "m" },
-
-  { type: "mc", id: "K-vector-component-sum", unit: "K", diff: "h",
-    gen: r => r.pick([
-      { ax: 8, ay: 2, bx: 3, by: 5 },
-      { ax: -7, ay: 4, bx: -5, by: -3 },
-      { ax: 9, ay: 6, bx: -4, by: 2 },
-    ]),
-    example: { ax: 8, ay: 2, bx: 3, by: 5 },
-    text: p => `With east as +x and north as +y, vector A has components (${p.ax}, ${p.ay}) m and vector B has components (${p.bx}, ${p.by}) m. What is the x-component of A + B?`,
-    answer: p => p.ax + p.bx,
-    wrong: p => [p.ax - p.bx, p.ay + p.by, p.ax + p.by],
-    suffix: "m" },
-
   { type: "mc", id: "K-xt-slope", unit: "K", diff: "e",
     text: "The slope of a position–time graph at a given instant gives the object’s:",
     correct: "instantaneous velocity", wrong: ["acceleration", "displacement", "total distance"] },
@@ -173,58 +153,4 @@ module.exports = [
     ok: p => dp(0.5 * p.a1 * p.t1 ** 2 + (p.a1 * p.t1) ** 2 / (2 * p.a2), 1),
     text: p => `A car starts from rest and accelerates uniformly at ${n(p.a1)} m/s² for ${p.t1} s. The driver then brakes with a constant deceleration of ${n(p.a2)} m/s² until the car stops. What total distance does the car travel?`,
     answer: p => 0.5 * p.a1 * p.t1 ** 2 + (p.a1 * p.t1) ** 2 / (2 * p.a2) },
-
-  { type: "frq", id: "K-vector-add-components", unit: "K", diff: "h", label: "m",
-    gen: r => {
-      const { x, y, magnitude } = r.pick([{ x: 3, y: 4, magnitude: 5 }, { x: 5, y: 12, magnitude: 13 }, { x: 8, y: 15, magnitude: 17 }]);
-      const west = r.pick([1, 2, 3]), south = r.pick([1, 2, 3]);
-      return { east: x + west, west, north: y + south, south, magnitude };
-    },
-    example: { east: 7, west: 2, north: 13, south: 1, magnitude: 13 },
-    text: p => `A hiker walks ${p.east} m east, ${p.north} m north, ${p.west} m west, and ${p.south} m south. What is the magnitude of the hiker’s net displacement?`,
-    answer: p => p.magnitude },
-
-  { type: "frq", id: "K-relative-velocity", unit: "K", diff: "h", label: "m/s",
-    gen: r => ({ vA: r.pick([12, 18, 24, -15, -21]), vB: r.pick([5, 9, -7, -12]) }),
-    example: { vA: 18, vB: 6 },
-    text: p => `Car A has velocity ${p.vA > 0 ? `${p.vA} m/s east` : `${-p.vA} m/s west`} and car B has velocity ${p.vB > 0 ? `${p.vB} m/s east` : `${-p.vB} m/s west`}. Taking east as positive, what is A’s velocity relative to B?`,
-    answer: p => p.vA - p.vB },
-
-  { type: "mc", id: "K-relative-velocity-signed", unit: "K", diff: "a",
-    gen: r => r.pick([
-      { vA: 20, vB: -8 },
-      { vA: -18, vB: -6 },
-      { vA: 12, vB: 20 },
-    ]),
-    example: { vA: 20, vB: -8 },
-    text: p => `Take east as positive. Car A moves at ${p.vA} m/s and car B at ${p.vB} m/s (negative means west). What is A’s velocity relative to B?`,
-    answer: p => p.vA - p.vB,
-    wrong: p => [p.vA + p.vB, p.vB - p.vA, p.vA],
-    suffix: "m/s" },
-
-  { type: "frq", id: "K-relative-velocity-current", unit: "K", diff: "h", label: "m/s",
-    gen: r => r.pick([
-      { boat: 6, current: 8, speed: 10 },
-      { boat: 5, current: 12, speed: 13 },
-      { boat: 9, current: 12, speed: 15 },
-    ]),
-    example: { boat: 6, current: 8, speed: 10 },
-    text: p => `A boat moves north at ${p.boat} m/s relative to the water, while the water flows east at ${p.current} m/s relative to shore. What is the boat’s speed relative to shore?`,
-    answer: p => p.speed },
-
-  { type: "frq", id: "K-relative-acceleration", unit: "K", diff: "a", label: "m/s²",
-    gen: r => ({ aA: r.pick([2, 3, 4, 5, -2, -3]), aB: r.pick([-4, -1, 1, 6]) }),
-    example: { aA: -3, aB: 2 },
-    text: p => `Car A accelerates ${p.aA > 0 ? `${p.aA} m/s² east` : `${-p.aA} m/s² west`} and car B accelerates ${p.aB > 0 ? `${p.aB} m/s² east` : `${-p.aB} m/s² west`}. Taking east as positive, what is A’s acceleration relative to B?`,
-    answer: p => p.aA - p.aB },
-
-  { type: "frq", id: "K-relative-acceleration-components", unit: "K", diff: "a", label: "m/s²",
-    gen: r => r.pick([
-      { axA: 5, ayA: 2, axB: -1, ayB: 4 },
-      { axA: -3, ayA: 6, axB: 2, ayB: 1 },
-      { axA: 4, ayA: -2, axB: 1, ayB: -5 },
-    ]),
-    example: { axA: 5, ayA: 2, axB: -1, ayB: 4 },
-    text: p => `With east as +x and north as +y, object A has acceleration (${p.axA}, ${p.ayA}) m/s² and object B has acceleration (${p.axB}, ${p.ayB}) m/s². What is the x-component of A’s acceleration relative to B?`,
-    answer: p => p.axA - p.axB },
 ];
