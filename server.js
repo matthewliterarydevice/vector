@@ -1045,18 +1045,6 @@ function lockPendingPlayers(r, questionIndex) {
   sendRoundState(r);
 }
 
-function scheduleQuestionTimeout(r, questionIndex, durationMs) {
-  clearTimeout(r.questionTimer);
-  const deadlineAt = Date.now() + durationMs;
-  r.questionDeadlineAt = deadlineAt;
-  r.questionTimer = setTimeout(() => {
-    if (rooms.get(r.code) !== r || r.phase !== "q" ||
-        r.questionIndex !== questionIndex || Date.now() < deadlineAt) return;
-    lockPendingPlayers(r, questionIndex);
-    resolveQuestion(r, questionIndex);
-  }, durationMs);
-}
-
 function startGracePeriod(r, questionIndex) {
   const graceMs = getGracePeriodMs(r.questionDeadlineAt);
   r.graceEndsAt = Date.now() + graceMs;
@@ -1105,9 +1093,13 @@ function sendQuestion(r) {
   const durationMs = getQuestionTimeLimit(b.diff);
   r.questionIndex = round;
   r.questionStartedAt = Date.now();
-  r.questionDurationMs = durationMs;
+  r.questionDeadlineAt = Date.now() + durationMs;
   r.graceEndsAt = null;
-  scheduleQuestionTimeout(r, round, durationMs);
+  r.questionTimer = setTimeout(() => {
+    if (rooms.get(r.code) !== r || r.phase !== "q" || r.questionIndex !== round) return;
+    lockPendingPlayers(r, round);
+    resolveQuestion(r, round);
+  }, durationMs);
   for (const role of ["host", "guest"]) {
     send(r.players[role].ws, {
       type: "question", round, total: r.total, t, text: b.q, mode: r.mode,
@@ -1235,11 +1227,7 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
     : typeof v === "number" && isFinite(v) && Math.abs(v - b.answer) <= b.tolerance * Math.abs(b.answer));
   if (role === "guest" && r.bot) clearTimeout(r.botTimer);
   const elapsedMs = Date.now() - r.startedAt;
-  const firstAnswer = r.race.answers.host === null && r.race.answers.guest === null;
   if (!submitAnswer(r.race, role, ok, r.total, elapsedMs)) return;
-  if (firstAnswer && !questionResolved(r.race)) {
-    scheduleQuestionTimeout(r, questionIndex, r.questionDurationMs);
-  }
   send(r.players[role].ws, {
     type: "answer_result",
     questionIndex,
@@ -1250,7 +1238,7 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
     ...(cheatViolation ? { cheatViolation: true } : {}),
     ...(it.t === "f" ? { tolerance: b.tolerance } : {}),
   });
-  send(r.players[other(role)].ws, { type: "opponent_answer", questionIndex, correct: ok });
+  send(r.players[other(role)].ws, { type: "opponent_answer", correct: ok });
   if (cheatViolation) {
     send(r.players[role].ws, {
       type: "laugh",
@@ -1304,7 +1292,6 @@ function makeRoom(units, mode, host, guest = null, replayItems = null) {
     breakTimer: null,
     questionIndex: null,
     questionDeadlineAt: null,
-    questionDurationMs: null,
     graceEndsAt: null,
     players: { host, guest },
     questionHistory: items.map(item => createQuestionHistoryEntry(item, entry(item))),
