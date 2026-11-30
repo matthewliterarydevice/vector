@@ -6,11 +6,14 @@ const RECENT_GHOST_MATCH_LIMIT = 5;
 function isReplayableQuestion(question) {
   if (!question || typeof question.prompt !== "string" || !question.prompt.trim() ||
       !DIFFICULTIES.has(question.difficulty)) return false;
-  if (question.playerAnswer !== null &&
-      !(question.t === "m"
-        ? Number.isInteger(question.playerAnswer) &&
-          question.playerAnswer >= 0 && question.playerAnswer < (question.choices || []).length
-        : question.t === "f" && Number.isFinite(question.playerAnswer))) return false;
+  if (question.playerAnswer !== null) {
+    if (!Number.isFinite(question.responseTimeMs) || question.responseTimeMs < 0) return false;
+    const validAnswer = question.t === "m"
+      ? Number.isInteger(question.playerAnswer) &&
+        question.playerAnswer >= 0 && question.playerAnswer < (question.choices || []).length
+      : question.t === "f" && Number.isFinite(question.playerAnswer);
+    if (!validAnswer) return false;
+  }
   if (question.t === "m") {
     return Array.isArray(question.choices) && question.choices.length >= 2 &&
       question.choices.every(choice => typeof choice === "string") &&
@@ -51,12 +54,12 @@ function selectGhostMatch(history, random = Math.random) {
   };
 }
 
-function ghostAnswerDelay(question, durationMs, fallbackDelayMs) {
+function ghostAnswerDelay(question, durationMs) {
+  if (question.playerAnswer === null) return durationMs;
   if (Number.isFinite(question.responseTimeMs) && question.responseTimeMs >= 0) {
     return Math.min(question.responseTimeMs, durationMs);
   }
-  if (question.playerAnswer === null) return durationMs;
-  return Math.min(Math.max(0, fallbackDelayMs), Math.max(0, durationMs - 1));
+  return durationMs;
 }
 
 module.exports = {

@@ -1536,12 +1536,16 @@ function sendQuestion(r) {
 }
 
 function scheduleGhostAnswer(r, questionIndex, durationMs) {
+  clearTimeout(r.ghostTimer);
+  r.ghostTimer = null;
+  r.ghostAnswerDueAt = null;
   const question = r.players.guest.ghostQuestions[questionIndex];
   if (!question || question.playerAnswer === null) return;
-  const fallbackDelay = Math.min(20_000, Math.max(3_000, Math.round(durationMs * 0.25)));
-  const delay = ghostAnswerDelay(question, durationMs, fallbackDelay);
+  const delay = ghostAnswerDelay(question, durationMs);
+  r.ghostAnswerDueAt = r.questionStartedAt + delay;
   r.ghostTimer = setTimeout(() => {
-    if (rooms.get(r.code) !== r || r.phase !== "q" || r.questionIndex !== questionIndex) return;
+    if (rooms.get(r.code) !== r || r.phase !== "q" ||
+        r.questionIndex !== questionIndex || r.race.answers.guest !== null) return;
     onAnswer(r, "guest", questionIndex, question.playerAnswer);
   }, delay);
 }
@@ -1738,6 +1742,29 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
     const followupMs = randInt(700, 1300);
     if (remainingMs > followupMs) scheduleBotAnswer(r, "guest", followupMs);
   }
+  if (r.ghost && role === "host" && r.race.answers.guest === null) {
+    const ghostQuestion = r.players.guest.ghostQuestions[questionIndex];
+    const deadline = r.graceEndsAt ?? r.questionDeadlineAt;
+    const willAnswerBeforeDeadline = Boolean(
+      ghostQuestion && ghostQuestion.playerAnswer !== null &&
+      r.ghostAnswerDueAt !== null && r.ghostAnswerDueAt < deadline,
+    );
+    const remainingMs = willAnswerBeforeDeadline ? Math.max(0, r.ghostAnswerDueAt - Date.now()) : Infinity;
+    const followupMs = randInt(700, 1200);
+    if (remainingMs > followupMs) {
+      clearTimeout(r.ghostTimer);
+      r.ghostTimer = setTimeout(() => {
+        if (rooms.get(r.code) !== r || r.phase !== "q" ||
+            r.questionIndex !== questionIndex || r.race.answers.guest !== null) return;
+        if (willAnswerBeforeDeadline) {
+          onAnswer(r, "guest", questionIndex, ghostQuestion.playerAnswer);
+        } else {
+          lockPendingPlayers(r, questionIndex);
+          resolveQuestion(r, questionIndex);
+        }
+      }, followupMs);
+    }
+  }
 }
 
 function onCheatViolation(r, role, questionIndex, reason) {
@@ -1765,14 +1792,14 @@ function newCode() {
   return c;
 }
 
-function makeRoom(units, mode, host, guest = null, replayItems = null) {
+function makeRoom(units, mode, host, guest = null, replayItems = null, replayTiebreaker = null) {
   clearRematch(host.ws);
   if (guest && guest.ws && guest.ws !== host.ws) clearRematch(guest.ws);
   const { pickWithTopics, pickTiebreaker } = questionSelector;
   const selection = replayItems ? null : pickWithTopics(units, mode);
   const items = replayItems || selection.questions.map(instantiateQuestion);
   const candidate = replayItems ? null : pickTiebreaker(units, mode, selection.questions, selection.topics);
-  const tiebreakerItem = candidate ? instantiateQuestion(candidate) : null;
+  const tiebreakerItem = replayItems ? replayTiebreaker : (candidate ? instantiateQuestion(candidate) : null);
   const r = {
     code: newCode(), units, mode, items, total: items.length, phase: guest ? "q" : "lobby",
     focusTopics: selection ? selection.topics : [],
@@ -2113,9 +2140,10 @@ async function startGhostMatch(ws, message) {
   if (!target) return send(ws, { type: "error", message: "No player found with that username." });
   const replay = selectGhostMatch(target.history);
   if (!replay) return send(ws, { type: "error", message: "That player has no replayable matches yet." });
-  const items = replay.questions.map(question => ({
+  const mappedItems = replay.questions.map(question => ({
     t: question.t,
     diff: question.difficulty,
+    ...(question.topic ? { topic: question.topic } : {}),
     question: {
       q: question.prompt,
       choices: question.choices,
@@ -2123,8 +2151,11 @@ async function startGhostMatch(ws, message) {
       diff: question.difficulty,
       unitLabel: question.unit || "",
       tolerance: question.tolerance,
+      ...(question.topic ? { topic: question.topic } : {}),
     },
   }));
+  const items = mappedItems.slice(0, 5);
+  const replayTiebreaker = mappedItems[5] || null;
   const unit = replay.match.unitKey && bank.units[replay.match.unitKey]
     ? replay.match.unitKey
     : chooseSubject(units);
@@ -2143,7 +2174,7 @@ async function startGhostMatch(ws, message) {
   };
   const room = makeRoom(unit, "casual", {
     ws, name: ws.account.username, accountId: ws.account.id,
-  }, guest, items);
+  }, guest, items, replayTiebreaker);
   room.ghostSource = target.username;
   startMatchSafely(room);
 }
