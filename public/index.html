@@ -138,11 +138,14 @@
   </section>
   <section id="botSection" role="tabpanel" aria-labelledby="botTab" hidden>
     <div class="bot-match">
+      <label for="botSubject">Subject</label>
+      <select id="botSubject" class="bot-difficulty"></select>
       <label for="botDifficulty">Bot difficulty</label>
       <select id="botDifficulty" class="bot-difficulty">
         <option value="easy" selected>Easy</option>
         <option value="hard">Hard</option>
         <option value="expert">Expert</option>
+        <option value="tailored">Tailored to you (slightly faster than your avg)</option>
       </select>
       <button class="btn" id="botMatchBtn" disabled>Play against a bot</button>
       <p class="bot-note">Casual match · doesn't affect your record or Elo</p>
@@ -158,6 +161,18 @@
   </section>
   <section id="practiceSection" role="tabpanel" aria-labelledby="practiceTab" hidden>
     <div class="bot-match">
+      <label for="practiceSubject">Subject</label>
+      <select id="practiceSubject" class="bot-difficulty"></select>
+      <div class="practice-timer-control">
+        <div class="practice-timer-heading">
+          <label for="practiceTimer">Timer</label>
+          <output class="practice-timer-value" id="practiceTimerValue" for="practiceTimer">Standard (30s / 60s / 120s)</output>
+        </div>
+        <input id="practiceTimer" class="practice-timer-slider" type="range" min="0" max="6" step="1" value="0" aria-valuetext="Standard (30s / 60s / 120s)">
+        <div class="practice-timer-stops" aria-hidden="true">
+          <span>Std</span><span>Off</span><span>30s</span><span>60s</span><span>90s</span><span>2m</span><span>3m</span>
+        </div>
+      </div>
       <button class="btn" id="practiceBtn" type="button" disabled>Start 5-question practice</button>
       <p class="bot-note">Solo · 5 questions · earns ⅓ Rubies · doesn't affect record, streak, or Elo</p>
     </div>
@@ -186,9 +201,9 @@
 
 <section id="game" hidden>
   <div class="hud game-hud">
-    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback1"></span><img id="gameAvatar1" alt="" hidden></div><div class="game-player-info"><span id="n1"></span><small>Correct <b id="s1">0</b></small></div></div>
+    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback1"></span><img id="gameAvatar1" alt="" hidden></div><div class="game-player-info"><span id="n1"></span><small>Correct <b id="s1">0</b></small><div class="round-pips" id="pips1" aria-label="Your round results"></div></div></div>
     <div class="rd" id="rd"></div>
-    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback2"></span><img id="gameAvatar2" alt="" hidden></div><div class="game-player-info"><span id="n2"></span><small>Correct <b id="s2">0</b></small></div></div>
+    <div class="pl game-player"><div class="game-avatar"><span id="gameFallback2"></span><img id="gameAvatar2" alt="" hidden></div><div class="game-player-info"><span id="n2"></span><small>Correct <b id="s2">0</b></small><div class="round-pips" id="pips2" aria-label="Opponent round results"></div></div></div>
   </div>
   <div class="clock" id="clock">0:00.0</div>
   <div class="clock sudden-death" id="suddenDeathCard" hidden><strong>Sudden Death</strong><p id="suddenDeathMessage"></p><div id="suddenDeathClock">0:30</div></div>
@@ -196,30 +211,24 @@
     <div class="game-action-row">
       <button class="btn ghost" id="laughButton" type="button" disabled>Laugh at opponent 😂</button>
       <button class="btn ghost formula-toggle-btn" id="formulaToggle" type="button" aria-expanded="false" aria-controls="formulaDrawer">Formula sheet</button>
-    </div>
-    <div class="formula-drawer card" id="formulaDrawer" hidden>
-      <div class="formula-drawer-head">
-        <strong>AP Physics 1 Reference</strong>
-        <span>g ≈ 10 m/s² · k = 8.99×10⁹ N·m²/C²</span>
-      </div>
-      <div class="formula-grid">
-        <div><span>Kinematics</span><code>v = v₀ + at</code><code>Δx = v₀t + ½at²</code><code>v² = v₀² + 2aΔx</code></div>
-        <div><span>Forces &amp; Gravity</span><code>ΣF = ma</code><code>|f| ≤ μ|F_N|</code><code>F_s = k|Δx|</code><code>F_g = Gm₁m₂/r²</code></div>
-        <div><span>Energy &amp; Power</span><code>K = ½mv²</code><code>ΔU_g = mgΔy</code><code>U_s = ½kΔx²</code><code>W = Fd cos θ = ΔE</code><code>P = ΔE/Δt = Fv</code></div>
-        <div><span>Momentum</span><code>p = mv</code><code>J = F_avgΔt = Δp</code><code>x_cm = Σmᵢxᵢ / Σmᵢ</code></div>
-        <div><span>Rotation &amp; Circular</span><code>a_c = v²/r</code><code>τ = rF sin θ = Iα</code><code>K_rot = ½Iω²</code><code>L = Iω</code><code>ΔL = τΔt</code></div>
-        <div><span>Oscillations</span><code>T_s = 2π√(m/k)</code><code>T_p = 2π√(ℓ/g)</code><code>T = 1/f · ω = 2πf</code></div>
-        <div><span>Circuits</span><code>V = IR</code><code>P = IV = V²/R</code><code>R_s = ΣR</code><code>1/R_p = Σ(1/R)</code></div>
-        <div><span>Waves &amp; Fluids</span><code>v = fλ</code><code>P = P₀ + ρgh</code><code>F_b = ρVg</code><code>A₁v₁ = A₂v₂</code><code>P + ρgy + ½ρv² = c</code></div>
-      </div>
+      <button class="btn ghost chat-toggle-btn" id="chatToggle" type="button" aria-expanded="false" aria-controls="chatDrawer">Chat <span class="chat-unread-badge" id="chatUnread" hidden>0</span></button>
     </div>
   </div>
+  <aside class="formula-popup card" id="formulaDrawer" role="dialog" aria-label="Sub-unit formula sheet" hidden>
+    <div class="formula-popup-head" id="formulaDragHandle" title="Drag to move">
+      <span class="formula-drag-grip" aria-hidden="true">⋮⋮</span>
+      <strong id="formulaTitle">Formulas</strong>
+      <button class="formula-close-btn" id="formulaClose" type="button" aria-label="Close formula sheet">×</button>
+    </div>
+    <p class="formula-popup-constants" id="formulaConstants"></p>
+    <div class="formula-popup-list" id="formulaList"></div>
+  </aside>
   <p class="game-reaction" id="gameReaction" aria-live="polite" hidden></p>
-  <div class="card" id="questionCard"><div class="qt" id="qt"></div><p class="q" id="q"></p><div id="chs"></div><div id="frq" hidden><div class="frqrow"><input id="fv" inputmode="decimal" placeholder="Your answer" autocomplete="off"><span id="fu"></span></div><button class="btn" id="fsub">Submit final answer</button></div><div class="note" id="note"></div></div>
+  <div class="card" id="questionCard"><div class="tension-track" id="tensionTrack" aria-hidden="true"><div class="tension-fill" id="tensionFill"></div></div><div class="qt" id="qt"></div><p class="q" id="q"></p><div id="chs"></div><div id="frq" hidden><div class="frqrow"><input id="fv" inputmode="decimal" placeholder="Your answer" autocomplete="off"><span id="fu"></span></div><button class="btn" id="fsub">Submit final answer</button></div><div class="note" id="note"></div></div>
   <div class="card waiting-card" id="waitingCard" hidden><strong id="waitingTitle"></strong><p id="waitingMessage"></p><button class="btn ghost" id="waitingReviewToggle" type="button" aria-expanded="false" aria-controls="waitingReviewPanel" hidden>Review questions</button><div class="review-list" id="waitingReviewPanel" hidden></div></div>
   <div class="round-transition" id="roundTransition" role="status" aria-live="polite" hidden>
     <div class="round-transition-card">
-      <span class="round-transition-kicker">SCORE UPDATE</span>
+      <span class="round-transition-kicker" id="roundTransitionKicker">SCORE UPDATE</span>
       <div class="round-transition-scoreboard">
         <div class="round-transition-player">
           <div class="game-avatar round-transition-avatar"><span id="gameFallbackBreak1"></span><img id="gameAvatarBreak1" alt="" hidden></div>
@@ -232,7 +241,7 @@
         </div>
       </div>
       <div class="round-next">
-        <span>UP NEXT</span>
+        <span id="roundNextLabel">UP NEXT</span>
         <strong id="roundNextQuestion">QUESTION 2</strong>
         <b id="roundTransitionCountdown">3</b>
       </div>
@@ -242,14 +251,33 @@
 
 <section id="end" class="card" hidden>
   <div class="big" id="res"></div>
+  <p class="end-flavor" id="endFlavor" hidden></p>
   <div class="end-streak-pill" id="endStreakPill" hidden></div>
   <div class="hud" id="endHud"><div class="pl"><span id="en1"></span><b id="es1"></b></div><div class="pl" id="endOpponentCard"><span id="en2"></span><b id="es2"></b></div></div>
+  <button class="btn ghost chat-toggle-btn" id="endChatToggle" type="button" aria-expanded="false" aria-controls="chatDrawer" hidden>Match chat <span class="chat-unread-badge" id="endChatUnread" hidden>0</span></button>
   <button class="btn ghost" id="reviewToggle" type="button" aria-expanded="false" aria-controls="reviewPanel" hidden>Review questions</button>
   <div class="review-list" id="reviewPanel" hidden></div>
   <button class="btn" id="rematchBtn" type="button" hidden>Rematch</button>
   <p class="queue-status" id="rematchStatus" aria-live="polite"></p>
   <button class="btn" id="again">Back to lobby</button>
 </section>
+<aside class="formula-popup chat-popup card" id="chatDrawer" role="dialog" aria-label="Match chat" hidden>
+  <div class="formula-popup-head" id="chatDragHandle" title="Drag to move">
+    <span class="formula-drag-grip" aria-hidden="true">⋮⋮</span>
+    <strong>Match Chat</strong>
+    <button class="formula-close-btn" id="chatClose" type="button" aria-label="Close match chat">×</button>
+  </div>
+  <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+  <div class="chat-quick-row">
+    <button class="chat-quick-btn" type="button" data-chat="L">L</button>
+    <button class="chat-quick-btn" type="button" data-chat="Nice solve!">Nice!</button>
+    <button class="chat-quick-btn" type="button" data-chat="GG!">GG</button>
+  </div>
+  <form class="chat-form" id="chatForm">
+    <input id="chatInput" maxlength="160" autocomplete="off" placeholder="Message opponent…">
+    <button class="chat-send-btn" id="chatSend" type="submit">Send</button>
+  </form>
+</aside>
 </main>
 <footer class="foot">
   <div class="footer-meta"><span class="footer-status" id="conn" aria-live="polite">Connecting…</span><a class="footer-link" href="/shop">The Shop</a><a class="footer-link" href="/leaderboard">Ranked leaderboard</a></div>

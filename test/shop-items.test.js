@@ -90,7 +90,7 @@ test("all cosmetic categories support server-authoritative purchase and category
     COSMETIC_CATEGORIES.map(c => c.id),
     ["frame", "badge", "banner", "sound", "questionEffect", "opponentEffect", "background", "card", "winAnimation", "defeatTaunt", "emote"],
   );
-  assert.equal(SHOP_ITEMS.length, 42);
+  assert.equal(SHOP_ITEMS.length, 43);
   assert.equal(PROFILE_BADGES.length, 8);
   assert.equal(MAX_EQUIPPED_BADGES, 3);
 

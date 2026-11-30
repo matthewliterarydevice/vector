@@ -3,7 +3,7 @@
 const { randomInt } = require("node:crypto");
 
 function randomRubyReward() {
-  return randomInt(20, 31);
+  return randomInt(20, 41);
 }
 
 function randomPracticeRubyReward() {

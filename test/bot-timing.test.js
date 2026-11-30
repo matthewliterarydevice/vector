@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("../bot-timing");
+const { BOT_DIFFICULTIES, createPersonalizedBotDifficulty, getBotAnswerDelay } = require("../bot-timing");
 const { getQuestionTimeLimit } = require("../question-timing");
 
 test("bot delays increase with question difficulty and decrease with bot difficulty", () => {
@@ -49,4 +49,32 @@ test("bot delays increase with question difficulty and decrease with bot difficu
     assert.ok(ranges[0].min > ranges[1].min && ranges[1].min > ranges[2].min);
     assert.ok(ranges[0].max > ranges[1].max && ranges[1].max > ranges[2].max);
   }
+});
+
+test("personalized tailored bot adapts to player history and runs slightly faster/tougher", () => {
+  const emptyBot = createPersonalizedBotDifficulty([]);
+  assert.equal(emptyBot.label, "Tailored");
+  assert.ok(emptyBot.accuracy >= 0.35 && emptyBot.accuracy <= 0.85);
+  for (const diff of ["e", "m", "h"]) {
+    assert.ok(emptyBot.delays[diff].min < emptyBot.delays[diff].max);
+    assert.ok(emptyBot.delays[diff].max < getQuestionTimeLimit(diff));
+  }
+
+  const history = [{
+    questions: [
+      { t: "m", difficulty: "e", correctAnswer: 1, playerAnswer: 1, responseTimeMs: 12000 },
+      { t: "m", difficulty: "m", correctAnswer: 0, playerAnswer: 0, responseTimeMs: 25000 },
+      { t: "m", difficulty: "m", correctAnswer: 2, playerAnswer: 1, responseTimeMs: 30000 },
+      { t: "f", difficulty: "h", correctAnswer: 10, playerAnswer: 10, tolerance: 0.02, responseTimeMs: 50000 },
+      { t: "f", difficulty: "h", correctAnswer: 20, playerAnswer: 20, tolerance: 0.02, responseTimeMs: 50000 },
+    ],
+  }];
+  const tailored = createPersonalizedBotDifficulty(history);
+  // Player was 4/5 = 80% -> bot should be 85% (capped at 0.85)
+  assert.equal(tailored.accuracy, 0.85);
+  // Midpoints should be ~12% faster than player's correct averages (12s, 25s, 50s -> ~10.6s, ~22s, ~44s)
+  const mid = r => (r.min + r.max) / 2;
+  assert.ok(mid(tailored.delays.e) < 12000);
+  assert.ok(mid(tailored.delays.m) < 25000);
+  assert.ok(mid(tailored.delays.h) < 50000);
 });

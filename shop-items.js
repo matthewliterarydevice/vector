@@ -176,6 +176,14 @@ const OTHER_COSMETICS = Object.freeze([
     className: "theme-bg--aurora",
   }),
   Object.freeze({
+    id: "bg-paper",
+    category: "background",
+    name: "Notebook Paper",
+    description: "Warm college-ruled loose-leaf paper with ink-blue lines and a red margin.",
+    price: 2500,
+    className: "theme-bg--paper",
+  }),
+  Object.freeze({
     id: "bg-blueprint",
     category: "background",
     name: "Blueprint Grid",

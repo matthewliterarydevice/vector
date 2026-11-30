@@ -1,7 +1,7 @@
 import { createAuthClient } from "@neon/auth";
 import { createClipboardDecoyText } from "../clipboard-decoys.js";
 import { SHOP_ITEMS } from "../shop-items.js";
-import { describeQuestionProcess } from "./question-process.js";
+import { describeQuestionProcess, getFormulasForQuestion } from "./question-process.js";
 import {
   applyThemeCosmetics,
   getEmoteConfig,
@@ -17,6 +17,15 @@ import {
 } from "./cosmetics-fx.js";
 
 const $ = id => document.getElementById(id);
+const PRACTICE_TIMER_PRESETS = Object.freeze([
+  Object.freeze({ value: "standard", label: "Standard (30s / 60s / 120s)" }),
+  Object.freeze({ value: "none", label: "No timer" }),
+  Object.freeze({ value: "30", label: "30 seconds per question" }),
+  Object.freeze({ value: "60", label: "60 seconds per question" }),
+  Object.freeze({ value: "90", label: "90 seconds per question" }),
+  Object.freeze({ value: "120", label: "2 minutes per question" }),
+  Object.freeze({ value: "180", label: "3 minutes per question" }),
+]);
 let ws, role = null, names = {}, units = {}, modes = {}, mine = null, questionIndex = null, deadlineAt = null, graceEndsAt = null, timer = null, ready = false;
 let account = null, authMode = "login", queued = false, countdownTimer = null;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
@@ -24,6 +33,8 @@ let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, match
 let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false, practiceMode = false;
 let laughReactionTimer = null, roundTransitionTimer = null, nextTimerTickAt = null;
 let questionStartingScores = { host: 0, guest: 0 };
+let matchTotal = 5, roundPips = { host: [], guest: [] };
+let questionDurationMs = null, graceDurationMs = null, wrongShakeTimer = null;
 let roundTransitionQuestionIndex = null, pendingRubyRewards = new Map();
 let soundEnabled = true;
 let playerOffset = 0, playerRequestId = 0, playerSearchTimer = null;
@@ -157,7 +168,8 @@ function setLobbySection(section) {
     $(tabId).setAttribute("aria-selected", String(selected));
     $(sectionId).hidden = !selected;
   }
-  $("matchUnitControls").open = section !== "players";
+  $("matchUnitControls").hidden = section === "bot" || section === "practice";
+  $("matchUnitControls").open = section === "online";
   if (section === "players") void loadPlayers(true);
 }
 function msg(t) { $("msg").textContent = t || ""; }
@@ -428,8 +440,29 @@ function animateRoundScore(element, from, to, total) {
   requestAnimationFrame(update);
 }
 
-function showRoundTransition(nextQuestion, total, scores, previousScores, correctAnswers, durationMs, tiebreaker = false) {
+function renderRoundPips() {
+  if (!role || !$("pips1") || !$("pips2")) return;
+  const sideRoles = [[$("pips1"), role], [$("pips2"), opp()]];
+  for (const [container, sideRole] of sideRoles) {
+    container.replaceChildren();
+    const entries = roundPips[sideRole] || [];
+    for (let i = 0; i < matchTotal; i++) {
+      const pip = document.createElement("span");
+      const status = entries[i];
+      pip.className = "round-pip";
+      if (status === "correct") pip.classList.add("is-correct");
+      else if (status === "wrong") pip.classList.add("is-wrong");
+      else if (status === "timeout") pip.classList.add("is-timeout");
+      else if (i === questionIndex) pip.classList.add("is-active");
+      container.append(pip);
+    }
+  }
+}
+
+function showRoundTransition(nextQuestion, total, scores, previousScores, correctAnswers, durationMs, tiebreaker = false, timedOutAnswers = null, final = false) {
   clearInterval(roundTransitionTimer);
+  $("roundTransitionKicker").textContent = final ? "FINAL SCORE" : "SCORE UPDATE";
+  $("roundNextLabel").textContent = final ? "MATCH COMPLETE" : "UP NEXT";
   setGameAvatar("Break1", matchAvatars[role], names[role], matchAvatarFrames[role]);
   setGameAvatar("Break2", matchAvatars[opp()], names[opp()], matchAvatarFrames[opp()]);
   setPlayerBanner($("gameAvatarBreak1").closest(".round-transition-player"), matchPlayerCosmetics[role]?.banner || null);
@@ -439,10 +472,11 @@ function showRoundTransition(nextQuestion, total, scores, previousScores, correc
   for (const [index, playerRole] of [[1, role], [2, opp()]]) {
     const player = $(`roundScore${index}`).parentElement;
     const correct = correctAnswers[playerRole];
+    const timedOut = Boolean(timedOutAnswers?.[playerRole]);
     const result = $(`roundResult${index}`);
     player.classList.toggle("scored", correct);
     result.className = `round-player-result ${correct ? "correct" : "incorrect"}`;
-    result.textContent = correct ? "CORRECT" : "INCORRECT";
+    result.textContent = correct ? "CORRECT" : timedOut ? "RAN OUT OF TIME" : "INCORRECT";
     animateRoundScore(
       $(`roundScore${index}`),
       previousScores[playerRole],
@@ -450,15 +484,17 @@ function showRoundTransition(nextQuestion, total, scores, previousScores, correc
       total,
     );
   }
-  $("roundNextQuestion").textContent = tiebreaker
-    ? `TIEBREAKER · QUESTION ${nextQuestion} / ${total}`
-    : `QUESTION ${nextQuestion} / ${total}`;
+  $("roundNextQuestion").textContent = final
+    ? "FINAL RESULTS"
+    : tiebreaker
+      ? `TIEBREAKER · QUESTION ${nextQuestion} / ${total}`
+      : `QUESTION ${nextQuestion} / ${total}`;
   $("roundTransition").hidden = false;
   requestAnimationFrame(() => tryAnimateRubyReward(roundTransitionQuestionIndex));
-  const nextAt = Date.now() + durationMs;
+  const nextAt = performance.now() + durationMs;
   const updateCountdown = () => {
-    const remaining = Math.max(0, nextAt - Date.now());
-    const count = Math.ceil(remaining / 1_500);
+    const remaining = Math.max(0, nextAt - performance.now());
+    const count = Math.ceil(remaining / 1_000);
     $("roundTransitionCountdown").textContent = count > 0 ? String(Math.min(3, count)) : "";
     if (!remaining) {
       clearInterval(roundTransitionTimer);
@@ -466,7 +502,7 @@ function showRoundTransition(nextQuestion, total, scores, previousScores, correc
     }
   };
   updateCountdown();
-  roundTransitionTimer = setInterval(updateCountdown, 100);
+  roundTransitionTimer = setInterval(updateCountdown, 50);
 }
 
 function startSuddenDeathCountdown(durationMs, remainingRole) {
@@ -872,6 +908,15 @@ async function connect() {
 function buildChips() {
   $("units").innerHTML = Object.entries(units).map(([k, n]) =>
     `<label><input type="checkbox" value="${k}">${n}</label>`).join("");
+  const optionHtml = Object.entries(units).map(([k, n]) =>
+    `<option value="${k}">${n}</option>`).join("");
+  for (const selectId of ["botSubject", "practiceSubject"]) {
+    const select = $(selectId);
+    if (!select) continue;
+    const prev = select.value;
+    select.innerHTML = optionHtml;
+    if (prev && units[prev]) select.value = prev;
+  }
   $("modes").innerHTML = Object.entries(modes).map(([k, n]) => {
     const disabled = account?.isGuest && k === "ranked";
     return `<label><input type="radio" name="mode" value="${k}"${k === "casual" ? " checked" : ""}${disabled ? " disabled" : ""}>${n}${disabled ? " · sign in to unlock" : ""}</label>`;
@@ -1074,11 +1119,11 @@ function handle(m) {
       $("matchMode").textContent = m.ghost ? "GHOST MATCH" : `${modes[m.mode].toUpperCase()} MATCH`;
       const focusTopics = m.focusTopics || [];
       $("matchFocusTopics").textContent = focusTopics.length
-        ? `Quiz focus: ${focusTopics.map(topic => topic.label).join(", ")}`
+        ? focusTopics.map(topic => topic.label).join("  ·  ")
         : "";
       $("matchFocusTopics").hidden = focusTopics.length === 0;
       $("matchHost").textContent = names.host;
-      $("matchGuest").textContent = names.guest;
+      $("matchGuest").textContent = m.bot ? "study1v1 Bot" : names.guest;
       setMatchupAvatar("Host", m.avatars?.host, names.host);
       setMatchupAvatar("Guest", m.avatars?.guest, names.guest);
       renderProfileBadges($("matchHostBadges"), m.avatarBadges?.host || [], { compact: true });
@@ -1137,12 +1182,18 @@ function handle(m) {
       setPlayerBanner($("gameAvatar1").closest(".game-player"), matchPlayerCosmetics[role]?.banner || null);
       setPlayerBanner($("gameAvatar2").closest(".game-player"), practiceMode ? null : matchPlayerCosmetics[opp()]?.banner || null);
       $("s1").textContent = `0/${m.total}`; $("s2").textContent = `0/${m.total}`;
+      matchTotal = m.total || 5;
+      roundPips = { host: [], guest: [] };
+      renderRoundPips();
       questionStartingScores = { host: 0, guest: 0 };
       ownMatchFinished = false;
       reviewQuestions = [];
       $("questionCard").hidden = false; $("waitingCard").hidden = true; $("clock").hidden = false;
       $("formulaDrawer").hidden = true;
       $("formulaToggle").setAttribute("aria-expanded", "false");
+      resetMatchChat();
+      $("chatToggle").hidden = practiceMode;
+      $("endChatToggle").hidden = true;
       clearSuddenDeath();
       clearTimeout(laughReactionTimer);
       $("gameReaction").hidden = true;
@@ -1161,6 +1212,14 @@ function handle(m) {
       $("clock").hidden = true;
       $("laughButton").disabled = true;
       roundTransitionQuestionIndex = questionIndex;
+      if (questionIndex !== null) {
+        if (m.correctAnswers) {
+          roundPips.host[questionIndex] = m.correctAnswers.host ? "correct" : m.timedOutAnswers?.host ? "timeout" : "wrong";
+          roundPips.guest[questionIndex] = m.correctAnswers.guest ? "correct" : m.timedOutAnswers?.guest ? "timeout" : "wrong";
+        }
+        matchTotal = Math.max(matchTotal, m.total || 5);
+        renderRoundPips();
+      }
       if (m.practice) {
         flushPendingRubyRewards();
         break;
@@ -1173,6 +1232,8 @@ function handle(m) {
         m.correctAnswers,
         m.durationMs,
         m.tiebreaker,
+        m.timedOutAnswers,
+        Boolean(m.final),
       );
       break;
     case "sudden_death":
@@ -1182,6 +1243,15 @@ function handle(m) {
       showLaughReaction(m.name, m.emoteId || null);
       break;
     case "laugh_result":
+      break;
+    case "chat":
+      chatMessages.push({ senderRole: m.senderRole, name: m.name, text: m.text });
+      if (chatMessages.length > 60) chatMessages.shift();
+      renderChatMessages();
+      if ($("chatDrawer")?.hidden && m.senderRole !== role) {
+        unreadChatCount++;
+        updateChatUnread();
+      }
       break;
     case "question": {
       hideRoundTransition();
@@ -1195,13 +1265,23 @@ function handle(m) {
       playSound("question");
       triggerQuestionEffect($("questionCard"), account?.equippedCosmetics?.questionEffect, "question");
       mine = null;
-      deadlineAt = performance.now() + m.remainingMs;
+      deadlineAt = m.untimed || m.remainingMs == null ? null : performance.now() + m.remainingMs;
       graceEndsAt = null;
+      questionDurationMs = m.untimed ? null : (m.durationMs || m.remainingMs || null);
+      graceDurationMs = null;
       $("clock").hidden = false;
+      $("questionCard").classList.remove("is-grace", "is-wrong-shake");
+      if ($("tensionTrack")) {
+        $("tensionTrack").hidden = Boolean(m.untimed || !questionDurationMs);
+        $("tensionTrack").classList.remove("is-grace", "is-urgent");
+        $("tensionFill").style.width = "100%";
+      }
       $("note").textContent = "";
       lastAnswerMessage = "";
       nextTimerTickAt = null;
       questionIndex = m.round;
+      matchTotal = Math.max(matchTotal, m.total || 5);
+      renderRoundPips();
       currentReviewQuestion = {
         prompt: m.text,
         t: m.t,
@@ -1214,6 +1294,7 @@ function handle(m) {
       $("rd").textContent = m.tiebreaker ? "TIEBREAKER" : "Q " + (m.round + 1) + "/" + m.total;
       const questionType = m.t === "m" ? "MC" : "FRQ";
       $("qt").textContent = [m.subject, questionType, m.difficulty].filter(Boolean).join(" - ");
+      renderFormulaPopup(m.topic, m.unitKey);
       $("q").textContent = m.text;
       $("clock").classList.remove("opponent-answered");
       const box = $("chs"); box.textContent = ""; box.hidden = m.t !== "m"; $("frq").hidden = m.t === "m";
@@ -1224,29 +1305,44 @@ function handle(m) {
       });
       else { $("fv").value = ""; $("fv").disabled = false; $("fsub").disabled = false; $("fu").textContent = m.unit; $("fv").focus(); }
       clearInterval(timer);
-      const updateQuestionClock = () => {
-        const deadline = graceEndsAt ?? deadlineAt;
-        const remaining = Math.max(0, deadline - performance.now());
-        $("clock").textContent = fmt(remaining);
-        if (remaining > 0 && mine === null && document.visibilityState === "visible") {
-          const tickInterval = Math.max(0.22, Math.min(1, remaining / 10_000));
-          const now = Date.now();
-          if (nextTimerTickAt === null) {
-            nextTimerTickAt = now + tickInterval * 1000;
-          } else if (now >= nextTimerTickAt) {
-            playSound("tick");
-            nextTimerTickAt = now + tickInterval * 1000;
+      if (m.untimed || deadlineAt === null) {
+        $("clock").textContent = "Untimed";
+      } else {
+        const updateQuestionClock = () => {
+          const deadline = graceEndsAt ?? deadlineAt;
+          const remaining = Math.max(0, deadline - performance.now());
+          $("clock").textContent = fmt(remaining);
+          if ($("tensionTrack") && !$("tensionTrack").hidden) {
+            const windowMs = graceEndsAt !== null ? (graceDurationMs || 10_000) : (questionDurationMs || 1);
+            const pct = Math.max(0, Math.min(100, (remaining / windowMs) * 100));
+            $("tensionFill").style.width = `${pct.toFixed(1)}%`;
+            $("tensionTrack").classList.toggle("is-urgent", graceEndsAt !== null || remaining <= 8_000);
           }
-        }
-      };
-      updateQuestionClock();
-      timer = setInterval(updateQuestionClock, 100);
+          if (remaining > 0 && mine === null && document.visibilityState === "visible") {
+            const tickInterval = Math.max(0.22, Math.min(1, remaining / 10_000));
+            const now = Date.now();
+            if (nextTimerTickAt === null) {
+              nextTimerTickAt = now + tickInterval * 1000;
+            } else if (now >= nextTimerTickAt) {
+              playSound("tick");
+              nextTimerTickAt = now + tickInterval * 1000;
+            }
+          }
+        };
+        updateQuestionClock();
+        timer = setInterval(updateQuestionClock, 100);
+      }
       break;
     }
     case "round_state": {
       graceEndsAt = m.graceRemainingMs === null
         ? null
         : performance.now() + m.graceRemainingMs;
+      if (m.graceRemainingMs !== null && graceDurationMs === null) {
+        graceDurationMs = Math.max(1, m.graceRemainingMs);
+        $("tensionTrack")?.classList.add("is-grace", "is-urgent");
+        $("questionCard")?.classList.add("is-grace");
+      }
       const opponentAnswer = m.answers[opp()];
       if (m.answers[role] === "locked") {
         if (!lastAnswerMessage) {
@@ -1257,7 +1353,9 @@ function handle(m) {
       } else if (opponentAnswer === "correct") {
         $("note").textContent = `${names[opp()]} got it right. Your time is limited.`;
       } else if (opponentAnswer === "locked") {
-        $("note").textContent = `${names[opp()]} is incorrect.`;
+        $("note").textContent = m.timedOut?.[opp()]
+          ? `${names[opp()]} ran out of time.`
+          : `${names[opp()]} is incorrect.`;
       }
       break;
     }
@@ -1271,6 +1369,10 @@ function handle(m) {
       } else if (!m.timedOut && !m.cheatViolation && currentReviewQuestion?.t === "f") {
         $("fv").classList.add(m.correct ? "ok" : "no");
       }
+      if (typeof m.questionIndex === "number") {
+        roundPips[role][m.questionIndex] = m.correct ? "correct" : m.timedOut ? "timeout" : "wrong";
+        renderRoundPips();
+      }
       if (!m.timedOut) {
         if (m.correct) {
           if (soundEnabled && audioContext) {
@@ -1279,6 +1381,11 @@ function handle(m) {
           triggerQuestionEffect($("questionCard"), account?.equippedCosmetics?.questionEffect, "correct");
         } else {
           playSound("answerIncorrect");
+          clearTimeout(wrongShakeTimer);
+          $("questionCard").classList.remove("is-wrong-shake");
+          void $("questionCard").offsetWidth;
+          $("questionCard").classList.add("is-wrong-shake");
+          wrongShakeTimer = setTimeout(() => $("questionCard").classList.remove("is-wrong-shake"), 450);
         }
       }
       if (m.timedOut || m.cheatViolation) {
@@ -1326,6 +1433,10 @@ function handle(m) {
       break;
     case "opponent_answer":
       $("clock").classList.add("opponent-answered");
+      if (questionIndex !== null) {
+        roundPips[opp()][questionIndex] = m.correct ? "correct" : "wrong";
+        renderRoundPips();
+      }
       if (m.correct) {
         if (soundEnabled && audioContext) {
           const beatMeToIt = m.answeredFirst !== false && mine === null;
@@ -1344,6 +1455,8 @@ function handle(m) {
       clearSuddenDeath();
       clearTimeout(laughReactionTimer);
       $("laughButton").disabled = true;
+      $("formulaDrawer").hidden = true;
+      $("formulaToggle").setAttribute("aria-expanded", "false");
       $("fv").disabled = true; $("fsub").disabled = true;
       show("end");
       if (m.winner === role) {
@@ -1368,10 +1481,29 @@ function handle(m) {
       $("res").textContent = endedPractice
         ? `Practice complete · ${my}/${m.total}`
         : m.winner === role ? "Victory" : m.winner ? "Defeat" : "Draw";
+      if ($("endFlavor")) {
+        let flavor = "";
+        if (endedPractice) {
+          flavor = my === m.total ? `Clean sweep — ${my} for ${m.total}.` : "";
+        } else if (m.winner === role) {
+          if (my === m.total) flavor = "Clean sweep — not a single miss.";
+          else if (m.total > 5) flavor = "Photo finish — clutch in sudden death.";
+          else if (my - op >= 2) flavor = "Out-calculated.";
+          else flavor = "Beat the clock.";
+        } else if (m.winner) {
+          flavor = m.total > 5 ? "Down to the wire — run it back." : "Check the solutions and run it back.";
+        } else {
+          flavor = "Dead even — neck and neck.";
+        }
+        $("endFlavor").textContent = flavor;
+        $("endFlavor").hidden = !flavor;
+      }
       const endStreak = Number(m.winStreak) || 0;
       $("endStreakPill").hidden = endedPractice || endStreak < 1;
       $("endStreakPill").textContent = endStreak >= 1 ? `🔥 ${endStreak} win streak` : "";
       $("endOpponentCard").hidden = endedPractice;
+      $("endChatToggle").hidden = endedPractice;
+      if (endedPractice) setChatOpen(false);
       $("rematchBtn").hidden = !m.rematchAllowed;
       $("rematchBtn").disabled = false;
       $("rematchBtn").textContent = endedPractice ? "Practice again" : "Rematch";
@@ -1384,7 +1516,7 @@ function handle(m) {
       break;
     }
     case "left":
-      clearInterval(timer); clearInterval(countdownTimer); hideRoundTransition(); clearSuddenDeath(); clearTimeout(laughReactionTimer); $("laughButton").disabled = true; role = null; matchAvatarFrames = {}; matchPlayerCosmetics = {}; show("lobby"); msg("Your opponent left the match.");
+      clearInterval(timer); clearInterval(countdownTimer); hideRoundTransition(); clearSuddenDeath(); clearTimeout(laughReactionTimer); $("laughButton").disabled = true; resetMatchChat(); role = null; matchAvatarFrames = {}; matchPlayerCosmetics = {}; show("lobby"); msg("Your opponent left the match.");
       break;
   }
 }
@@ -1433,18 +1565,218 @@ $("onlineTab").onclick = () => setLobbySection("online");
 $("botTab").onclick = () => setLobbySection("bot");
 $("playersTab").onclick = () => setLobbySection("players");
 $("practiceTab").onclick = () => setLobbySection("practice");
+$("practiceTimer").addEventListener("input", () => {
+  const preset = PRACTICE_TIMER_PRESETS[Number($("practiceTimer").value)];
+  if (!preset) throw new RangeError("Invalid practice timer slider value.");
+  $("practiceTimerValue").textContent = preset.label;
+  $("practiceTimer").setAttribute("aria-valuetext", preset.label);
+});
+$("practiceTimer").dispatchEvent(new Event("input"));
 $("practiceBtn").onclick = () => {
   if (!ready || !account) return;
   msg();
-  const u = [...document.querySelectorAll("#units input:checked")].map(x => x.value).join("");
-  if (!u) return msg("Pick at least one unit.");
-  send({ type: "practice", units: u });
+  const u = $("practiceSubject").value;
+  if (!u) return msg("Pick a subject.");
+  const timer = PRACTICE_TIMER_PRESETS[Number($("practiceTimer").value)];
+  if (!timer) return msg("Choose a valid practice timer.");
+  send({ type: "practice", units: u, timer: timer.value });
 };
-$("formulaToggle").onclick = () => {
-  const open = $("formulaDrawer").hidden;
-  $("formulaDrawer").hidden = !open;
+function renderFormulaPopup(topic, unitKey) {
+  const sheet = getFormulasForQuestion(topic, unitKey);
+  $("formulaTitle").textContent = sheet.label;
+  $("formulaConstants").textContent = sheet.constants || "";
+  $("formulaConstants").hidden = !sheet.constants;
+  const list = $("formulaList");
+  list.replaceChildren();
+  for (const formula of sheet.formulas) {
+    const code = document.createElement("code");
+    code.textContent = formula;
+    list.append(code);
+  }
+}
+
+function positionFormulaPopupDefault() {
+  const popup = $("formulaDrawer");
+  if (popup.dataset.positioned === "true") return;
+  const width = Math.min(320, window.innerWidth - 24);
+  const left = Math.max(12, window.innerWidth - width - 20);
+  const top = Math.max(76, Math.min(window.innerHeight - 260, 120));
+  popup.style.left = `${left}px`;
+  popup.style.top = `${top}px`;
+  popup.dataset.positioned = "true";
+}
+
+function setFormulaPopupOpen(open) {
+  const popup = $("formulaDrawer");
+  popup.hidden = !open;
   $("formulaToggle").setAttribute("aria-expanded", String(open));
+  if (open) positionFormulaPopupDefault();
+}
+
+$("formulaToggle").onclick = () => {
+  setFormulaPopupOpen($("formulaDrawer").hidden);
 };
+$("formulaClose").onclick = () => setFormulaPopupOpen(false);
+
+(() => {
+  const handle = $("formulaDragHandle");
+  const popup = $("formulaDrawer");
+  let dragging = false, offsetX = 0, offsetY = 0;
+  handle.addEventListener("pointerdown", event => {
+    if (event.target.closest("#formulaClose")) return;
+    dragging = true;
+    const rect = popup.getBoundingClientRect();
+    offsetX = event.clientX - rect.left;
+    offsetY = event.clientY - rect.top;
+    popup.dataset.positioned = "true";
+    handle.classList.add("is-dragging");
+    handle.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  handle.addEventListener("pointermove", event => {
+    if (!dragging) return;
+    const maxLeft = Math.max(8, window.innerWidth - popup.offsetWidth - 8);
+    const maxTop = Math.max(70, window.innerHeight - popup.offsetHeight - 8);
+    const nextLeft = Math.min(maxLeft, Math.max(8, event.clientX - offsetX));
+    const nextTop = Math.min(maxTop, Math.max(70, event.clientY - offsetY));
+    popup.style.left = `${nextLeft}px`;
+    popup.style.top = `${nextTop}px`;
+  });
+  const endDrag = event => {
+    if (!dragging) return;
+    dragging = false;
+    handle.classList.remove("is-dragging");
+    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+  };
+  handle.addEventListener("pointerup", endDrag);
+  handle.addEventListener("pointercancel", endDrag);
+})();
+
+let chatMessages = [];
+let unreadChatCount = 0;
+
+function updateChatUnread() {
+  const label = unreadChatCount > 9 ? "9+" : String(unreadChatCount);
+  for (const id of ["chatUnread", "endChatUnread"]) {
+    const badge = $(id);
+    if (!badge) continue;
+    badge.hidden = unreadChatCount < 1;
+    badge.textContent = label;
+  }
+}
+
+function renderChatMessages() {
+  const list = $("chatMessages");
+  if (!list) return;
+  list.replaceChildren();
+  if (!chatMessages.length) {
+    const empty = document.createElement("p");
+    empty.className = "chat-empty";
+    empty.textContent = "Send a message…";
+    list.append(empty);
+    return;
+  }
+  for (const item of chatMessages) {
+    const row = document.createElement("div");
+    const isSelf = item.senderRole === role;
+    row.className = `chat-msg ${isSelf ? "is-self" : "is-opp"}`;
+    const sender = document.createElement("span");
+    sender.className = "chat-msg-sender";
+    sender.textContent = isSelf ? "You" : (item.name || "Opponent");
+    const body = document.createElement("p");
+    body.className = "chat-msg-text";
+    body.textContent = item.text;
+    row.append(sender, body);
+    list.append(row);
+  }
+  list.scrollTop = list.scrollHeight;
+}
+
+function resetMatchChat() {
+  chatMessages = [];
+  unreadChatCount = 0;
+  updateChatUnread();
+  renderChatMessages();
+  setChatOpen(false);
+}
+
+function positionChatDefault() {
+  const popup = $("chatDrawer");
+  if (!popup || popup.dataset.positioned === "true") return;
+  const width = Math.min(332, window.innerWidth - 24);
+  const left = Math.max(12, Math.min(window.innerWidth - width - 12, 20));
+  const top = Math.max(76, Math.min(window.innerHeight - 320, 120));
+  popup.style.left = `${left}px`;
+  popup.style.top = `${top}px`;
+  popup.dataset.positioned = "true";
+}
+
+function setChatOpen(open) {
+  const popup = $("chatDrawer");
+  if (!popup) return;
+  popup.hidden = !open;
+  $("chatToggle")?.setAttribute("aria-expanded", String(open));
+  $("endChatToggle")?.setAttribute("aria-expanded", String(open));
+  if (open) {
+    unreadChatCount = 0;
+    updateChatUnread();
+    positionChatDefault();
+    renderChatMessages();
+    if (window.innerWidth > 640) $("chatInput")?.focus();
+  }
+}
+
+function sendChatMessage(rawText) {
+  const text = String(rawText ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
+  if (!text) return;
+  send({ type: "chat", text });
+  if ($("chatInput")) $("chatInput").value = "";
+}
+
+(() => {
+  const popup = $("chatDrawer");
+  const handle = $("chatDragHandle");
+  if (!popup || !handle) return;
+
+  $("chatToggle").onclick = () => setChatOpen(popup.hidden);
+  $("endChatToggle").onclick = () => setChatOpen(popup.hidden);
+  $("chatClose").onclick = () => setChatOpen(false);
+  $("chatForm").onsubmit = event => {
+    event.preventDefault();
+    sendChatMessage($("chatInput").value);
+  };
+  document.querySelectorAll(".chat-quick-btn").forEach(button => {
+    button.onclick = () => sendChatMessage(button.dataset.chat);
+  });
+
+  let dragging = false, offsetX = 0, offsetY = 0;
+  handle.addEventListener("pointerdown", event => {
+    if (event.target.closest("#chatClose")) return;
+    dragging = true;
+    const rect = popup.getBoundingClientRect();
+    offsetX = event.clientX - rect.left;
+    offsetY = event.clientY - rect.top;
+    popup.dataset.positioned = "true";
+    handle.classList.add("is-dragging");
+    handle.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  handle.addEventListener("pointermove", event => {
+    if (!dragging) return;
+    const maxLeft = Math.max(8, window.innerWidth - popup.offsetWidth - 8);
+    const maxTop = Math.max(70, window.innerHeight - popup.offsetHeight - 8);
+    popup.style.left = `${Math.min(maxLeft, Math.max(8, event.clientX - offsetX))}px`;
+    popup.style.top = `${Math.min(maxTop, Math.max(70, event.clientY - offsetY))}px`;
+  });
+  const endDrag = event => {
+    if (!dragging) return;
+    dragging = false;
+    handle.classList.remove("is-dragging");
+    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+  };
+  handle.addEventListener("pointerup", endDrag);
+  handle.addEventListener("pointercancel", endDrag);
+})();
 $("playerSearch").oninput = () => {
   clearTimeout(playerSearchTimer);
   playerSearchTimer = setTimeout(() => { void loadPlayers(true); }, 200);
@@ -1464,8 +1796,8 @@ $("queueBtn").onclick = () => {
 $("botMatchBtn").onclick = () => {
   if (!ready || !account) return;
   msg();
-  const u = [...document.querySelectorAll("#units input:checked")].map(x => x.value).join("");
-  if (!u) return msg("Pick at least one unit.");
+  const u = $("botSubject").value;
+  if (!u) return msg("Pick a subject.");
   send({ type: "bot", units: u, difficulty: $("botDifficulty").value });
 };
 $("join").onclick = () => {
@@ -1507,6 +1839,7 @@ $("waitingReviewToggle").onclick = () => {
 $("again").onclick = () => {
   if (!$("rematchBtn").hidden) send({ type: "cancel_rematch" });
   resetRematch();
+  resetMatchChat();
   role = null; names = {}; matchAvatarFrames = {}; matchPlayerCosmetics = {}; show("lobby");
 };
 

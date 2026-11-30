@@ -13,7 +13,7 @@ const {
   deleteAccountData,
 } = require("./account-deletion");
 const { renameAccountUsername } = require("./account-username");
-const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("./bot-timing");
+const { BOT_DIFFICULTIES, createPersonalizedBotDifficulty, getBotAnswerDelay } = require("./bot-timing");
 const { recordMatchStats } = require("./match-stats");
 const { awardRubies, randomRubyReward, randomPracticeRubyReward } = require("./ruby-rewards");
 const {
@@ -56,9 +56,8 @@ require("dotenv").config();
 const { Pool } = require("pg");
 const { createRemoteJWKSet, jwtVerify } = require("jose");
 
-const SUDDEN_DEATH_MS = 30_000;
-const SUDDEN_DEATH_START_DELAY_MS = 1_500;
-const BETWEEN_QUESTIONS_MS = 4_500;
+const BETWEEN_QUESTIONS_MS = 3_000;
+const FINAL_SCORE_BREAK_MS = 3_000;
 const MATCH_COUNTDOWN_MS = 5_000;
 const bank = JSON.parse(fs.readFileSync(path.join(__dirname, "questions.json"), "utf8"));
 const PUB = path.join(__dirname, "public");
@@ -1333,7 +1332,7 @@ function scheduleBotAnswer(r, role, overrideDelayMs = null) {
   const questionIndex = r.race.progress[role];
   if (questionIndex >= r.total || r.phase !== "q" || r.race.answers[role] !== null) return;
   clearTimeout(r.botTimer);
-  const difficulty = BOT_DIFFICULTIES[r.botDifficulty];
+  const difficulty = r.botProfile || BOT_DIFFICULTIES[r.botDifficulty];
   const it = r.items[questionIndex];
   const delay = overrideDelayMs ?? getBotAnswerDelay(difficulty, entry(it).diff, randInt);
   r.botAnswerDueAt = Date.now() + delay;
@@ -1385,6 +1384,10 @@ function sendRoundState(r) {
     type: "round_state",
     round: r.questionIndex,
     answers: { ...r.race.answers },
+    timedOut: {
+      host: Boolean(r.roundTimedOut?.host),
+      guest: Boolean(r.roundTimedOut?.guest),
+    },
     deadlineAt: r.questionDeadlineAt,
     graceEndsAt: r.graceEndsAt,
     graceRemainingMs: r.graceEndsAt === null
@@ -1408,12 +1411,51 @@ function sendTimeoutResult(r, role, questionIndex) {
   });
 }
 
+function showFinalScoreAndEnd(r, correctAnswers, timedOutAnswers) {
+  if (r.practice) {
+    void endMatch(r);
+    return;
+  }
+  clearTimeout(r.questionTimer);
+  clearTimeout(r.graceTimer);
+  clearTimeout(r.botTimer);
+  clearTimeout(r.ghostTimer);
+  clearTimeout(r.breakTimer);
+  r.questionTimer = null;
+  r.graceTimer = null;
+  r.botTimer = null;
+  r.ghostTimer = null;
+  r.graceEndsAt = null;
+  r.phase = "final_break";
+  both(r, {
+    type: "round_break",
+    nextQuestion: r.total,
+    total: r.total,
+    scores: { ...r.race.scores },
+    correctAnswers,
+    timedOutAnswers,
+    durationMs: FINAL_SCORE_BREAK_MS,
+    tiebreaker: r.tiebreakerActive,
+    practice: false,
+    final: true,
+  });
+  r.breakTimer = setTimeout(() => {
+    if (rooms.get(r.code) !== r || r.phase !== "final_break") return;
+    r.breakTimer = null;
+    void endMatch(r);
+  }, FINAL_SCORE_BREAK_MS);
+}
+
 function resolveQuestion(r, questionIndex) {
   if (rooms.get(r.code) !== r || r.phase !== "q" ||
       r.questionIndex !== questionIndex || !questionResolved(r.race)) return;
   const correctAnswers = {
     host: r.race.answers.host === "correct",
     guest: r.race.answers.guest === "correct",
+  };
+  const timedOutAnswers = {
+    host: Boolean(r.roundTimedOut?.host),
+    guest: Boolean(r.roundTimedOut?.guest),
   };
   clearTimeout(r.questionTimer);
   clearTimeout(r.graceTimer);
@@ -1427,8 +1469,6 @@ function resolveQuestion(r, questionIndex) {
 
   advanceQuestion(r.race, r.total, Date.now() - r.startedAt);
   if (shouldPlayTiebreaker(r.race, r.total, r.tiebreakerItem !== null)) {
-    clearTimeout(r.suddenDeathTimer);
-    r.suddenDeathTimer = null;
     r.items.push(r.tiebreakerItem);
     r.questionHistory.push(createQuestionHistoryEntry(r.tiebreakerItem, entry(r.tiebreakerItem)));
     r.tiebreakerItem = null;
@@ -1438,7 +1478,7 @@ function resolveQuestion(r, questionIndex) {
   }
   sendProgress(r);
   if (raceComplete(r.race, r.total)) {
-    void endMatch(r);
+    showFinalScoreAndEnd(r, correctAnswers, timedOutAnswers);
     return;
   }
   r.phase = "break";
@@ -1449,6 +1489,7 @@ function resolveQuestion(r, questionIndex) {
     total: r.total,
     scores: { ...r.race.scores },
     correctAnswers,
+    timedOutAnswers,
     durationMs: breakDurationMs,
     tiebreaker: r.tiebreakerActive,
     practice: Boolean(r.practice),
@@ -1464,6 +1505,7 @@ function lockPendingPlayers(r, questionIndex) {
   for (const role of ["host", "guest"]) {
     if (r.race.answers[role] !== null) continue;
     if (lockAnswer(r.race, role, r.total, Date.now() - r.startedAt)) {
+      if (r.roundTimedOut) r.roundTimedOut[role] = true;
       sendTimeoutResult(r, role, questionIndex);
     }
   }
@@ -1487,27 +1529,12 @@ function startGracePeriod(r, questionIndex) {
   }, effectiveGraceMs);
 }
 
-function startSuddenDeath(r, finishedRole) {
-  const remainingRole = other(finishedRole);
-  if (r.race.progress[remainingRole] >= r.total || r.suddenDeathTimer) return;
-  r.suddenDeathTimer = setTimeout(() => {
-    if (rooms.get(r.code) !== r || r.phase === "done") return;
-    if (raceComplete(r.race, r.total)) {
-      void endMatch(r);
-      return;
-    }
-    for (const role of ["host", "guest"]) {
-      send(r.players[role].ws, {
-        type: "sudden_death",
-        durationMs: SUDDEN_DEATH_MS,
-        remainingRole,
-      });
-    }
-    r.suddenDeathTimer = setTimeout(() => {
-      if (rooms.get(r.code) !== r || r.phase === "done") return;
-      if (!raceComplete(r.race, r.total)) void endMatch(r);
-    }, SUDDEN_DEATH_MS);
-  }, SUDDEN_DEATH_START_DELAY_MS);
+function parsePracticeTimer(raw) {
+  if (raw === "none") return "none";
+  if (raw === "standard" || raw === undefined || raw === null || raw === "") return "standard";
+  const seconds = Number(raw);
+  if (Number.isInteger(seconds) && seconds >= 10 && seconds <= 600) return seconds;
+  return "standard";
 }
 
 function sendQuestion(r) {
@@ -1515,21 +1542,29 @@ function sendQuestion(r) {
   if (round >= r.total || r.race.progress.guest !== round) return;
   r.phase = "q";
   const it = r.items[round], b = entry(it), t = it.t;
-  const durationMs = getQuestionTimeLimit(b.diff);
+  const untimed = Boolean(r.practice && r.practiceTimer === "none");
+  const durationMs = untimed
+    ? null
+    : (r.practice && Number.isFinite(r.practiceTimer) ? r.practiceTimer * 1000 : getQuestionTimeLimit(b.diff));
   r.questionIndex = round;
   r.questionStartedAt = Date.now();
-  r.questionDeadlineAt = Date.now() + durationMs;
+  r.questionDeadlineAt = untimed ? null : Date.now() + durationMs;
   r.graceEndsAt = null;
-  r.questionTimer = setTimeout(() => {
-    if (rooms.get(r.code) !== r || r.phase !== "q" || r.questionIndex !== round) return;
-    lockPendingPlayers(r, round);
-    resolveQuestion(r, round);
-  }, durationMs);
+  r.roundTimedOut = { host: false, guest: false };
+  if (!untimed) {
+    r.questionTimer = setTimeout(() => {
+      if (rooms.get(r.code) !== r || r.phase !== "q" || r.questionIndex !== round) return;
+      lockPendingPlayers(r, round);
+      resolveQuestion(r, round);
+    }, durationMs);
+  }
   const questionMessage = JSON.stringify({
     type: "question", round, total: r.total, t, text: b.q, mode: r.mode,
-    subject: bank.units[r.units], difficulty: bank.difficulties[b.diff],
+    subject: bank.units[r.units], unitKey: r.units, topic: it.topic || b.topic || null,
+    difficulty: bank.difficulties[b.diff],
+    untimed,
     durationMs, deadlineAt: r.questionDeadlineAt,
-    remainingMs: Math.max(0, r.questionDeadlineAt - Date.now()),
+    remainingMs: untimed ? null : Math.max(0, r.questionDeadlineAt - Date.now()),
     tiebreaker: r.tiebreakerActive && round === r.baseTotal,
     ...(t === "m" ? { choices: b.choices } : { unit: b.unitLabel }),
   });
@@ -1562,7 +1597,6 @@ async function endMatch(r) {
   clearTimeout(r.botTimer);
   clearTimeout(r.questionTimer);
   clearTimeout(r.graceTimer);
-  clearTimeout(r.suddenDeathTimer);
   clearTimeout(r.ghostTimer);
   clearTimeout(r.breakTimer);
   let historySaved = true;
@@ -1595,7 +1629,7 @@ async function endMatch(r) {
     rematchAllowed: !r.ghost,
   };
   const rematch = result.rematchAllowed
-    ? { units: r.units, mode: r.mode, players: r.players, bot: r.bot, botDifficulty: r.botDifficulty, practice: r.practice, accepted: new Set() }
+    ? { units: r.units, mode: r.mode, players: r.players, bot: r.bot, botDifficulty: r.botDifficulty, botProfile: r.botProfile, practice: r.practice, practiceTimer: r.practiceTimer, accepted: new Set() }
     : null;
   for (const role of ["host", "guest"]) {
     if (r.players[role].ws) r.players[role].ws.rematch = rematch;
@@ -1687,7 +1721,7 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
       questionIndex !== r.questionIndex || questionIndex !== r.race.progress[role] ||
       r.race.answers[role] !== null) return;
   const activeDeadline = r.graceEndsAt ?? r.questionDeadlineAt;
-  if (Date.now() >= activeDeadline) {
+  if (activeDeadline !== null && Date.now() >= activeDeadline) {
     lockPendingPlayers(r, questionIndex);
     resolveQuestion(r, questionIndex);
     return;
@@ -1741,7 +1775,16 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
   }
   const tiebreakerRound = r.tiebreakerActive && questionIndex === r.baseTotal;
   if (tiebreakerRound && ok) {
-    void endMatch(r);
+    const correctAnswers = {
+      host: r.race.answers.host === "correct",
+      guest: r.race.answers.guest === "correct",
+    };
+    const timedOutAnswers = {
+      host: Boolean(r.roundTimedOut?.host),
+      guest: Boolean(r.roundTimedOut?.guest),
+    };
+    sendProgress(r);
+    showFinalScoreAndEnd(r, correctAnswers, timedOutAnswers);
     return;
   }
   if (ok && !tiebreakerRound && !questionResolved(r.race) && r.graceEndsAt === null) {
@@ -1754,9 +1797,29 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
     return;
   }
   if (r.bot && role === "host" && r.race.answers.guest === null) {
+    const effectiveDeadline = r.graceEndsAt !== null
+      ? Math.min(r.graceEndsAt, r.questionDeadlineAt || r.graceEndsAt)
+      : r.questionDeadlineAt;
+    const botWouldTimeOut = Boolean(
+      effectiveDeadline && r.botAnswerDueAt && r.botAnswerDueAt > effectiveDeadline,
+    );
     const remainingMs = Math.max(0, (r.botAnswerDueAt || 0) - Date.now());
     const followupMs = randInt(700, 1300);
-    if (remainingMs > followupMs) scheduleBotAnswer(r, "guest", followupMs);
+    if (botWouldTimeOut) {
+      clearTimeout(r.botTimer);
+      const timeoutDelay = Math.min(followupMs, Math.max(0, effectiveDeadline - Date.now()));
+      r.botTimer = setTimeout(() => {
+        if (rooms.get(r.code) !== r || r.phase !== "q" ||
+            r.race.progress.guest !== questionIndex || r.race.answers.guest !== null) return;
+        if (lockAnswer(r.race, "guest", r.total, Date.now() - r.startedAt)) {
+          if (r.roundTimedOut) r.roundTimedOut.guest = true;
+          sendRoundState(r);
+          if (questionResolved(r.race)) resolveQuestion(r, questionIndex);
+        }
+      }, timeoutDelay);
+    } else if (remainingMs > followupMs) {
+      scheduleBotAnswer(r, "guest", followupMs);
+    }
   }
   if (r.ghost && role === "host" && r.race.answers.guest === null) {
     const ghostQuestion = r.players.guest.ghostQuestions[questionIndex];
@@ -1786,6 +1849,89 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
 function onCheatViolation(r, role, questionIndex, reason) {
   if (reason !== "paste" && reason !== "window_hidden") return;
   onAnswer(r, role, questionIndex, null, true);
+}
+
+const CHAT_MAX_LENGTH = 160;
+const CHAT_COOLDOWN_MS = 400;
+const BOT_CHAT_REPLIES = [
+  "gg!",
+  "Check your units.",
+  "F = ma, never forget.",
+  "Good luck keeping up.",
+  "Nice solve.",
+  "Mind the sign on g.",
+];
+
+function sanitizeChatText(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, CHAT_MAX_LENGTH);
+}
+
+function onChat(ws, rawText) {
+  const now = Date.now();
+  if (ws.lastChatAt && now - ws.lastChatAt < CHAT_COOLDOWN_MS) return;
+  const text = sanitizeChatText(rawText);
+  if (!text) return;
+  ws.lastChatAt = now;
+
+  if (ws.room) {
+    const r = ws.room;
+    if (r.practice || !r.players[ws.role]) return;
+    both(r, {
+      type: "chat",
+      senderRole: ws.role,
+      name: r.players[ws.role].name,
+      text,
+      timestamp: now,
+    });
+    if (r.bot && ws.role === "host" && (!r.lastBotChatAt || now - r.lastBotChatAt >= 4000) && Math.random() < 0.75) {
+      r.lastBotChatAt = now;
+      const botName = r.players.guest.name;
+      setTimeout(() => {
+        if (rooms.get(r.code) !== r || r.phase === "done") return;
+        send(r.players.host.ws, {
+          type: "chat",
+          senderRole: "guest",
+          name: botName,
+          text: randChoice(BOT_CHAT_REPLIES),
+          timestamp: Date.now(),
+        });
+      }, randInt(700, 1300));
+    }
+    return;
+  }
+
+  const rematch = ws.rematch;
+  if (!rematch || rematch.practice) return;
+  const senderRole = ws === rematch.players.host.ws
+    ? "host"
+    : ws === rematch.players.guest.ws
+      ? "guest"
+      : null;
+  if (!senderRole) return;
+  const message = {
+    type: "chat",
+    senderRole,
+    name: rematch.players[senderRole].name,
+    text,
+    timestamp: now,
+  };
+  for (const player of [rematch.players.host.ws, rematch.players.guest.ws]) {
+    if (player && player.rematch === rematch) send(player, message);
+  }
+  if (rematch.bot && senderRole === "host" && (!rematch.lastBotChatAt || now - rematch.lastBotChatAt >= 4000)) {
+    rematch.lastBotChatAt = now;
+    const botName = rematch.players.guest.name;
+    setTimeout(() => {
+      if (ws.rematch !== rematch) return;
+      send(ws, {
+        type: "chat",
+        senderRole: "guest",
+        name: botName,
+        text: "gg, run it back!",
+        timestamp: Date.now(),
+      });
+    }, 800);
+  }
 }
 
 function onLaugh(r, role) {
@@ -1822,11 +1968,11 @@ function makeRoom(units, mode, host, guest = null, replayItems = null, replayTie
     baseTotal: items.length,
     tiebreakerItem,
     tiebreakerActive: false,
-    bot: Boolean(guest && guest.isBot), botDifficulty: guest && guest.difficulty,
+    bot: Boolean(guest && guest.isBot), botDifficulty: guest && guest.difficulty, botProfile: guest && guest.botProfile || null,
     ghost: Boolean(guest && guest.isGhost),
     practice: Boolean(guest && guest.isPractice),
+    practiceTimer: guest && guest.isPractice ? parsePracticeTimer(guest.practiceTimer) : "standard",
     race: createRaceState(),
-    suddenDeathTimer: null,
     questionTimer: null,
     graceTimer: null,
     breakTimer: null,
@@ -1925,7 +2071,7 @@ async function startMatch(r) {
     sendQuestion(r);
     return;
   }
-  const bot = r.bot ? { difficulty: r.botDifficulty, label: BOT_DIFFICULTIES[r.botDifficulty].label } : null;
+  const bot = r.bot ? { difficulty: r.botDifficulty, label: (r.botProfile || BOT_DIFFICULTIES[r.botDifficulty]).label } : null;
   const ghost = r.ghost ? { source: r.ghostSource } : null;
   r.phase = "countdown";
   send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, avatarFrames, avatarBadges, playerCosmetics, bot, ghost, focusTopics: r.focusTopics, remainingMs: MATCH_COUNTDOWN_MS });
@@ -2033,11 +2179,11 @@ async function initializeSocket(ws, req) {
           clearRematch(ws);
           return send(ws, { type: "rematch_unavailable" });
         }
-        const { units, players } = rematch;
+        const { units, players, practiceTimer } = rematch;
         ws.rematch = null;
         const next = makeRoom(units, "casual",
           { ws, name: players.host.name, accountId: players.host.accountId },
-          { ws: null, name: "Solo Practice", accountId: null, isPractice: true });
+          { ws: null, name: "Solo Practice", accountId: null, isPractice: true, practiceTimer });
         startMatchSafely(next);
         return;
       }
@@ -2046,11 +2192,15 @@ async function initializeSocket(ws, req) {
           clearRematch(ws);
           return send(ws, { type: "rematch_unavailable" });
         }
-        const { units, mode, players, botDifficulty } = rematch;
+        const { units, mode, players, botDifficulty, botProfile } = rematch;
         ws.rematch = null;
+        if (botDifficulty === "tailored") {
+          void startTailoredBotMatch(ws, units);
+          return;
+        }
         const next = makeRoom(units, mode,
           { ws, name: players.host.name, accountId: players.host.accountId },
-          { ws: null, name: players.guest.name, accountId: null, isBot: true, difficulty: botDifficulty });
+          { ws: null, name: players.guest.name, accountId: null, isBot: true, difficulty: botDifficulty, botProfile });
         startMatchSafely(next);
         return;
       }
@@ -2107,9 +2257,10 @@ async function initializeSocket(ws, req) {
       const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
       const unit = chooseSubject(units);
+      const practiceTimer = parsePracticeTimer(m.timer);
       const r = makeRoom(unit, "casual",
         { ws, name: ws.account.username, accountId: ws.account.id },
-        { ws: null, name: "Solo Practice", accountId: null, isPractice: true });
+        { ws: null, name: "Solo Practice", accountId: null, isPractice: true, practiceTimer });
       startMatchSafely(r);
       return;
     }
@@ -2119,6 +2270,10 @@ async function initializeSocket(ws, req) {
       if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before starting a bot match." });
       const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
+      if (m.difficulty === "tailored") {
+        void startTailoredBotMatch(ws, units);
+        return;
+      }
       const requestedDiff = m.difficulty === "medium" ? "hard" : m.difficulty;
       const difficulty = BOT_DIFFICULTIES[requestedDiff] ? requestedDiff : null;
       if (!difficulty) return send(ws, { type: "error", message: "Choose a bot difficulty." });
@@ -2168,6 +2323,7 @@ async function initializeSocket(ws, req) {
     else if (m.type === "answer" && ws.room) onAnswer(ws.room, ws.role, m.questionIndex, m.value);
     else if (m.type === "cheat_violation" && ws.room) onCheatViolation(ws.room, ws.role, m.questionIndex, m.reason);
     else if (m.type === "laugh" && ws.room) onLaugh(ws.room, ws.role);
+    else if (m.type === "chat" && (ws.room || ws.rematch)) onChat(ws, m.text);
   });
 
   ws.on("close", () => {
@@ -2176,16 +2332,40 @@ async function initializeSocket(ws, req) {
     broadcastPresence();
     const r = ws.room;
     if (!r) return;
+    if (r.phase === "final_break") {
+      clearTimeout(r.breakTimer);
+      r.breakTimer = null;
+      void endMatch(r);
+      return;
+    }
     clearTimeout(r.timer);
     clearTimeout(r.botTimer);
     clearTimeout(r.questionTimer);
     clearTimeout(r.graceTimer);
-    clearTimeout(r.suddenDeathTimer);
     clearTimeout(r.breakTimer);
     rooms.delete(r.code);
     const o = r.players[other(ws.role)];
     if (o && o.ws) { send(o.ws, { type: "left" }); o.ws.room = null; }
   });
+}
+
+async function startTailoredBotMatch(ws, units) {
+  if (!ws.account || ws.room || ws.queued) return;
+  try {
+    const db = await readAccounts();
+    const user = db.users[ws.account.id];
+    const botProfile = createPersonalizedBotDifficulty(user?.history || []);
+    if (ws.room || ws.queued || ws.readyState !== 1) return;
+    const unit = chooseSubject(units);
+    const botName = `study1v1 Bot (${botProfile.label})`;
+    const r = makeRoom(unit, "casual",
+      { ws, name: ws.account.username, accountId: ws.account.id },
+      { ws: null, name: botName, accountId: null, isBot: true, difficulty: "tailored", botProfile });
+    startMatchSafely(r);
+  } catch (error) {
+    console.error("Failed to start tailored bot match:", error);
+    send(ws, { type: "error", message: "Could not start tailored bot match." });
+  }
 }
 
 async function startGhostMatch(ws, message) {

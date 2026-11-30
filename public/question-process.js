@@ -1,4 +1,200 @@
-// Concise, uncluttered step-by-step physics process generator for answer review.
+// Concise, uncluttered step-by-step physics process generator & sub-unit formula sheets.
+
+export const SUBUNIT_FORMULAS = {
+  "K-motion": {
+    label: "1D Motion & Graphs",
+    constants: "slope(x–t) = v · area(v–t) = Δx",
+    formulas: ["v = v₀ + at", "Δx = v₀t + ½at²", "v² = v₀² + 2aΔx", "Δx = ½(v₀ + v)t", "v_avg = Δx / Δt", "a_avg = Δv / Δt"],
+  },
+  "K-freefall": {
+    label: "Free Fall & Vertical Motion",
+    constants: "g ≈ 10 m/s² (downward)",
+    formulas: ["v = v₀ − gt", "Δy = v₀t − ½gt²", "v² = v₀² − 2gΔy", "Δy = ½(v₀ + v)t"],
+  },
+  "K-projectile": {
+    label: "Projectile Motion",
+    constants: "g ≈ 10 m/s² · a_x = 0",
+    formulas: ["v₀x = v₀ cos θ · v₀y = v₀ sin θ", "x = v₀x t", "v_y = v₀y − gt", "Δy = v₀y t − ½gt²", "v_y² = v₀y² − 2gΔy", "Δy = ½(v₀y + v_y)t"],
+  },
+  "K-relative": {
+    label: "Relative Motion & Vectors",
+    constants: "Resolve into x and y components",
+    formulas: ["v_AC = v_AB + v_BC", "v = √(v_x² + v_y²)", "tan θ = v_y / v_x", "v_avg = Δr / Δt", "a_avg = Δv / Δt"],
+  },
+  "F-newton": {
+    label: "Newton's Laws & Forces",
+    constants: "g ≈ 10 m/s²",
+    formulas: ["ΣF = ma", "F_g = mg", "F_N − mg = ma (vertical)", "F_AB = −F_BA"],
+  },
+  "F-friction": {
+    label: "Friction & Inclines",
+    constants: "g ≈ 10 m/s²",
+    formulas: ["|f_s| ≤ μ_s|F_N|", "f_k = μ_k F_N", "F_∥ = mg sin θ", "F_N = mg cos θ", "|F_s| = k|Δx|"],
+  },
+  "F-systems": {
+    label: "Connected Systems",
+    constants: "g ≈ 10 m/s²",
+    formulas: ["a_sys = ΣF_ext / m_sys", "ΣF_i = m_i a (single block)", "Atwood: a = (m₂ − m₁)g / (m₁ + m₂)"],
+  },
+  "F-gravity": {
+    label: "Gravity & Circular Motion",
+    constants: "G = 6.67×10⁻¹¹ N·m²/kg²",
+    formulas: ["F_g = G m₁m₂ / r²", "g = GM / r²", "a_c = v² / r", "ΣF_c = mv² / r"],
+  },
+  "E-work": {
+    label: "Work & Power",
+    constants: "g ≈ 10 m/s²",
+    formulas: ["W = F∥d = Fd cos θ", "W_net = ΔK", "P = W / Δt = ΔE / Δt", "P = Fv cos θ"],
+  },
+  "E-kinetic": {
+    label: "Kinetic Energy",
+    constants: "1 J = 1 kg·m²/s²",
+    formulas: ["K = ½mv²", "W_net = ΔK = K_f − K_i", "v = √(2K / m)"],
+  },
+  "E-potential": {
+    label: "Potential & Spring Energy",
+    constants: "g ≈ 10 m/s²",
+    formulas: ["ΔU_g = mgΔy", "U_s = ½k(Δx)²", "F_s = k|Δx|"],
+  },
+  "E-conservation": {
+    label: "Energy Conservation & Losses",
+    constants: "g ≈ 10 m/s²",
+    formulas: ["K_i + U_i + W_nc = K_f + U_f", "K = ½mv²", "U_g = mgy", "U_s = ½kx²", "W_f = −f_k d"],
+  },
+  "P-impulse": {
+    label: "Impulse & Force",
+    constants: "Area under F–t graph = J",
+    formulas: ["p = mv", "J = F_avg Δt = Δp", "Δp = m(v_f − v_i)"],
+  },
+  "P-conservation": {
+    label: "Conservation & Recoil",
+    constants: "Keep signs for direction",
+    formulas: ["Σp_i = Σp_f", "m₁v₁i + m₂v₂i = m₁v₁f + m₂v₂f", "Recoil: m₁v₁ + m₂v₂ = 0"],
+  },
+  "P-collisions": {
+    label: "Collisions",
+    constants: "Inelastic: sticks · Elastic: K conserved",
+    formulas: ["Σp_i = Σp_f", "Inelastic: v_f = (m₁v₁ + m₂v₂) / (m₁ + m₂)", "Elastic: ΣK_i = ΣK_f", "ΔK = K_f − K_i"],
+  },
+  "P-center": {
+    label: "Center of Mass",
+    constants: "Weighted by mass",
+    formulas: ["x_cm = Σ(mᵢxᵢ) / Σmᵢ", "v_cm = Σ(mᵢvᵢ) / Σmᵢ", "a_cm = ΣF_ext / m_total"],
+  },
+  "R-circular": {
+    label: "Circular Motion",
+    constants: "g ≈ 10 m/s²",
+    formulas: ["a_c = v² / r = ω²r", "ΣF_c = mv² / r", "v = 2πr / T = ωr", "Flat curve: v_max = √(μ_s g r)"],
+  },
+  "R-angular": {
+    label: "Angular Motion & Torque",
+    constants: "1 rev = 2π rad",
+    formulas: ["ω = ω₀ + αt", "Δθ = ω₀t + ½αt²", "ω² = ω₀² + 2αΔθ", "τ = r⊥F = rF sin θ", "α = Στ / I"],
+  },
+  "R-inertia": {
+    label: "Moment of Inertia",
+    constants: "Disk: ½MR² · Hoop: MR² · Rod(end): ⅓ML²",
+    formulas: ["I = Σmᵢrᵢ²", "Στ = Iα", "L = Iω", "I₁ω₁ = I₂ω₂", "ΔL = τΔt"],
+  },
+  "R-rolling": {
+    label: "Rolling & Rotational Energy",
+    constants: "No slip: v = ωr · a = αr",
+    formulas: ["K_rot = ½Iω²", "K_total = ½mv² + ½Iω²", "L = Iω", "v = ωr"],
+  },
+  "O-period": {
+    label: "Period & Frequency",
+    constants: "1 Hz = 1 cycle/s",
+    formulas: ["T = 1 / f", "f = cycles / time", "ω = 2πf = 2π / T"],
+  },
+  "O-spring": {
+    label: "Spring Oscillations",
+    constants: "Independent of amplitude & g",
+    formulas: ["T_s = 2π√(m / k)", "f = (1 / 2π)√(k / m)", "ω = √(k / m)", "|F_s| = k|Δx|"],
+  },
+  "O-kinematics": {
+    label: "SHM Motion & Energy",
+    constants: "E_total = ½kA² = ½mv_max²",
+    formulas: ["x = A cos(ωt)", "v_max = Aω", "a_max = Aω²", "½kA² = ½mv² + ½kx²"],
+  },
+  "O-pendulum": {
+    label: "Pendulums",
+    constants: "g ≈ 10 m/s² · independent of mass",
+    formulas: ["T_p = 2π√(ℓ / g)", "f = 1 / T", "Physical: T = 2π√(I / mgd)"],
+  },
+  "C-ohms": {
+    label: "Ohm's Law & Resistance",
+    constants: "R = ρL / A",
+    formulas: ["V = IR", "I = V / R", "R = V / I", "R = ρL / A"],
+  },
+  "C-networks": {
+    label: "Series & Parallel Networks",
+    constants: "Series: same I · Parallel: same V",
+    formulas: ["R_s = R₁ + R₂ + …", "1/R_p = 1/R₁ + 1/R₂ + …", "V = IR", "V_out = V_in · R₂ / (R₁ + R₂)"],
+  },
+  "C-power": {
+    label: "Electrical Power & Energy",
+    constants: "1 kWh = 3.6×10⁶ J",
+    formulas: ["P = IV", "P = I²R", "P = V² / R", "E = PΔt"],
+  },
+  "C-capacitors": {
+    label: "Batteries & Capacitors",
+    constants: "τ = RC",
+    formulas: ["V_term = ε − Ir", "Q = CV", "U_C = ½CV² = ½QV", "q(t) = Q(1 − e^(−t/RC))"],
+  },
+  "W-wave": {
+    label: "Wave Properties & Sound",
+    constants: "v_sound ≈ 340 m/s in air",
+    formulas: ["v = fλ", "T = 1 / f", "f_beat = |f₁ − f₂|"],
+  },
+  "W-standing": {
+    label: "Standing Waves",
+    constants: "v = √(F_T / μ) on a string",
+    formulas: ["String / open pipe: f_n = nv / (2L)", "Closed pipe: f_n = nv / (4L) (odd n)", "λ_n = 2L / n"],
+  },
+  "W-static": {
+    label: "Fluid Pressure & Buoyancy",
+    constants: "ρ_water = 1000 kg/m³ · g ≈ 10 m/s²",
+    formulas: ["ρ = m / V", "P = F / A", "P = P₀ + ρgh", "F_b = ρ_fluid V_sub g", "F₁ / A₁ = F₂ / A₂"],
+  },
+  "W-flow": {
+    label: "Fluid Flow",
+    constants: "ρ_water = 1000 kg/m³",
+    formulas: ["A₁v₁ = A₂v₂", "P₁ + ρgy₁ + ½ρv₁² = P₂ + ρgy₂ + ½ρv₂²"],
+  },
+  "S-coulomb": {
+    label: "Coulomb's Law",
+    constants: "k = 8.99×10⁹ N·m²/C²",
+    formulas: ["F = k|q₁q₂| / r²", "F ∝ 1 / r²"],
+  },
+  "S-field": {
+    label: "Electric Fields",
+    constants: "k = 8.99×10⁹ N·m²/C²",
+    formulas: ["E = k|q| / r²", "F = qE", "a = qE / m"],
+  },
+  "S-charge": {
+    label: "Conductors & Charge Sharing",
+    constants: "Identical spheres split total charge equally",
+    formulas: ["q_each = (q₁ + q₂) / 2", "F = k|q₁q₂| / r²"],
+  },
+  "S-superposition": {
+    label: "Electric-Force Superposition",
+    constants: "k = 8.99×10⁹ N·m²/C²",
+    formulas: ["E_net = ΣEᵢ (vector sum)", "F_net = ΣFᵢ (vector sum)", "Null point: |q₁|/r₁² = |q₂|/r₂²"],
+  },
+};
+
+export function getFormulasForQuestion(topic, unitKey) {
+  if (topic && SUBUNIT_FORMULAS[topic]) return SUBUNIT_FORMULAS[topic];
+  if (unitKey) {
+    const match = Object.entries(SUBUNIT_FORMULAS).find(([key]) => key.startsWith(`${unitKey}-`));
+    if (match) return match[1];
+  }
+  return {
+    label: "Kinematics Reference",
+    constants: "g ≈ 10 m/s²",
+    formulas: ["v = v₀ + at", "Δx = v₀t + ½at²", "v² = v₀² + 2aΔx", "Δx = ½(v₀ + v)t"],
+  };
+}
 
 function formatAnswerValue(question) {
   if (question.t === "m") {
