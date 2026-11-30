@@ -1,6 +1,7 @@
 "use strict";
 
 const DIFFICULTIES = new Set(["e", "h", "a"]);
+const RECENT_GHOST_MATCH_LIMIT = 5;
 
 function isReplayableQuestion(question) {
   if (!question || typeof question.prompt !== "string" || !question.prompt.trim() ||
@@ -20,6 +21,13 @@ function isReplayableQuestion(question) {
     Number.isFinite(question.tolerance) && question.tolerance >= 0;
 }
 
+function isCorrectReplayAnswer(question) {
+  if (question.playerAnswer === null) return false;
+  if (question.t === "m") return question.playerAnswer === question.correctAnswer;
+  return Math.abs(question.playerAnswer - question.correctAnswer) <=
+    question.tolerance * Math.abs(question.correctAnswer);
+}
+
 function replayableMatches(history) {
   return (Array.isArray(history) ? history : []).filter(match =>
     Array.isArray(match?.questions) && [5, 6].includes(match.questions.length) &&
@@ -27,10 +35,12 @@ function replayableMatches(history) {
 }
 
 function selectGhostMatch(history, random = Math.random) {
-  const matches = replayableMatches(history);
-  if (!matches.length) return null;
-  const selection = Math.floor(random() * matches.length);
-  const match = matches[Math.min(Math.max(selection, 0), matches.length - 1)];
+  const recent = replayableMatches(history).slice(0, RECENT_GHOST_MATCH_LIMIT);
+  if (!recent.length) return null;
+  const active = recent.filter(match => match.questions.some(isCorrectReplayAnswer));
+  const pool = active.length ? active : recent;
+  const selection = Math.floor(random() * pool.length);
+  const match = pool[Math.min(Math.max(selection, 0), pool.length - 1)];
   return {
     match,
     questions: match.questions.map(question => ({
@@ -49,4 +59,9 @@ function ghostAnswerDelay(question, durationMs, fallbackDelayMs) {
   return Math.min(Math.max(0, fallbackDelayMs), Math.max(0, durationMs - 1));
 }
 
-module.exports = { ghostAnswerDelay, replayableMatches, selectGhostMatch };
+module.exports = {
+  RECENT_GHOST_MATCH_LIMIT,
+  ghostAnswerDelay,
+  replayableMatches,
+  selectGhostMatch,
+};

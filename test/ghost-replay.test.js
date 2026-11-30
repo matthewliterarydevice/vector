@@ -16,15 +16,20 @@ function question(index, overrides = {}) {
   };
 }
 
-test("ghost selection chooses one complete replayable match at random", () => {
-  const older = { questions: Array.from({ length: 5 }, (_, index) => question(index)) };
-  const newer = { questions: Array.from({ length: 5 }, (_, index) => question(index + 5)) };
-  const tiebreaker = { questions: Array.from({ length: 6 }, (_, index) => question(index + 10)) };
-  const invalid = { questions: [question(10)] };
+test("ghost selection chooses randomly from the 5 most recent replayable matches and skips 0-score matches when better recent ones exist", () => {
+  const recent = Array.from({ length: 7 }, (_, idx) => ({
+    id: idx,
+    questions: Array.from({ length: 5 }, (_, q) =>
+      question(idx * 5 + q, { playerAnswer: idx === 1 ? 0 : 1 })),
+  }));
+  const invalid = { questions: [question(99)] };
   const legacyAp = { questions: Array.from({ length: 5 }, (_, index) => question(index, { difficulty: "a" })) };
 
-  assert.deepEqual(replayableMatches([older, invalid, newer, tiebreaker, legacyAp]), [older, newer, tiebreaker, legacyAp]);
-  assert.equal(selectGhostMatch([older, invalid, newer, tiebreaker], () => 0.75).match, tiebreaker);
+  assert.equal(replayableMatches([recent[0], invalid, recent[1], legacyAp]).length, 3);
+  // Only the 5 most recent (indices 0..4) are eligible, and 0-score index 1 is skipped -> pool is [0, 2, 3, 4]
+  assert.equal(selectGhostMatch([recent[0], invalid, ...recent.slice(1)], () => 0).match, recent[0]);
+  assert.equal(selectGhostMatch([recent[0], invalid, ...recent.slice(1)], () => 0.25).match, recent[2]);
+  assert.equal(selectGhostMatch([recent[0], invalid, ...recent.slice(1)], () => 0.99).match, recent[4]);
   assert.ok(selectGhostMatch([legacyAp], () => 0).questions.every(item => item.difficulty === "h"));
 });
 
