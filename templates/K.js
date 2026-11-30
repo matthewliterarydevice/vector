@@ -153,6 +153,96 @@ module.exports = [
     text: p => `A car starts from rest and accelerates uniformly at ${n(p.a1)} m/s² for ${p.t1} s. The driver then brakes with a constant deceleration of ${n(p.a2)} m/s² until the car stops. What total distance does the car travel?`,
     answer: p => 0.5 * p.a1 * p.t1 ** 2 + (p.a1 * p.t1) ** 2 / (2 * p.a2) },
 
+  // ------------------------------------------------------------------ average vectors during a turn
+  { type: "frq", id: "K-average-velocity-turn", unit: "K", diff: "h", label: "m/s", tol: 0.03,
+    gen: r => ({
+      vehicle: r.pick(["cyclist", "car", "skateboarder"]),
+      radius: r.pick([12, 16, 20]),
+      angle: r.pick([60, 90, 120]),
+      t: r.pick([2, 4, 5]),
+    }),
+    example: { vehicle: "cyclist", radius: 12, angle: 60, t: 4 },
+    text: p => `A ${p.vehicle} follows a circular path of radius ${p.radius} m and turns through ${p.angle}° in ${p.t} s. What is the magnitude of its average velocity vector during that interval?`,
+    answer: p => 2 * p.radius * Math.sin(p.angle * Math.PI / 360) / p.t },
+
+  { type: "frq", id: "K-average-acceleration-turn", unit: "K", diff: "h", label: "m/s²", tol: 0.03,
+    gen: r => ({
+      vehicle: r.pick(["cyclist", "car", "skateboarder"]),
+      speed: r.pick([4, 6, 8, 10]),
+      angle: r.pick([60, 90, 120]),
+      t: r.pick([2, 4, 5]),
+    }),
+    example: { vehicle: "cyclist", speed: 6, angle: 60, t: 2 },
+    text: p => `A ${p.vehicle} moves at a constant ${p.speed} m/s while turning through ${p.angle}° in ${p.t} s. What is the magnitude of its average acceleration during the turn?`,
+    answer: p => 2 * p.speed * Math.sin(p.angle * Math.PI / 360) / p.t },
+
+  { type: "frq", id: "K-average-velocity-right-angle-turn", unit: "K", diff: "h", label: "m/s", tol: 0.03,
+    gen: r => ({
+      vehicle: r.pick(["cyclist", "runner", "skateboarder"]),
+      east: r.pick([30, 40, 60, 80]),
+      north: r.pick([30, 40, 60, 80]),
+      t: r.pick([5, 10, 20]),
+    }),
+    example: { vehicle: "cyclist", east: 30, north: 40, t: 10 },
+    text: p => `A ${p.vehicle} rides ${p.east} m east, then turns north and rides ${p.north} m. The entire trip takes ${p.t} s. What is the magnitude of the average velocity for the trip?`,
+    answer: p => Math.hypot(p.east, p.north) / p.t },
+
+  { type: "frq", id: "K-average-acceleration-changing-speed-turn", unit: "K", diff: "h", label: "m/s²", tol: 0.03,
+    gen: r => ({
+      vehicle: r.pick(["cyclist", "car", "skateboarder"]),
+      initialSpeed: r.pick([3, 5, 8]),
+      finalSpeed: r.pick([4, 7, 10]),
+      angle: r.pick([60, 90, 120]),
+      t: r.pick([2, 4, 5]),
+    }),
+    example: { vehicle: "cyclist", initialSpeed: 3, finalSpeed: 4, angle: 90, t: 5 },
+    text: p => `A ${p.vehicle} changes direction by ${p.angle}° while turning. Its speed changes from ${p.initialSpeed} m/s to ${p.finalSpeed} m/s over ${p.t} s. What is the magnitude of its average acceleration?`,
+    answer: p => Math.sqrt(
+      p.initialSpeed ** 2 + p.finalSpeed ** 2
+      - 2 * p.initialSpeed * p.finalSpeed * Math.cos(p.angle * Math.PI / 180),
+    ) / p.t },
+
+  { type: "frq", id: "K-average-velocity-u-turn", unit: "K", diff: "h", label: "m/s", tol: 0.03,
+    gen: r => ({
+      vehicle: r.pick(["cyclist", "car", "skateboarder"]),
+      radius: r.pick([20, 30, 40, 50]),
+      t: r.pick([5, 10, 20]),
+    }),
+    example: { vehicle: "car", radius: 40, t: 10 },
+    text: p => `A ${p.vehicle} completes a semicircular U-turn with radius ${p.radius} m in ${p.t} s. What is the magnitude of its average velocity during the turn?`,
+    answer: p => 2 * p.radius / p.t },
+
+  { type: "frq", id: "K-average-velocity-right-angle-direction", unit: "K", diff: "h", label: "°", tol: 0.03,
+    gen: r => ({
+      traveler: r.pick(["runner", "cyclist", "hiker"]),
+      east: r.pick([30, 40, 60, 80]),
+      north: r.pick([30, 40, 60, 80]),
+    }),
+    example: { traveler: "runner", east: 30, north: 40 },
+    text: p => `A ${p.traveler} travels ${p.east} m east, then ${p.north} m north. In what direction is the average velocity, measured north of east?`,
+    answer: p => Math.atan2(p.north, p.east) * 180 / Math.PI },
+
+  { type: "frq", id: "K-average-acceleration-east-component-turn", unit: "K", diff: "h", label: "m/s²", tol: 0.03,
+    gen: r => ({
+      vehicle: r.pick(["cyclist", "car", "skateboarder"]),
+      initialSpeed: r.pick([4, 6, 8]),
+      finalSpeed: r.pick([3, 5, 7]),
+      t: r.pick([2, 4, 5]),
+    }),
+    example: { vehicle: "car", initialSpeed: 6, finalSpeed: 5, t: 2 },
+    text: p => `A ${p.vehicle}'s velocity changes from ${p.initialSpeed} m/s east to ${p.finalSpeed} m/s north over ${p.t} s. Taking east as positive, what is the east-west component of its average acceleration?`,
+    answer: p => -p.initialSpeed / p.t },
+
+  { type: "frq", id: "K-average-acceleration-turn-direction", unit: "K", diff: "h", label: "°", tol: 0.03,
+    gen: r => ({
+      vehicle: r.pick(["cyclist", "car", "skateboarder"]),
+      speed: r.pick([4, 6, 8, 10]),
+      angle: r.pick([60, 90, 120]),
+    }),
+    example: { vehicle: "cyclist", speed: 6, angle: 90 },
+    text: p => `A ${p.vehicle} maintains a speed of ${p.speed} m/s while turning counterclockwise through ${p.angle}°. What is the direction of its average acceleration, measured counterclockwise from its initial direction of motion?`,
+    answer: p => 90 + p.angle / 2 },
+
   // ------------------------------------------------------------------ river and airplane vector addition
   { type: "frq", id: "K-river-direct-drift", unit: "K", diff: "h", label: "m",
     gen: r => ({ v: r.pick([5, 6, 8, 10]), current: r.pick([1, 1.5, 2, 2.5, 3]), width: r.pick([100, 150, 200, 250]) }),

@@ -6,6 +6,13 @@ function questionKey(item) {
   return `${item.t}:${item.i}`;
 }
 
+function questionFamily(item) {
+  if (item.question?.family) return item.question.family;
+  const templateId = item.question?.template;
+  if (!templateId) return questionKey(item);
+  return templateId.replace(/^alt-/, "").replace(/-rearrange-/g, "-solve-");
+}
+
 function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shuffle }) {
   const variants = { m: mcVariants, f: frqVariants };
 
@@ -83,6 +90,7 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
 
       const selected = [];
       const used = new Set();
+      const usedFamilies = new Set();
       const selectedTopics = new Set();
       function chooseNext(index) {
         if (topicIds.length - selectedTopics.size > slots.length - index) return false;
@@ -92,13 +100,16 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
 
         for (const item of slots[index]) {
           const key = questionKey(item);
-          if (used.has(key)) continue;
+          const family = questionFamily(item);
+          if (used.has(key) || usedFamilies.has(family)) continue;
           used.add(key);
+          usedFamilies.add(family);
           selected.push(item);
           selectedTopics.add(item.question.topic);
           if (chooseNext(index + 1)) return true;
           selected.pop();
           used.delete(key);
+          usedFamilies.delete(family);
           selectedTopics.clear();
           for (const prior of selected) selectedTopics.add(prior.question.topic);
         }
@@ -144,10 +155,7 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
       ? focusTopics.map(topic => typeof topic === "string" ? topic : topic.id)
       : [...new Set(selected.map(item => item.topic).filter(Boolean))];
     const used = new Set(selected.map(questionKey));
-    const pool = [
-      ...candidates("m", unit, levels, used, topicIds),
-      ...candidates("f", unit, levels, used, topicIds),
-    ];
+    const pool = candidates("f", unit, levels, used, topicIds);
     const dynamicPool = pool.filter(item => variants[item.t][item.i]);
     const staticPool = pool.filter(item => !variants[item.t][item.i]);
     return [

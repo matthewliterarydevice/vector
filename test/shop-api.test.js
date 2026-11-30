@@ -6,8 +6,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
+const WebSocket = require("ws");
 
-function createIsolatedServer(t) {
+function createIsolatedServer(t, { adminEmails = "" } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "vector-shop-test-"));
   const accountsFile = path.join(dataDir, "accounts.json");
   fs.writeFileSync(accountsFile, JSON.stringify({ users: {} }, null, 2));
@@ -17,11 +18,13 @@ function createIsolatedServer(t) {
     DATABASE_URL: process.env.DATABASE_URL,
     NEON_AUTH_BASE_URL: process.env.NEON_AUTH_BASE_URL,
     NEON_AUTH_JWKS_URL: process.env.NEON_AUTH_JWKS_URL,
+    ADMIN_EMAILS: process.env.ADMIN_EMAILS,
   };
   process.env.DATA_DIR = dataDir;
   process.env.DATABASE_URL = "";
   process.env.NEON_AUTH_BASE_URL = "";
   process.env.NEON_AUTH_JWKS_URL = "";
+  process.env.ADMIN_EMAILS = adminEmails;
 
   const serverPath = require.resolve("../server");
   delete require.cache[serverPath];
@@ -336,4 +339,125 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
   const profileWithBadges = await invokeJson(server, "/api/profiles/ShopTester");
   assert.equal(profileWithBadges.status, 200);
   assert.deepEqual(profileWithBadges.data.user.equippedBadges, ["badge-ruby", "badge-collector"]);
+});
+
+test("leaderboard admins can ban and unban players; bans disconnect and block WebSockets", async t => {
+  const { server, accountsFile } = createIsolatedServer(t, { adminEmails: "Admin@Example.com" });
+  const admin = await invokeJson(server, "/api/register", {
+    method: "POST",
+    body: { username: "AdminMod", email: "admin@example.com", password: "admin-password" },
+  });
+  const target = await invokeJson(server, "/api/register", {
+    method: "POST",
+    body: { username: "RankedTarget", email: "player@example.com", password: "target-password" },
+  });
+  assert.equal(admin.status, 200);
+  assert.equal(target.status, 200);
+
+  const db = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
+  Object.assign(db.users[target.data.user.id].stats, { rankedGames: 1, rankedWins: 1, rating: 1200 });
+  fs.writeFileSync(accountsFile, JSON.stringify(db, null, 2));
+
+  const publicLeaderboard = await invokeJson(server, "/api/leaderboard");
+  assert.equal(publicLeaderboard.data.isAdmin, false);
+  assert.equal("banned" in publicLeaderboard.data.players[0], false);
+
+  const deniedAnonymous = await invokeJson(server, "/api/admin/leaderboard-ban", {
+    method: "POST",
+    body: { username: "RankedTarget", banned: true },
+  });
+  assert.equal(deniedAnonymous.status, 403);
+  const deniedPlayer = await invokeJson(server, "/api/admin/leaderboard-ban", {
+    method: "POST",
+    cookies: target.cookies,
+    body: { username: "RankedTarget", banned: true },
+  });
+  assert.equal(deniedPlayer.status, 403);
+
+  const adminLeaderboard = await invokeJson(server, "/api/leaderboard", { cookies: admin.cookies });
+  assert.equal(adminLeaderboard.data.isAdmin, true);
+  assert.equal(adminLeaderboard.data.players[0].banned, false);
+
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const address = server.address();
+  const socket = new WebSocket(`ws://127.0.0.1:${address.port}`, {
+    headers: {
+      Cookie: Object.entries(target.cookies).map(([key, value]) => `${key}=${value}`).join("; "),
+    },
+  });
+  await new Promise((resolve, reject) => {
+    socket.once("open", resolve);
+    socket.once("error", reject);
+  });
+  const activeSocketClosed = new Promise((resolve, reject) => {
+    socket.once("close", (code, reason) => resolve({ code, reason: reason.toString() }));
+    socket.once("error", reject);
+  });
+
+  const ban = await invokeJson(server, "/api/admin/leaderboard-ban", {
+    method: "POST",
+    cookies: admin.cookies,
+    body: { username: "RankedTarget", banned: true },
+  });
+  assert.equal(ban.status, 200);
+  assert.equal(ban.data.banned, true);
+  assert.deepEqual(await activeSocketClosed, {
+    code: 1008,
+    reason: "This account has been banned.",
+  });
+  assert.equal(JSON.parse(fs.readFileSync(accountsFile, "utf8")).users[target.data.user.id].banned, true);
+
+  const deniedReconnect = await new Promise((resolve, reject) => {
+    const reconnect = new WebSocket(`ws://127.0.0.1:${address.port}`, {
+      headers: {
+        Cookie: Object.entries(target.cookies).map(([key, value]) => `${key}=${value}`).join("; "),
+      },
+    });
+    const messages = [];
+    reconnect.on("message", raw => messages.push(JSON.parse(raw)));
+    reconnect.once("close", (code, reason) => resolve({ code, reason: reason.toString(), messages }));
+    reconnect.once("error", reject);
+  });
+  assert.equal(deniedReconnect.code, 1008);
+  assert.ok(deniedReconnect.messages.some(message => message.message === "This account is banned from playing."));
+
+  const deniedAdminBan = await invokeJson(server, "/api/admin/leaderboard-ban", {
+    method: "POST",
+    cookies: admin.cookies,
+    body: { username: "AdminMod", banned: true },
+  });
+  assert.equal(deniedAdminBan.status, 403);
+
+  const unban = await invokeJson(server, "/api/admin/leaderboard-ban", {
+    method: "POST",
+    cookies: admin.cookies,
+    body: { username: "RankedTarget", banned: false },
+  });
+  assert.equal(unban.status, 200);
+  assert.equal(unban.data.banned, false);
+  const unbannedLeaderboard = await invokeJson(server, "/api/leaderboard", { cookies: admin.cookies });
+  assert.equal(unbannedLeaderboard.data.players[0].banned, false);
+
+  const adjustRubies = (operation, amount, cookies = admin.cookies) =>
+    invokeJson(server, "/api/admin/leaderboard-rubies", {
+      method: "POST",
+      cookies,
+      body: { username: "RankedTarget", operation, amount },
+    });
+  assert.equal((await adjustRubies("add", 80)).data.balance, 80);
+  assert.equal((await adjustRubies("remove", 30)).data.balance, 50);
+  assert.equal((await adjustRubies("remove", 51)).status, 400);
+  assert.equal((await adjustRubies("add", 1.5)).status, 400);
+  assert.equal((await adjustRubies("add", 25, target.cookies)).status, 403);
+  assert.equal((await adjustRubies("add", 25, {})).status, 403);
+  assert.equal((await adjustRubies("add", 25, admin.cookies)).status, 200);
+  assert.equal(JSON.parse(fs.readFileSync(accountsFile, "utf8")).users[target.data.user.id].stats.rubies, 75);
+
+  const deniedAdminAdjustment = await invokeJson(server, "/api/admin/leaderboard-rubies", {
+    method: "POST",
+    cookies: admin.cookies,
+    body: { username: "AdminMod", operation: "add", amount: 10 },
+  });
+  assert.equal(deniedAdminAdjustment.status, 403);
 });

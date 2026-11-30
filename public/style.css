@@ -158,6 +158,7 @@ input:focus{outline:2px solid var(--acc);outline-offset:1px}
 #lobby .ranked-rating-info{margin:0 0 12px}
 #lobby .btn{margin-top:0}
 #lobby .queue-status{min-height:0;margin:0}
+#lobby #queueStatus{margin-top:12px}
 .stats-label{font-size:16px;margin:0 0 10px}.ranked-card h2{margin:0;font-size:20px}.ranked-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.ranked-stats div{display:flex;flex-direction:column;text-align:center;border:1px solid var(--line);border-radius:12px;padding:12px 8px;background:var(--bg)}.ranked-stats b{font-size:22px;font-variant-numeric:tabular-nums}.ranked-stats span{color:var(--mute);font-size:12px}
 .history-meta{display:flex;align-items:center;gap:8px;margin-top:3px;font-size:11px}.history-mode{text-transform:capitalize;color:var(--mute)}.history-mode.ranked{color:var(--acc);font-weight:700}.rating-change{color:var(--mute);font-variant-numeric:tabular-nums}
 .history-review{padding:0 12px 12px}.history-review summary{color:var(--acc);cursor:pointer;font-size:13px;font-weight:700}.history-review .review-list{margin-top:8px}.history-review .review-item:last-child{border-bottom:0}.history-review .review-choices .incorrect{color:var(--bad);font-weight:700}.history-review-unavailable{margin:0 12px 12px;color:var(--mute);font-size:12px}
@@ -342,9 +343,14 @@ input,select,.ch,.chips label,.lobby-tabs{border-radius:12px}
 .directory-player-name:hover{color:var(--acc);text-decoration:underline}
 .directory-challenge{width:auto;flex:none;padding:9px 12px;font-size:12px}
 .leaderboard-player{justify-content:initial}
+.leaderboard-player--admin{flex-wrap:wrap}
 .leaderboard-rank{width:28px;flex:none;color:var(--mute);font-weight:800;text-align:center}
 .leaderboard-player-details{flex:1}
 .leaderboard-rating{white-space:nowrap;font-variant-numeric:tabular-nums}
+.leaderboard-player--admin .leaderboard-identity{flex:1 1 190px}
+.leaderboard-admin-actions{display:flex;align-items:center;gap:6px;flex:none}
+.leaderboard-admin-actions .btn{width:auto;flex:none;margin:0;padding:8px 10px;font-size:12px;white-space:nowrap}
+.leaderboard-player-banned{border-color:var(--bad)}
 .directory-heading{margin:0;font-size:20px}
 .player-list[hidden],.leaderboard-list[hidden]{display:none}
 .top-nav-link{display:inline-flex;align-items:center;justify-content:center;flex:none;height:34px;padding:0 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-family:var(--font-display);font-size:12px;font-weight:700;line-height:1;text-decoration:none;white-space:nowrap;box-shadow:0 2px 0 color-mix(in srgb,var(--ink) 7%,transparent);transition:border-color .14s ease,color .14s ease,background .14s ease,transform .1s ease}

@@ -134,6 +134,29 @@ test("equation-rearrangement questions cover the included physics units", () => 
   }
 });
 
+test("turning-motion questions in Kinematics calculate average velocity and acceleration", () => {
+  const expectedAnswers = {
+    "K-average-velocity-turn": 3,
+    "K-average-acceleration-turn": 3,
+    "K-average-velocity-right-angle-turn": 5,
+    "K-average-acceleration-changing-speed-turn": 1,
+    "K-average-velocity-u-turn": 8,
+    "K-average-velocity-right-angle-direction": 53.13010235415598,
+    "K-average-acceleration-east-component-turn": -3,
+    "K-average-acceleration-turn-direction": 135,
+  };
+  for (const [id, expectedAnswer] of Object.entries(expectedAnswers)) {
+    const template = templates.list.find(candidate => candidate.id === id);
+    assert.ok(template, `${id}: turning-motion question is missing`);
+    assert.equal(template.unit, "K");
+    assert.equal(template.diff, "h");
+    assert.equal(TEMPLATE_TOPIC_BY_ID.get(id), "K-relative");
+    const generated = fromParams(template, template.example);
+    assert.ok(generated, `${id}: example parameters were rejected`);
+    assert.ok(Math.abs(generated.answer - expectedAnswer) < 0.001, `${id}: incorrect average-vector calculation`);
+  }
+});
+
 test("random instances are always valid, feasible and cheap to generate", () => {
   for (const t of templates.list) {
     const rng = createRng(seededRandom(12345));
@@ -192,5 +215,46 @@ test("after attaching, every question is dynamic and templates reach matches", (
       }
       assert.ok(templated > 0, `${unit}/${mode}: no template question was ever picked`);
     }
+  }
+});
+
+test("every base template has a scenario-reworded sibling with a distinct prompt and identical answer", () => {
+  assert.equal(templates.list.length, templates.baseList.length * 2);
+  const byBaseId = new Map(templates.list.filter(t => t.baseId).map(t => [t.baseId, t]));
+  for (const base of templates.baseList) {
+    const alt = byBaseId.get(base.id);
+    assert.ok(alt, `${base.id}: missing scenario-reworded sibling`);
+    assert.equal(alt.unit, base.unit);
+    assert.equal(alt.diff, base.diff);
+    assert.equal(alt.type, base.type);
+    const rngA = createRng(seededRandom(7));
+    const rngB = createRng(seededRandom(7));
+    const origSample = base.example ? fromParams(base, base.example, rngA) : instantiate(base, rngA);
+    const altSample = alt.example ? fromParams(alt, alt.example, rngB) : instantiate(alt, rngB);
+    assert.ok(origSample && altSample, `${base.id}: failed to generate sample`);
+    assert.notEqual(normalizePrompt(altSample.q), normalizePrompt(origSample.q), `${base.id}: scenario prompt did not change`);
+    if (base.type === "mc") {
+      assert.equal(normalizeChoice(altSample.choices[altSample.answer]), normalizeChoice(origSample.choices[origSample.answer]));
+    } else {
+      assert.equal(altSample.answer, origSample.answer);
+    }
+  }
+});
+
+test("every active unreplaced static question in questions.json gets a distinct scenario sibling", () => {
+  const bank = freshBank();
+  const mcVariants = {}, frqVariants = {};
+  attachTemplates({ bank, mcVariants, frqVariants });
+  const staticAltsMc = bank.mc.filter(q => q.scenarioVariant);
+  const staticAltsFrq = bank.frq.filter(q => q.scenarioVariant);
+  assert.equal(staticAltsMc.length, 56);
+  assert.equal(staticAltsFrq.length, 1);
+  for (const alt of [...staticAltsMc, ...staticAltsFrq]) {
+    assert.ok(alt.family && alt.family.startsWith("static-"));
+    const sourceList = alt.family.startsWith("static-mc-") ? bank.mc : bank.frq;
+    const origIndex = Number(alt.family.split("-").pop());
+    const orig = sourceList[origIndex];
+    assert.notEqual(normalizePrompt(alt.q), normalizePrompt(orig.q), `${alt.family}: static scenario prompt did not change`);
+    assert.ok(!alt.q.startsWith("In a physics lab scenario,"), `${alt.family}: used generic fallback wording`);
   }
 });

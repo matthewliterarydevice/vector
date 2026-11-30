@@ -25,9 +25,16 @@ test("awarding rubies adds the requested amount to an existing balance", () => {
   assert.equal(stats.rubies, 42);
 });
 
+test("awarding a match-win bonus adds 50 rubies", () => {
+  const stats = { rubies: 12 };
+
+  assert.equal(awardRubies(stats, 50), 62);
+});
+
 test("invalid ruby balances and reward amounts are rejected", () => {
   assert.throws(() => awardRubies({ rubies: -1 }, 20), RangeError);
   assert.throws(() => awardRubies({ rubies: Number.MAX_SAFE_INTEGER }, 20), RangeError);
-  assert.throws(() => awardRubies({ rubies: 0 }, 19), RangeError);
-  assert.throws(() => awardRubies({ rubies: 0 }, 31), RangeError);
+  assert.throws(() => awardRubies({ rubies: 0 }, 0), RangeError);
+  assert.throws(() => awardRubies({ rubies: 0 }, -1), RangeError);
+  assert.throws(() => awardRubies({ rubies: 0 }, 1.5), RangeError);
 });

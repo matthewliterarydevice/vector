@@ -1,26 +1,26 @@
 const BOT_DIFFICULTIES = {
   easy: {
     label: "Easy",
-    accuracy: 0.45,
+    accuracy: 0.3,
     delays: {
-      e: { min: 6000, max: 6000 },
-      h: { min: 8000, max: 8000 },
+      e: { min: 28000, max: 42000 },
+      h: { min: 45000, max: 65000 },
     },
   },
   medium: {
     label: "Medium",
-    accuracy: 0.7,
+    accuracy: 0.5,
     delays: {
-      e: { min: 4000, max: 4000 },
-      h: { min: 6000, max: 6000 },
+      e: { min: 20000, max: 32000 },
+      h: { min: 34000, max: 52000 },
     },
   },
   hard: {
     label: "Hard",
-    accuracy: 0.9,
+    accuracy: 0.7,
     delays: {
-      e: { min: 2000, max: 2000 },
-      h: { min: 4000, max: 4000 },
+      e: { min: 14000, max: 22000 },
+      h: { min: 24000, max: 38000 },
     },
   },
 };

@@ -378,7 +378,14 @@ function tryAnimateRubyReward(questionIndex) {
 }
 
 function receiveRubyReward(reward) {
-  if (!account || !Number.isSafeInteger(reward.questionIndex) || !Number.isSafeInteger(reward.balance)) return;
+  if (!account || !Number.isSafeInteger(reward.balance)) return;
+  if (!Number.isSafeInteger(reward.questionIndex)) {
+    const source = !$("game").hidden
+      ? $(`gameAvatar${role === "host" ? 1 : 2}`).parentElement
+      : $("accountBtn");
+    animateRubyReward(reward, source);
+    return;
+  }
   pendingRubyRewards.set(reward.questionIndex, reward);
   if (tryAnimateRubyReward(reward.questionIndex)) return;
   if (!$("game").hidden && questionIndex === reward.questionIndex) return;
@@ -400,11 +407,12 @@ function flushPendingRubyRewards() {
   }
 }
 
-function animateRoundScore(element, from, to) {
+function animateRoundScore(element, from, to, total) {
   const start = Number.isFinite(from) ? from : to;
-  element.textContent = String(start);
+  const formatScore = score => `${score}/${total}`;
+  element.textContent = formatScore(start);
   if (start === to || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    element.textContent = String(to);
+    element.textContent = formatScore(to);
     return;
   }
   const startedAt = performance.now();
@@ -412,7 +420,7 @@ function animateRoundScore(element, from, to) {
   const update = now => {
     const progress = Math.min(1, (now - startedAt) / duration);
     const eased = 1 - Math.pow(1 - progress, 3);
-    element.textContent = String(Math.round(start + (to - start) * eased));
+    element.textContent = formatScore(Math.round(start + (to - start) * eased));
     if (progress < 1) requestAnimationFrame(update);
   };
   requestAnimationFrame(update);
@@ -437,6 +445,7 @@ function showRoundTransition(nextQuestion, total, scores, previousScores, correc
       $(`roundScore${index}`),
       previousScores[playerRole],
       scores[playerRole],
+      total,
     );
   }
   $("roundNextQuestion").textContent = tiebreaker
@@ -490,8 +499,8 @@ function updateGameProgress(progress, scores, total) {
   const otherRole = opp();
   const ownProgress = progress[role];
   const otherProgress = progress[otherRole];
-  $("s1").textContent = scores[role];
-  $("s2").textContent = scores[otherRole];
+  $("s1").textContent = `${scores[role]}/${total}`;
+  $("s2").textContent = `${scores[otherRole]}/${total}`;
   opponentFinished = otherProgress >= total;
   ownMatchFinished = ownProgress >= total;
   $("waitingReviewToggle").hidden = !ownMatchFinished || reviewQuestions.length === 0;
@@ -1098,7 +1107,7 @@ function handle(m) {
       setGameAvatar(2, matchAvatars[opp()], names[opp()], matchAvatarFrames[opp()]);
       setPlayerBanner($("gameAvatar1").closest(".game-player"), matchPlayerCosmetics[role]?.banner || null);
       setPlayerBanner($("gameAvatar2").closest(".game-player"), matchPlayerCosmetics[opp()]?.banner || null);
-      $("s1").textContent = 0; $("s2").textContent = 0;
+      $("s1").textContent = `0/${m.total}`; $("s2").textContent = `0/${m.total}`;
       questionStartingScores = { host: 0, guest: 0 };
       ownMatchFinished = false;
       $("questionCard").hidden = false; $("waitingCard").hidden = true; $("clock").hidden = false;
@@ -1140,8 +1149,8 @@ function handle(m) {
     case "question": {
       hideRoundTransition();
       questionStartingScores = {
-        [role]: Number($("s1").textContent) || 0,
-        [opp()]: Number($("s2").textContent) || 0,
+        [role]: Number.parseInt($("s1").textContent, 10) || 0,
+        [opp()]: Number.parseInt($("s2").textContent, 10) || 0,
       };
       $("questionCard").hidden = false;
       $("waitingCard").hidden = true;
@@ -1323,8 +1332,8 @@ function handle(m) {
       $("rematchBtn").textContent = "Rematch";
       $("rematchStatus").textContent = "";
       if (lastAnswerMessage.includes("laughed at you")) $("res").textContent += ` · ${lastAnswerMessage}`;
-      $("en1").textContent = names[role] + " (you)"; $("es1").textContent = my;
-      $("en2").textContent = names[opp()]; $("es2").textContent = op;
+      $("en1").textContent = names[role] + " (you)"; $("es1").textContent = `${my}/${m.total}`;
+      $("en2").textContent = names[opp()]; $("es2").textContent = `${op}/${m.total}`;
       if (m.historySaved === false) $("res").textContent += " · history could not be saved";
       refreshAccount();
       break;

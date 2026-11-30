@@ -94,6 +94,23 @@ const MODE_LEVELS = { casual: ["e", "h"], ranked: ["e", "h"] };
 const DEFAULT_STATS = { games: 0, wins: 0, losses: 0, draws: 0, rubies: 0, rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000 };
 const PLAYER_PAGE_SIZE = 30;
 const LEADERBOARD_SIZE = 50;
+const ADMIN_EMAILS = new Set(
+  String(process.env.ADMIN_EMAILS || "")
+    .split(",")
+    .map(email => email.trim().toLowerCase())
+    .filter(Boolean),
+);
+
+function normalizeEmail(value) {
+  const email = String(value || "").trim().toLowerCase();
+  return email && email.includes("@") ? email : null;
+}
+
+function isAdmin(user) {
+  return Boolean(user && !user.isGuest &&
+    typeof user.email === "string" &&
+    ADMIN_EMAILS.has(user.email.trim().toLowerCase()));
+}
 
 function readLocalAccounts() {
   if (!fs.existsSync(DATA_FILE)) return { users: {} };
@@ -306,10 +323,20 @@ async function sessionUser(req) {
   if (neonAuthEnabled) {
     const token = String(req.headers.authorization || "").match(/^Bearer (.+)$/i)?.[1];
     if (token) {
-      const subject = await authSubjectFromToken(token);
-      if (subject) {
+      const identity = await authIdentityFromToken(token);
+      if (identity?.sub) {
         const db = await readAccounts();
-        return db.users[subject] || null;
+        const user = db.users[identity.sub] || null;
+        if (user && identity.email && user.email !== identity.email) {
+          await updateAccounts(currentDb => {
+            const target = currentDb.users[identity.sub];
+            if (!target || target.email === identity.email) return NO_ACCOUNT_WRITE;
+            target.email = identity.email;
+            return target;
+          }).catch(() => {});
+          return { ...user, email: identity.email };
+        }
+        return user;
       }
     }
   } else {
@@ -327,7 +354,7 @@ async function sessionUser(req) {
   return guestAccountForRequest(db, req);
 }
 
-async function authSubjectFromToken(token) {
+async function authIdentityFromToken(token) {
   if (!neonAuthEnabled || !token) return null;
   try {
     const { payload } = await jwtVerify(token, authJwks, {
@@ -335,11 +362,17 @@ async function authSubjectFromToken(token) {
       audience: NEON_AUTH_ISSUER,
       algorithms: ["EdDSA"],
     });
-    return typeof payload.sub === "string" ? payload.sub : null;
+    if (typeof payload.sub !== "string") return null;
+    return { sub: payload.sub, email: normalizeEmail(payload.email) };
   } catch (error) {
     if (isInvalidAuthToken(error)) return null;
     throw error;
   }
+}
+
+async function authSubjectFromToken(token) {
+  const identity = await authIdentityFromToken(token);
+  return identity ? identity.sub : null;
 }
 
 function accountRequestError(res, error) {
@@ -384,11 +417,12 @@ const server = http.createServer(async (req, res) => {
     if (neonAuthEnabled) return json(res, 404, { error: "Use Neon Auth to create an account." });
     readBody(req).then(async body => {
       const username = String(body.username || "").trim().slice(0, 16);
+      const email = normalizeEmail(body.email);
       const password = String(body.password || "");
       if (!/^[A-Za-z0-9_-]{3,16}$/.test(username)) return json(res, 400, { error: "Username must be 3-16 letters, numbers, _ or -." });
       if (password.length < 6) return json(res, 400, { error: "Password must be at least 6 characters." });
       const id = crypto.randomUUID();
-      const user = { id, username, passwordHash: hashPassword(password), stats: { ...DEFAULT_STATS }, ownedFrames: [], equippedFrame: null };
+      const user = { id, username, ...(email ? { email } : {}), passwordHash: hashPassword(password), stats: { ...DEFAULT_STATS }, ownedFrames: [], equippedFrame: null };
       const saved = await updateAccounts(db => {
         if (Object.values(db.users).some(candidate => candidate.username.toLowerCase() === username.toLowerCase())) {
           return NO_ACCOUNT_WRITE;
@@ -519,7 +553,8 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/api/profile/claim" && req.method === "POST" && neonAuthEnabled) {
     try {
       const body = await readBody(req);
-      const subject = await authSubjectFromToken(String(req.headers.authorization || "").match(/^Bearer (.+)$/i)?.[1]);
+      const identity = await authIdentityFromToken(String(req.headers.authorization || "").match(/^Bearer (.+)$/i)?.[1]);
+      const subject = identity?.sub || null;
       if (!subject) return json(res, 401, { error: "Sign in to create your profile." });
       const username = String(body.username || "").trim().slice(0, 16);
       if (!/^[A-Za-z0-9_-]{3,16}$/.test(username)) {
@@ -531,8 +566,10 @@ const server = http.createServer(async (req, res) => {
         const existing = db.users[subject];
         if (existing) {
           if (existing.username.toLowerCase() === username.toLowerCase()) {
+            const emailUpdated = Boolean(identity.email && existing.email !== identity.email);
+            if (emailUpdated) existing.email = identity.email;
             linkedGuest = linkGuestAccount(db, req, existing);
-            if (linkedGuest) return existing;
+            if (linkedGuest || emailUpdated) return existing;
             existingUser = existing;
           }
           return NO_ACCOUNT_WRITE;
@@ -540,7 +577,7 @@ const server = http.createServer(async (req, res) => {
         const prior = Object.values(db.users).find(candidate => candidate.username.toLowerCase() === username.toLowerCase());
         const guest = guestAccountForRequest(db, req);
         if (prior && prior.id !== guest?.id) return NO_ACCOUNT_WRITE;
-        const created = { id: subject, username, stats: { ...DEFAULT_STATS }, ownedFrames: [], equippedFrame: null };
+        const created = { id: subject, username, ...(identity.email ? { email: identity.email } : {}), stats: { ...DEFAULT_STATS }, ownedFrames: [], equippedFrame: null };
         linkedGuest = linkGuestAccount(db, req, created);
         db.users[subject] = created;
         return created;
@@ -578,15 +615,148 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === "/api/leaderboard" && req.method === "GET") {
     try {
+      const admin = isAdmin(await sessionUser(req));
       const db = await readAccounts();
       const players = rankedLeaderboard(db.users, {
-        limit: LEADERBOARD_SIZE,
+        limit: admin ? Infinity : LEADERBOARD_SIZE,
         getStats: userStats,
       });
       return json(res, 200, {
-        players: players.map(({ user, stats }) => publicDirectoryUser(user, stats)),
+        isAdmin: admin,
+        players: players.map(({ user, stats }) => ({
+          ...publicDirectoryUser(user, stats),
+          ...(admin ? {
+            banned: Boolean(user.banned),
+            isAdminPlayer: isAdmin(user),
+          } : {}),
+        })),
       });
     } catch (error) { return accountRequestError(res, error); }
+  }
+
+  if (url.pathname === "/api/admin/leaderboard-ban" && req.method === "POST") {
+    (async () => {
+      const actor = await sessionUser(req);
+      if (!isAdmin(actor)) return json(res, 403, { error: "Admin access is required." });
+
+      const body = await readBody(req);
+      const username = String(body.username || "").trim();
+      if (!/^[A-Za-z0-9_-]{3,16}$/.test(username) || typeof body.banned !== "boolean") {
+        return json(res, 400, { error: "Provide a valid username and ban status." });
+      }
+
+      let outcome;
+      const updated = await updateAccounts(db => {
+        const target = Object.values(db.users).find(user =>
+          user.username.toLowerCase() === username.toLowerCase());
+        if (!target) {
+          outcome = "not-found";
+          return NO_ACCOUNT_WRITE;
+        }
+        if (isAdmin(target)) {
+          outcome = "admin";
+          return NO_ACCOUNT_WRITE;
+        }
+        if (Boolean(target.banned) === body.banned) {
+          outcome = "unchanged";
+          return NO_ACCOUNT_WRITE;
+        }
+        target.banned = body.banned;
+        outcome = "updated";
+        return { id: target.id, username: target.username, banned: target.banned };
+      });
+
+      if (!updated) {
+        if (outcome === "not-found") return json(res, 404, { error: "Player not found." });
+        if (outcome === "admin") return json(res, 403, { error: "Admins cannot be banned." });
+        if (outcome === "unchanged") {
+          return json(res, 200, { username, banned: body.banned, changed: false });
+        }
+      }
+
+      if (updated.banned) {
+        for (const client of wss.clients) {
+          if (client.account?.id !== updated.id) continue;
+          client.account.banned = true;
+          client.close(1008, "This account has been banned.");
+        }
+      }
+      return json(res, 200, {
+        username: updated.username,
+        banned: updated.banned,
+        changed: true,
+      });
+    })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
+  if (url.pathname === "/api/admin/leaderboard-rubies" && req.method === "POST") {
+    (async () => {
+      const actor = await sessionUser(req);
+      if (!isAdmin(actor)) return json(res, 403, { error: "Admin access is required." });
+
+      const body = await readBody(req);
+      const username = String(body.username || "").trim();
+      if (!/^[A-Za-z0-9_-]{3,16}$/.test(username) ||
+          !["add", "remove"].includes(body.operation) ||
+          !Number.isSafeInteger(body.amount) || body.amount < 1) {
+        return json(res, 400, { error: "Provide a valid player, operation, and positive whole-number amount." });
+      }
+
+      let outcome;
+      const updated = await updateAccounts(db => {
+        const target = Object.values(db.users).find(user =>
+          user.username.toLowerCase() === username.toLowerCase());
+        if (!target) {
+          outcome = "not-found";
+          return NO_ACCOUNT_WRITE;
+        }
+        if (isAdmin(target)) {
+          outcome = "admin";
+          return NO_ACCOUNT_WRITE;
+        }
+
+        target.stats = userStats(target);
+        const balance = target.stats.rubies;
+        if (!Number.isSafeInteger(balance) || balance < 0) {
+          outcome = "invalid-balance";
+          return NO_ACCOUNT_WRITE;
+        }
+        if (body.operation === "remove" && body.amount > balance) {
+          outcome = "insufficient-balance";
+          return NO_ACCOUNT_WRITE;
+        }
+        if (body.operation === "add" && body.amount > Number.MAX_SAFE_INTEGER - balance) {
+          outcome = "balance-overflow";
+          return NO_ACCOUNT_WRITE;
+        }
+
+        target.stats.rubies += body.operation === "add" ? body.amount : -body.amount;
+        outcome = "updated";
+        return {
+          username: target.username,
+          operation: body.operation,
+          amount: body.amount,
+          balance: target.stats.rubies,
+        };
+      });
+
+      if (!updated) {
+        if (outcome === "not-found") return json(res, 404, { error: "Player not found." });
+        if (outcome === "admin") return json(res, 403, { error: "Admins cannot have Rubies adjusted here." });
+        if (outcome === "insufficient-balance") {
+          return json(res, 400, { error: "The player does not have enough Rubies to remove that amount." });
+        }
+        if (outcome === "balance-overflow") {
+          return json(res, 400, { error: "That amount exceeds the maximum Ruby balance." });
+        }
+        if (outcome === "invalid-balance") {
+          return json(res, 409, { error: "The player's Ruby balance is invalid and could not be changed." });
+        }
+      }
+      return json(res, 200, updated);
+    })().catch(error => accountRequestError(res, error));
+    return;
   }
 
   if (url.pathname.startsWith("/api/profiles/") && req.method === "GET") {
@@ -1377,6 +1547,7 @@ function scheduleGhostAnswer(r, questionIndex, durationMs) {
 }
 
 async function endMatch(r) {
+  if (r.phase === "done") return;
   const winner = matchWinner(r.race);
   r.phase = "done";
   clearTimeout(r.botTimer);
@@ -1391,6 +1562,9 @@ async function endMatch(r) {
   } catch (error) {
     historySaved = false;
     console.error("Failed to save match result:", error);
+  }
+  if (winner && r.players[winner].accountId) {
+    awardRubyReward(r.players[winner], 50);
   }
   const winnerWinAnimation = winner && r.playerCosmetics?.[winner]?.winAnimation
     ? r.playerCosmetics[winner].winAnimation
@@ -1423,7 +1597,7 @@ async function endMatch(r) {
   [r.players.host.ws, r.players.guest.ws].forEach(w => { if (w) w.room = null; });
 }
 
-function awardCorrectAnswerRubies(player, questionIndex, amount) {
+function awardRubyReward(player, amount, questionIndex) {
   void updateAccounts(db => {
     const user = db.users[player.accountId];
     if (!user) return NO_ACCOUNT_WRITE;
@@ -1431,7 +1605,11 @@ function awardCorrectAnswerRubies(player, questionIndex, amount) {
     return { amount, balance: awardRubies(user.stats, amount) };
   }).then(reward => {
     if (reward === null) throw new Error("Player account no longer exists.");
-    send(player.ws, { type: "ruby_balance", ...reward, questionIndex });
+    send(player.ws, {
+      type: "ruby_balance",
+      ...reward,
+      ...(questionIndex === undefined ? {} : { questionIndex }),
+    });
   }).catch(error => {
     console.error("Failed to award Ruby:", error);
     send(player.ws, {
@@ -1534,7 +1712,7 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
     ...(ok && answeredFirst && correctSoundId ? { soundId: correctSoundId } : {}),
     ...(opponentEffectId ? { opponentEffectId } : {}),
   });
-  if (rubyReward !== null) awardCorrectAnswerRubies(r.players[role], questionIndex, rubyReward);
+  if (rubyReward !== null) awardRubyReward(r.players[role], rubyReward, questionIndex);
   if (cheatViolation) {
     send(r.players[role].ws, {
       type: "laugh",
@@ -1761,6 +1939,11 @@ async function initializeSocket(ws, req) {
     : token ? sessions.get(token) : null;
   const db = await readAccounts();
   const account = accountId ? db.users[accountId] : guestAccountForRequest(db, req);
+  if (account?.banned) {
+    send(ws, { type: "error", message: "This account is banned from playing." });
+    ws.close(1008, "Account banned.");
+    return;
+  }
   ws.account = account ? { id: account.id, username: account.username, isGuest: Boolean(account.isGuest) } : null;
   ws.isAlive = true;
   ws.on("pong", () => { ws.isAlive = true; });
@@ -1768,6 +1951,7 @@ async function initializeSocket(ws, req) {
   broadcastPresence();
 
   ws.on("message", raw => {
+    if (ws.account?.banned) return;
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     const name = ws.account ? ws.account.username : String(m.name || "Player").trim().slice(0, 16) || "Player";

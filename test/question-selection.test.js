@@ -59,6 +59,7 @@ test("each subject and mode has a distinct tiebreaker question", () => {
       const tiebreaker = selector.pickTiebreaker(unit, mode, questions);
 
       assert.ok(tiebreaker, `${unit} in ${mode} mode should have a tiebreaker`);
+      assert.equal(tiebreaker.t, "f", `${unit} in ${mode} mode should use a free-response tiebreaker`);
       assert.equal(new Set([...questions, tiebreaker].map(questionKey)).size, 6);
       assert.ok(questions.some(question => question.topic === tiebreaker.topic));
     }

@@ -61,7 +61,7 @@ const TEMPLATE_TOPIC_GROUPS = {
   "K-motion": "K-vt-area K-xt-slope K-brake-accel K-reversal-distance K-cyclist K-train-slow K-constant-speed-time K-accel-from-speeds K-accel-from-distance K-accelerate-then-brake K-solve-acceleration-from-displacement K-car-from-rest-distance K-velocity-graph-displacement K-car-accelerating-distance",
   "K-freefall": "K-free-fall-dist K-up-time K-throw-up-height K-drop-time K-impact-speed K-thrown-down-speed K-speed-at-height K-freefall-height-descending-time",
   "K-projectile": "K-table-height K-top-speed K-plane-package K-kick-range K-max-height-angle K-horizontal-projectile-range K-horizontal-projectile-frq-range",
-  "K-relative": "K-vector K-catch-up K-cars-meet K-river-direct-drift K-river-direct-track-angle K-river-straight-crossing-angle K-river-compensated-cross-time K-river-angled-drift K-plane-wind-crosswind-track K-plane-wind-crosswind-speed K-plane-wind-corrected-heading K-plane-wind-head-crosswind-track K-plane-wind-oblique-resultant",
+  "K-relative": "K-vector K-average-velocity-turn K-average-acceleration-turn K-average-velocity-right-angle-turn K-average-acceleration-changing-speed-turn K-average-velocity-u-turn K-average-velocity-right-angle-direction K-average-acceleration-east-component-turn K-average-acceleration-turn-direction K-catch-up K-cars-meet K-river-direct-drift K-river-direct-track-angle K-river-straight-crossing-angle K-river-compensated-cross-time K-river-angled-drift K-plane-wind-crosswind-track K-plane-wind-crosswind-speed K-plane-wind-corrected-heading K-plane-wind-head-crosswind-track K-plane-wind-oblique-resultant",
   "F-newton": "F-pull-accel F-elevator-constant F-elevator-down F-net-force F-crate-accel F-elevator-up F-net-force-acceleration F-elevator-up-normal-force",
   "F-friction": "F-incline-constant-v F-wall-friction F-incline-accel F-kinetic-friction-force F-hookes-law F-slide-stop-distance F-incline-hold-force F-pull-up-incline F-solve-mass-from-friction-equation F-incline-net-force F-horizontal-force-to-hold-incline F-frictionless-wedge-acceleration F-crate-acceleration-friction F-box-acceleration-known-friction",
   "F-systems": "F-atwood-tension F-contact-force F-atwood-tension-frq F-table-pulley F-bucket-tension F-three-blocks F-incline-pulley F-double-atwood-acceleration F-atwood-acceleration-mc F-two-blocks-with-friction F-connected-blocks-tension",
@@ -96,11 +96,16 @@ const TEMPLATE_TOPIC_GROUPS = {
   "S-superposition": "S-force-on-charge S-field-null-point S-force-frq S-null-point-frq S-ball-acceleration S-net-force-between-charges S-hovering-ball-field S-corner-charge-force S-field-from-force",
 };
 
+const { scenarioIdFor } = require("./templates/scenarios");
+
 const TEMPLATE_TOPIC_BY_ID = new Map();
 for (const [topic, ids] of Object.entries(TEMPLATE_TOPIC_GROUPS)) {
   for (const id of ids.split(" ")) {
     if (TEMPLATE_TOPIC_BY_ID.has(id)) throw new Error(`Template ${id} has multiple subtopics.`);
     TEMPLATE_TOPIC_BY_ID.set(id, topic);
+    const altId = scenarioIdFor(id);
+    if (TEMPLATE_TOPIC_BY_ID.has(altId)) throw new Error(`Template ${altId} has multiple subtopics.`);
+    TEMPLATE_TOPIC_BY_ID.set(altId, topic);
   }
 }
 

@@ -1,5 +1,6 @@
 "use strict";
 const { TOPIC_BY_ID, TEMPLATE_TOPIC_BY_ID } = require("./question-topics");
+const { rewordPrompt } = require("./templates/scenarios");
 // study1v1 question templates: engine.
 //
 // You normally never edit this file. To add questions, edit templates/<UNIT>.js
@@ -191,6 +192,11 @@ function placeholderFor(t, rng) {
 function attachTemplates({ bank, mcVariants, frqVariants, templates = require("./templates"), rng = createRng() }) {
   for (const [key, name] of Object.entries(templates.units || {})) if (!bank.units[key]) bank.units[key] = name;
 
+  const origMcLen = bank.mc.length;
+  const origFrqLen = bank.frq.length;
+  const replacedMc = new Set();
+  const replacedFrq = new Set();
+
   const ids = new Set();
   for (const t of templates.list) {
     validateTemplate(t, bank.units, bank.difficulties);
@@ -206,6 +212,7 @@ function attachTemplates({ bank, mcVariants, frqVariants, templates = require(".
     let index;
     if (t.replaces !== undefined) {
       index = t.replaces;
+      (t.type === "mc" ? replacedMc : replacedFrq).add(index);
       const old = list[index];
       if (!old || old.unit !== t.unit || old.diff !== t.diff) {
         throw new Error(`Template ${t.id}: "replaces: ${index}" must point at an existing ${t.type} question with the same unit and diff.`);
@@ -223,6 +230,53 @@ function attachTemplates({ bank, mcVariants, frqVariants, templates = require(".
         ? { ...base, q: g.q, answer: g.answer, unitLabel: t.label, tolerance: t.tol ?? 0.02 }
         : { ...base, q: g.q, choices: g.choices, answer: g.answer };
     };
+  }
+
+  // Add a scenario-reworded sibling for every active unreplaced static question in questions.json.
+  for (let i = 0; i < origMcLen; i++) {
+    const source = bank.mc[i];
+    if (replacedMc.has(i) || source.diff === "a") continue;
+    const family = `static-mc-${i}`;
+    source.family = family;
+    const origVariant = mcVariants[i];
+    const altQuestion = {
+      ...source,
+      q: rewordPrompt(source.q, family),
+      family,
+      scenarioVariant: true,
+    };
+    const altIndex = bank.mc.push(altQuestion) - 1;
+    mcVariants[altIndex] = origVariant
+      ? () => {
+          const generated = origVariant();
+          return { ...generated, q: rewordPrompt(generated.q, family), family, scenarioVariant: true };
+        }
+      : () => {
+          const correct = altQuestion.choices[altQuestion.answer];
+          const choices = rng.shuffle([...altQuestion.choices]);
+          return { ...altQuestion, choices, answer: choices.indexOf(correct) };
+        };
+  }
+
+  for (let i = 0; i < origFrqLen; i++) {
+    const source = bank.frq[i];
+    if (replacedFrq.has(i) || source.diff === "a") continue;
+    const family = `static-frq-${i}`;
+    source.family = family;
+    const origVariant = frqVariants[i];
+    const altQuestion = {
+      ...source,
+      q: rewordPrompt(source.q, family),
+      family,
+      scenarioVariant: true,
+    };
+    const altIndex = bank.frq.push(altQuestion) - 1;
+    frqVariants[altIndex] = origVariant
+      ? () => {
+          const generated = origVariant();
+          return { ...generated, q: rewordPrompt(generated.q, family), family, scenarioVariant: true };
+        }
+      : () => ({ ...altQuestion });
   }
 
   bank.mc.forEach((source, i) => {
