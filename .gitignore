@@ -7,4 +7,5 @@ accounts.json
 public/app.bundle.js
 public/profile.bundle.js
 public/leaderboard.bundle.js
+public/shop.bundle.js
 .DS_Store

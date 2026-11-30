@@ -1,4 +1,13 @@
+import { PROFILE_FRAMES } from "../shop-items.js";
+
 const $ = id => document.getElementById(id);
+
+function setAvatarFrame(element, frameId) {
+  if (!element) return;
+  element.classList.remove(...PROFILE_FRAMES.map(frame => frame.className));
+  const frame = PROFILE_FRAMES.find(candidate => candidate.id === frameId);
+  if (frame) element.classList.add(frame.className);
+}
 
 function renderPlayer(player, index) {
   const row = document.createElement("li");
@@ -12,6 +21,7 @@ function renderPlayer(player, index) {
   identity.className = "directory-identity leaderboard-identity";
   const avatar = document.createElement("div");
   avatar.className = "directory-avatar";
+  setAvatarFrame(avatar, player.avatarFrame);
   if (player.avatar) {
     const image = document.createElement("img");
     image.src = player.avatar;

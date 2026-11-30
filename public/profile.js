@@ -1,6 +1,7 @@
 import { createAuthClient } from "@neon/auth";
 import { aggregateTopicPerformance } from "../topic-performance.js";
 import { TOPICS_BY_UNIT } from "../question-topics.js";
+import { PROFILE_FRAMES } from "../shop-items.js";
 
 const $ = id => document.getElementById(id);
 
@@ -324,13 +325,21 @@ async function loadProfile() {
         location.href = `/?ghost=${encodeURIComponent(user.username)}`;
       };
     }
-    $("profileAvatar").textContent = user.username.slice(0, 1).toUpperCase();
+    const profileAvatar = $("profileAvatar");
+    profileAvatar.classList.remove(...PROFILE_FRAMES.map(frame => frame.className));
+    const equippedFrame = PROFILE_FRAMES.find(frame => frame.id === user.equippedFrame);
+    if (equippedFrame) profileAvatar.classList.add(equippedFrame.className);
+    profileAvatar.textContent = user.username.slice(0, 1).toUpperCase();
     if (user.avatar) {
       const avatar = document.createElement("img");
       avatar.src = user.avatar;
       avatar.alt = `${user.username}'s profile picture`;
-      $("profileAvatar").textContent = "";
-      $("profileAvatar").append(avatar);
+      avatar.onerror = () => {
+        avatar.remove();
+        profileAvatar.textContent = user.username.slice(0, 1).toUpperCase();
+      };
+      profileAvatar.textContent = "";
+      profileAvatar.append(avatar);
     }
 
     const stats = user.stats;

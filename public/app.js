@@ -1,11 +1,18 @@
 import { createAuthClient } from "@neon/auth";
 import { createClipboardDecoyText } from "../clipboard-decoys.js";
+import {
+  applyThemeCosmetics,
+  playCorrectAnswerSound,
+  setAvatarFrame,
+  triggerQuestionEffect,
+  triggerWinAnimation,
+} from "./cosmetics-fx.js";
 
 const $ = id => document.getElementById(id);
 let ws, role = null, names = {}, units = {}, modes = {}, mine = null, questionIndex = null, deadlineAt = null, graceEndsAt = null, timer = null, ready = false;
 let account = null, authMode = "login", queued = false, countdownTimer = null;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
-let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, opponentFinished = false, lastAnswerMessage = "";
+let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, matchAvatarFrames = {}, opponentFinished = false, lastAnswerMessage = "";
 let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false;
 let laughReactionTimer = null, roundTransitionTimer = null, nextTimerTickAt = null;
 let questionStartingScores = { host: 0, guest: 0 };
@@ -153,6 +160,7 @@ function playerName() { return account.username; }
 function setMatchupAvatar(side, src, name) {
   const image = $(`match${side}Avatar`);
   const fallback = $(`match${side}Fallback`);
+  setAvatarFrame(image.parentElement, matchAvatarFrames[side.toLowerCase()]);
   fallback.textContent = name.slice(0, 1).toUpperCase();
   image.onerror = () => {
     image.hidden = true;
@@ -164,9 +172,10 @@ function setMatchupAvatar(side, src, name) {
   else image.removeAttribute("src");
 }
 
-function setGameAvatar(position, src, name) {
+function setGameAvatar(position, src, name, frameId) {
   const image = $(`gameAvatar${position}`);
   const fallback = $(`gameFallback${position}`);
+  setAvatarFrame(image.parentElement, frameId);
   fallback.textContent = name.slice(0, 1).toUpperCase();
   image.onerror = () => {
     image.hidden = true;
@@ -197,10 +206,16 @@ function applyRubyBalance(balance) {
   const displayedBalance = Math.max(Number($("statRubies").textContent) || 0, balance);
   $("statRubies").textContent = String(displayedBalance);
   if (account) account.stats.rubies = Math.max(Number(account.stats.rubies) || 0, displayedBalance);
+  updateRubyWallet();
   const wallet = $("rubyWallet");
   wallet.classList.remove("ruby-arrived");
   void wallet.offsetWidth;
   wallet.classList.add("ruby-arrived");
+}
+
+function updateRubyWallet() {
+  const balance = Number($("statRubies").textContent) || 0;
+  $("rubyWallet").setAttribute("aria-label", `Open the Ruby shop. Balance: ${balance} Rubies`);
 }
 
 function animateRubyReward(reward, sourceAvatar) {
@@ -289,8 +304,8 @@ function animateRoundScore(element, from, to) {
 
 function showRoundTransition(nextQuestion, total, scores, previousScores, correctAnswers, durationMs, tiebreaker = false) {
   clearInterval(roundTransitionTimer);
-  setGameAvatar("Break1", matchAvatars[role], names[role]);
-  setGameAvatar("Break2", matchAvatars[opp()], names[opp()]);
+  setGameAvatar("Break1", matchAvatars[role], names[role], matchAvatarFrames[role]);
+  setGameAvatar("Break2", matchAvatars[opp()], names[opp()], matchAvatarFrames[opp()]);
   $("roundPlayer1").textContent = names[role];
   $("roundPlayer2").textContent = names[opp()];
   for (const [index, playerRole] of [[1, role], [2, opp()]]) {
@@ -416,6 +431,7 @@ function renderDirectoryPlayer(player) {
   identity.className = "directory-identity";
   const avatar = document.createElement("div");
   avatar.className = "directory-avatar";
+  setAvatarFrame(avatar, player.avatarFrame);
   if (player.avatar) {
     const image = document.createElement("img");
     image.src = player.avatar;
@@ -502,7 +518,7 @@ async function api(path, options = {}) {
     headers.set("Authorization", `Bearer ${token}`);
   }
   const response = await fetch(path, { ...options, headers });
-  const body = await response.json();
+  const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(body.error || "Request failed.");
     error.status = response.status;
@@ -522,15 +538,15 @@ async function completeAccountDeletion(token) {
 }
 
 function showAccount(user) {
-  const previousRubies = user && account?.id === user.id
-    ? Number(account.stats?.rubies) || 0
-    : 0;
   account = user;
   const signedIn = Boolean(user);
-  $("statRubies").textContent = user
-    ? String(Math.max(Number(user.stats.rubies) || 0, previousRubies))
-    : "0";
-  if (user) user.stats.rubies = Number($("statRubies").textContent);
+  const rubies = user ? Number(user.stats?.rubies) || 0 : 0;
+  $("statRubies").textContent = String(rubies);
+  if (user && user.stats) user.stats.rubies = rubies;
+  updateRubyWallet();
+  setAvatarFrame($("accountBtn"), user?.equippedFrame || null);
+  setAvatarFrame($("profileAvatar").parentElement, user?.equippedFrame || null);
+  applyThemeCosmetics(user?.equippedCosmetics);
   $("signedOutView").hidden = signedIn;
   $("signedInView").hidden = !signedIn;
   $("guestAuthNotice").hidden = true;
@@ -544,7 +560,7 @@ function showAccount(user) {
     $("statWins").textContent = user.stats.wins;
     $("statLosses").textContent = user.stats.losses;
     $("statDraws").textContent = user.stats.draws;
-    $("statRubies").textContent = user.stats.rubies;
+    $("statRubies").textContent = String(rubies);
     $("statRating").textContent = user.stats.rating;
     $("rankedRecord").textContent = `${user.stats.rankedWins} wins \u00b7 ${user.stats.rankedLosses} losses`;
     $("guestNote").hidden = !user.isGuest;
@@ -807,13 +823,25 @@ function handle(m) {
       $("matchGuest").textContent = names.guest || "";
       if (m.role === role) {
         $("n1").textContent = `${m.username} (you)`;
-        setGameAvatar(1, matchAvatars[m.role], m.username);
+        setGameAvatar(1, matchAvatars[m.role], m.username, matchAvatarFrames[m.role]);
       } else if (role && m.role === opp()) {
         $("n2").textContent = m.username;
-        setGameAvatar(2, matchAvatars[m.role], m.username);
+        setGameAvatar(2, matchAvatars[m.role], m.username, matchAvatarFrames[m.role]);
       }
       $("roundPlayer1").textContent = names[role] || "";
       $("roundPlayer2").textContent = names[opp()] || "";
+      break;
+    case "player_frame_updated":
+      matchAvatarFrames[m.role] = m.avatarFrame || null;
+      setAvatarFrame($("matchHostAvatar").parentElement, matchAvatarFrames.host);
+      setAvatarFrame($("matchGuestAvatar").parentElement, matchAvatarFrames.guest);
+      if (m.role === role) {
+        setAvatarFrame($("gameAvatar1").parentElement, matchAvatarFrames[role]);
+        setAvatarFrame($("gameAvatarBreak1").parentElement, matchAvatarFrames[role]);
+      } else if (role && m.role === opp()) {
+        setAvatarFrame($("gameAvatar2").parentElement, matchAvatarFrames[opp()]);
+        setAvatarFrame($("gameAvatarBreak2").parentElement, matchAvatarFrames[opp()]);
+      }
       break;
     case "queued":
       queued = true;
@@ -865,6 +893,7 @@ function handle(m) {
       role = m.role;
       names = m.names;
       matchAvatars = m.avatars || {};
+      matchAvatarFrames = m.avatarFrames || {};
       opponentFinished = false;
       $("matchMode").textContent = m.ghost ? "GHOST MATCH" : `${modes[m.mode].toUpperCase()} MATCH`;
       const focusTopics = m.focusTopics || [];
@@ -909,10 +938,10 @@ function handle(m) {
       queued = false;
       $("queueStatus").textContent = "";
       updateMatchControls();
-      names = m.names; matchAvatars = m.avatars || matchAvatars; show("game");
+      names = m.names; matchAvatars = m.avatars || matchAvatars; matchAvatarFrames = m.avatarFrames || matchAvatarFrames; show("game");
       $("n1").textContent = names[role] + " (you)"; $("n2").textContent = names[opp()];
-      setGameAvatar(1, matchAvatars[role], names[role]);
-      setGameAvatar(2, matchAvatars[opp()], names[opp()]);
+      setGameAvatar(1, matchAvatars[role], names[role], matchAvatarFrames[role]);
+      setGameAvatar(2, matchAvatars[opp()], names[opp()], matchAvatarFrames[opp()]);
       $("s1").textContent = 0; $("s2").textContent = 0;
       questionStartingScores = { host: 0, guest: 0 };
       ownMatchFinished = false;
@@ -964,6 +993,7 @@ function handle(m) {
       $("waitingCard").hidden = true;
       $("laughButton").disabled = false;
       playSound("question");
+      triggerQuestionEffect($("questionCard"), account?.equippedCosmetics?.questionEffect, "question");
       mine = null;
       deadlineAt = performance.now() + m.remainingMs;
       graceEndsAt = null;
@@ -1041,7 +1071,16 @@ function handle(m) {
       } else if (!m.timedOut && !m.cheatViolation && currentReviewQuestion?.t === "f") {
         $("fv").classList.add(m.correct ? "ok" : "no");
       }
-      if (!m.timedOut) playSound(m.correct ? "answerCorrect" : "answerIncorrect");
+      if (!m.timedOut) {
+        if (m.correct) {
+          if (soundEnabled && audioContext) {
+            playCorrectAnswerSound(audioContext, m.soundId || account?.equippedCosmetics?.sound || null, false);
+          }
+          triggerQuestionEffect($("questionCard"), account?.equippedCosmetics?.questionEffect, "correct");
+        } else {
+          playSound("answerIncorrect");
+        }
+      }
       if (m.timedOut || m.cheatViolation) {
         mine = m.cheatViolation ? "cheating" : "timed-out";
         $("chs").querySelectorAll("button").forEach(button => { button.disabled = true; });
@@ -1087,7 +1126,11 @@ function handle(m) {
       break;
     case "opponent_answer":
       $("clock").classList.add("opponent-answered");
-      playSound(m.correct ? "opponentCorrect" : "opponentIncorrect");
+      if (m.correct) {
+        if (soundEnabled && audioContext) playCorrectAnswerSound(audioContext, m.soundId || null, true);
+      } else {
+        playSound("opponentIncorrect");
+      }
       break;
     case "end": {
       playSound(m.winner ? (m.winner === role ? "win" : "loss") : "question");
@@ -1099,6 +1142,9 @@ function handle(m) {
       $("laughButton").disabled = true;
       $("fv").disabled = true; $("fsub").disabled = true;
       show("end");
+      if (m.winner === role) {
+        triggerWinAnimation($("end"), account?.equippedCosmetics?.winAnimation);
+      }
       if (Array.isArray(m.questions)) reviewQuestions = m.questions;
       renderQuestionReview();
       $("reviewToggle").hidden = reviewQuestions.length === 0;
@@ -1119,7 +1165,7 @@ function handle(m) {
       break;
     }
     case "left":
-      clearInterval(timer); clearInterval(countdownTimer); hideRoundTransition(); clearSuddenDeath(); clearTimeout(laughReactionTimer); $("laughButton").disabled = true; role = null; show("lobby"); msg("Your opponent left the match.");
+      clearInterval(timer); clearInterval(countdownTimer); hideRoundTransition(); clearSuddenDeath(); clearTimeout(laughReactionTimer); $("laughButton").disabled = true; role = null; matchAvatarFrames = {}; show("lobby"); msg("Your opponent left the match.");
       break;
   }
 }
@@ -1220,7 +1266,7 @@ $("waitingReviewToggle").onclick = () => {
 $("again").onclick = () => {
   if (!$("rematchBtn").hidden) send({ type: "cancel_rematch" });
   resetRematch();
-  role = null; names = {}; show("lobby");
+  role = null; names = {}; matchAvatarFrames = {}; show("lobby");
 };
 
 async function reconnectAfterAuth() {

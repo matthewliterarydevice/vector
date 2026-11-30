@@ -1,0 +1,292 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+
+function createIsolatedServer(t) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "vector-shop-test-"));
+  const accountsFile = path.join(dataDir, "accounts.json");
+  fs.writeFileSync(accountsFile, JSON.stringify({ users: {} }, null, 2));
+
+  const previousEnv = {
+    DATA_DIR: process.env.DATA_DIR,
+    DATABASE_URL: process.env.DATABASE_URL,
+    NEON_AUTH_BASE_URL: process.env.NEON_AUTH_BASE_URL,
+    NEON_AUTH_JWKS_URL: process.env.NEON_AUTH_JWKS_URL,
+  };
+  process.env.DATA_DIR = dataDir;
+  process.env.DATABASE_URL = "";
+  process.env.NEON_AUTH_BASE_URL = "";
+  process.env.NEON_AUTH_JWKS_URL = "";
+
+  const serverPath = require.resolve("../server");
+  delete require.cache[serverPath];
+  const { server } = require("../server");
+
+  t.after(() => {
+    delete require.cache[serverPath];
+    for (const [key, value] of Object.entries(previousEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  return { server, accountsFile };
+}
+
+function updateCookies(setCookieHeader, existing = {}) {
+  const cookies = { ...existing };
+  const headers = Array.isArray(setCookieHeader)
+    ? setCookieHeader
+    : setCookieHeader ? [setCookieHeader] : [];
+  for (const header of headers) {
+    const [pair] = String(header).split(";");
+    const idx = pair.indexOf("=");
+    if (idx === -1) continue;
+    const name = pair.slice(0, idx).trim();
+    const value = pair.slice(idx + 1).trim();
+    if (/Max-Age=0/i.test(header) || value === "") delete cookies[name];
+    else cookies[name] = value;
+  }
+  return cookies;
+}
+
+function invokeJson(server, pathname, { method = "GET", body, cookies = {} } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = new EventEmitter();
+    req.url = pathname;
+    req.method = method;
+    req.socket = { encrypted: false };
+    req.headers = { "content-type": "application/json" };
+    const cookieStr = Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join("; ");
+    if (cookieStr) req.headers.cookie = cookieStr;
+    req.destroy = () => {};
+
+    let statusCode = 200;
+    let responseHeaders = {};
+    const chunks = [];
+    const res = {
+      writeHead(code, headers = {}) {
+        statusCode = code;
+        responseHeaders = headers;
+      },
+      end(chunk) {
+        if (chunk !== undefined) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+        const raw = Buffer.concat(chunks).toString("utf8");
+        try {
+          const data = raw ? JSON.parse(raw) : null;
+          const setCookie = responseHeaders["Set-Cookie"] || responseHeaders["set-cookie"];
+          resolve({
+            status: statusCode,
+            data,
+            cookies: updateCookies(setCookie, cookies),
+          });
+        } catch (error) {
+          reject(error);
+        }
+      },
+    };
+
+    server.emit("request", req, res);
+    process.nextTick(() => {
+      if (body !== undefined) req.emit("data", Buffer.from(JSON.stringify(body)));
+      req.emit("end");
+    });
+  });
+}
+
+test("shop HTTP routes enforce server-authoritative prices, validation, and guest-to-account merging", async t => {
+  const { server, accountsFile } = createIsolatedServer(t);
+
+  // Unauthenticated requests are rejected with 401.
+  const unauthBuy = await invokeJson(server, "/api/shop/purchase", {
+    method: "POST",
+    body: { frameId: "mint" },
+  });
+  assert.equal(unauthBuy.status, 401);
+
+  const unauthEquip = await invokeJson(server, "/api/profile/frame", {
+    method: "PUT",
+    body: { frameId: "mint" },
+  });
+  assert.equal(unauthEquip.status, 401);
+
+  // Create a guest session via /api/me.
+  const guestMe = await invokeJson(server, "/api/me");
+  assert.equal(guestMe.status, 200);
+  assert.equal(guestMe.data.user.isGuest, true);
+  let cookies = guestMe.cookies;
+  const guestId = guestMe.data.user.id;
+
+  // Insufficient Rubies (0 < 100), ignoring any client-spoofed price.
+  const tooPoor = await invokeJson(server, "/api/shop/purchase", {
+    method: "POST",
+    cookies,
+    body: { frameId: "mint", price: 0 },
+  });
+  assert.equal(tooPoor.status, 409);
+  assert.match(tooPoor.data.error, /enough Rubies/i);
+
+  // Cannot equip an unowned frame.
+  const equipUnowned = await invokeJson(server, "/api/profile/frame", {
+    method: "PUT",
+    cookies,
+    body: { frameId: "mint" },
+  });
+  assert.equal(equipUnowned.status, 409);
+
+  // Seed 150 Rubies on the guest account.
+  const db = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
+  db.users[guestId].stats.rubies = 150;
+  fs.writeFileSync(accountsFile, JSON.stringify(db, null, 2));
+
+  // Purchase Mint Orbit using catalog price (100), ignoring spoofed price: 1.
+  const bought = await invokeJson(server, "/api/shop/purchase", {
+    method: "POST",
+    cookies,
+    body: { frameId: "mint", price: 1 },
+  });
+  assert.equal(bought.status, 200);
+  assert.equal(bought.data.user.stats.rubies, 50);
+  assert.deepEqual(bought.data.user.ownedFrames, ["mint"]);
+  assert.equal(bought.data.user.equippedFrame, null);
+
+  // Duplicate purchase is rejected with 409 and balance remains unchanged.
+  const duplicate = await invokeJson(server, "/api/shop/purchase", {
+    method: "POST",
+    cookies,
+    body: { frameId: "mint" },
+  });
+  assert.equal(duplicate.status, 409);
+  const afterDuplicate = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
+  assert.equal(afterDuplicate.users[guestId].stats.rubies, 50);
+
+  // Equip owned Mint Orbit frame.
+  const equipped = await invokeJson(server, "/api/profile/frame", {
+    method: "PUT",
+    cookies,
+    body: { frameId: "mint" },
+  });
+  assert.equal(equipped.status, 200);
+  assert.equal(equipped.data.user.equippedFrame, "mint");
+
+  // Unknown frameId returns 400.
+  const unknownFrame = await invokeJson(server, "/api/profile/frame", {
+    method: "PUT",
+    cookies,
+    body: { frameId: "nonexistent" },
+  });
+  assert.equal(unknownFrame.status, 400);
+
+  // Invalid frameId type returns 400.
+  const invalidFrameType = await invokeJson(server, "/api/profile/frame", {
+    method: "PUT",
+    cookies,
+    body: { frameId: 123 },
+  });
+  assert.equal(invalidFrameType.status, 400);
+
+  // Registering a new account preserves the guest's owned/equipped frames and Rubies.
+  const registered = await invokeJson(server, "/api/register", {
+    method: "POST",
+    cookies,
+    body: { username: "ShopTester", password: "password123" },
+  });
+  assert.equal(registered.status, 200);
+  assert.equal(registered.data.user.isGuest, false);
+  assert.equal(registered.data.user.stats.rubies, 50);
+  assert.deepEqual(registered.data.user.ownedFrames, ["mint"]);
+  assert.equal(registered.data.user.equippedFrame, "mint");
+  cookies = registered.cookies;
+
+  // Public profile and player directory expose the equipped frame.
+  const profile = await invokeJson(server, "/api/profiles/ShopTester");
+  assert.equal(profile.status, 200);
+  assert.equal(profile.data.user.equippedFrame, "mint");
+
+  const players = await invokeJson(server, "/api/players?search=ShopTester");
+  assert.equal(players.status, 200);
+  assert.equal(players.data.players.length, 1);
+  assert.equal(players.data.players[0].avatarFrame, "mint");
+
+  // Unequip frame with frameId: null.
+  const unequipped = await invokeJson(server, "/api/profile/frame", {
+    method: "PUT",
+    cookies,
+    body: { frameId: null },
+  });
+  assert.equal(unequipped.status, 200);
+  assert.equal(unequipped.data.user.equippedFrame, null);
+  assert.deepEqual(unequipped.data.user.ownedFrames, ["mint"]);
+
+  // Sign out, earn/buy Solar Crown as a new guest, then log back in -> cosmetics merge.
+  await invokeJson(server, "/api/logout", { method: "POST", cookies, body: {} });
+  const secondGuest = await invokeJson(server, "/api/me");
+  assert.equal(secondGuest.status, 200);
+  const secondGuestId = secondGuest.data.user.id;
+  let guestCookies = secondGuest.cookies;
+
+  const db2 = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
+  db2.users[secondGuestId].stats.rubies = 300;
+  fs.writeFileSync(accountsFile, JSON.stringify(db2, null, 2));
+
+  const guestBuy = await invokeJson(server, "/api/shop/purchase", {
+    method: "POST",
+    cookies: guestCookies,
+    body: { frameId: "solar" },
+  });
+  assert.equal(guestBuy.status, 200);
+  assert.equal(guestBuy.data.user.stats.rubies, 50);
+
+  const guestEquip = await invokeJson(server, "/api/profile/frame", {
+    method: "PUT",
+    cookies: guestCookies,
+    body: { frameId: "solar" },
+  });
+  assert.equal(guestEquip.status, 200);
+
+  const loggedIn = await invokeJson(server, "/api/login", {
+    method: "POST",
+    cookies: guestCookies,
+    body: { username: "ShopTester", password: "password123" },
+  });
+  assert.equal(loggedIn.status, 200);
+  assert.equal(loggedIn.data.user.stats.rubies, 100);
+  assert.deepEqual(loggedIn.data.user.ownedFrames, ["mint", "solar"]);
+  assert.equal(loggedIn.data.user.equippedFrame, "solar");
+
+  // Seed Rubies and test purchasing & equipping a custom sound via /api/profile/cosmetic.
+  const db3 = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
+  const tester = Object.values(db3.users).find(u => u.username === "ShopTester");
+  tester.stats.rubies = 500;
+  fs.writeFileSync(accountsFile, JSON.stringify(db3, null, 2));
+
+  const buySound = await invokeJson(server, "/api/shop/purchase", {
+    method: "POST",
+    cookies: loggedIn.cookies,
+    body: { itemId: "sound-chime", price: 0 },
+  });
+  assert.equal(buySound.status, 200);
+  assert.equal(buySound.data.user.stats.rubies, 350);
+  assert.ok(buySound.data.user.ownedCosmetics.includes("sound-chime"));
+
+  const equipWrongCategory = await invokeJson(server, "/api/profile/cosmetic", {
+    method: "PUT",
+    cookies: loggedIn.cookies,
+    body: { category: "background", itemId: "sound-chime" },
+  });
+  assert.equal(equipWrongCategory.status, 400);
+
+  const equipSound = await invokeJson(server, "/api/profile/cosmetic", {
+    method: "PUT",
+    cookies: loggedIn.cookies,
+    body: { category: "sound", itemId: "sound-chime" },
+  });
+  assert.equal(equipSound.status, 200);
+  assert.equal(equipSound.data.user.equippedCosmetics.sound, "sound-chime");
+});

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Shop | study1v1</title>
+<link rel="icon" type="image/svg+xml" href="/logo-mark.svg">
+<link rel="icon" type="image/png" sizes="512x512" href="/logo-mark.png">
+<link rel="apple-touch-icon" href="/logo-mark.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="shop-page">
+<header class="top">
+  <div>
+    <a class="brand brand-link" href="/" aria-label="study1v1 home"><img class="brand-mark" src="/logo-mark.svg" width="34" height="34" alt=""><span class="brand-wordmark">study<span class="brand-duel">1v1</span></span></a>
+    <span class="tag">The Shop</span>
+    <div class="shop-top-right">
+      <div class="shop-balance-pill" aria-label="Ruby balance">
+        <span class="ruby-gem" aria-hidden="true"></span>
+        <strong id="shopBalance">0</strong>
+        <span>Rubies</span>
+      </div>
+      <a class="top-nav-link" href="/">Back to game</a>
+    </div>
+  </div>
+</header>
+
+<main class="shop-main">
+  <section class="card shop-hero">
+    <div class="shop-hero-copy">
+      <p class="shop-eyebrow">RUBY COSMETICS</p>
+      <h1>THE SHOP</h1>
+      <p class="shop-subtitle">Spend earned Rubies on profile frames, custom correct-answer sounds heard by both players, question effects, arena backgrounds, card styles, and win animations.</p>
+      <p class="shop-hero-note">Earn 20–30 Rubies for every correct answer in a match.</p>
+    </div>
+    <div class="shop-loadout" id="shopLoadout">
+      <div class="shop-loadout-head">
+        <div class="shop-avatar shop-loadout-avatar" id="loadoutAvatar">?</div>
+        <div class="shop-loadout-identity">
+          <strong id="loadoutName">Loading profile…</strong>
+          <span id="loadoutMeta">0 cosmetics unlocked</span>
+        </div>
+      </div>
+      <dl class="shop-loadout-slots" id="loadoutSlots"></dl>
+    </div>
+  </section>
+
+  <nav class="shop-tabs" id="shopTabs" role="tablist" aria-label="Cosmetic categories"></nav>
+  <p class="shop-category-subtitle" id="shopCategorySubtitle"></p>
+  <p class="msg shop-message" id="shopMessage" role="status" aria-live="polite"></p>
+
+  <section class="shop-catalog-grid" id="shopItems" aria-live="polite"></section>
+</main>
+
+<footer class="foot">
+  <div class="footer-meta"><a class="footer-link" href="/">Play a match</a><a class="footer-link" href="/leaderboard">Ranked leaderboard</a></div>
+  <details><summary>About study1v1</summary><p>AP Physics 1 head-to-head practice. Not affiliated with or endorsed by College Board.</p></details>
+</footer>
+
+<script src="/shop.bundle.js"></script>
+</body>
+</html>

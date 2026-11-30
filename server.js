@@ -17,6 +17,13 @@ const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("./bot-timing");
 const { recordMatchStats } = require("./match-stats");
 const { awardRubies, randomRubyReward } = require("./ruby-rewards");
 const {
+  equipCosmetic,
+  equipProfileFrame,
+  getCosmeticsState,
+  getProfileFrameState,
+  purchaseCosmetic,
+} = require("./shop-items");
+const {
   createRaceState,
   addLaughPenalty,
   submitAnswer,
@@ -180,12 +187,18 @@ function verifyPassword(password, stored) {
 }
 
 function publicUser(user) {
+  const { ownedFrames, equippedFrame } = getProfileFrameState(user);
+  const { owned: ownedCosmetics, equipped: equippedCosmetics } = getCosmeticsState(user);
   return {
     id: user.id,
     username: user.username,
     avatar: user.avatar || (user.isGuest ? "/default-avatar.svg" : null),
     isGuest: Boolean(user.isGuest),
     stats: userStats(user),
+    ownedFrames,
+    equippedFrame,
+    ownedCosmetics,
+    equippedCosmetics,
   };
 }
 
@@ -193,6 +206,7 @@ function publicDirectoryUser(user, stats) {
   return {
     username: user.username,
     avatar: user.avatar || null,
+    avatarFrame: getProfileFrameState(user).equippedFrame,
     stats,
     canGhost: replayableMatches(user.history).length > 0,
   };
@@ -269,6 +283,8 @@ async function getOrCreateGuest(req) {
       guestSessionHash: guestSessionHash(token),
       stats: { ...DEFAULT_STATS },
       history: [],
+      ownedFrames: [],
+      equippedFrame: null,
     };
     db.users[guest.id] = guest;
     return guest;
@@ -362,7 +378,7 @@ const server = http.createServer(async (req, res) => {
       if (!/^[A-Za-z0-9_-]{3,16}$/.test(username)) return json(res, 400, { error: "Username must be 3-16 letters, numbers, _ or -." });
       if (password.length < 6) return json(res, 400, { error: "Password must be at least 6 characters." });
       const id = crypto.randomUUID();
-      const user = { id, username, passwordHash: hashPassword(password), stats: { ...DEFAULT_STATS } };
+      const user = { id, username, passwordHash: hashPassword(password), stats: { ...DEFAULT_STATS }, ownedFrames: [], equippedFrame: null };
       const saved = await updateAccounts(db => {
         if (Object.values(db.users).some(candidate => candidate.username.toLowerCase() === username.toLowerCase())) {
           return NO_ACCOUNT_WRITE;
@@ -514,7 +530,7 @@ const server = http.createServer(async (req, res) => {
         const prior = Object.values(db.users).find(candidate => candidate.username.toLowerCase() === username.toLowerCase());
         const guest = guestAccountForRequest(db, req);
         if (prior && prior.id !== guest?.id) return NO_ACCOUNT_WRITE;
-        const created = { id: subject, username, stats: { ...DEFAULT_STATS } };
+        const created = { id: subject, username, stats: { ...DEFAULT_STATS }, ownedFrames: [], equippedFrame: null };
         linkedGuest = linkGuestAccount(db, req, created);
         db.users[subject] = created;
         return created;
@@ -605,6 +621,138 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname === "/api/shop/purchase" && req.method === "POST") {
+    (async () => {
+      const body = await readBody(req);
+      const itemId = body && typeof body === "object" && !Array.isArray(body)
+        ? (body.itemId ?? body.frameId)
+        : undefined;
+      const user = await sessionUser(req);
+      if (!user) return json(res, 401, { error: "Create a profile before shopping." });
+
+      let outcome;
+      const updated = await updateAccounts(db => {
+        const account = db.users[user.id];
+        if (!account) {
+          outcome = "not-found";
+          return NO_ACCOUNT_WRITE;
+        }
+        outcome = purchaseCosmetic(account, itemId).status;
+        return outcome === "purchased" ? account : NO_ACCOUNT_WRITE;
+      });
+      if (!updated) {
+        if (outcome === "unknown-item") return json(res, 400, { error: "That item is not available." });
+        if (outcome === "already-owned") return json(res, 409, { error: "You already own that item." });
+        if (outcome === "insufficient-rubies") return json(res, 409, { error: "You don't have enough Rubies for that item." });
+        return json(res, 404, { error: "Profile not found." });
+      }
+      return json(res, 200, { user: publicUser(updated) });
+    })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
+  if (url.pathname === "/api/profile/cosmetic" && req.method === "PUT") {
+    (async () => {
+      const body = await readBody(req);
+      if (!body || typeof body !== "object" || Array.isArray(body) ||
+          typeof body.category !== "string" ||
+          (body.itemId !== null && typeof body.itemId !== "string")) {
+        return json(res, 400, { error: "Choose a valid cosmetic item." });
+      }
+      const user = await sessionUser(req);
+      if (!user) return json(res, 401, { error: "Sign in to customize your profile." });
+
+      let outcome;
+      const updated = await updateAccounts(db => {
+        const account = db.users[user.id];
+        if (!account) {
+          outcome = "not-found";
+          return NO_ACCOUNT_WRITE;
+        }
+        outcome = equipCosmetic(account, body.category, body.itemId).status;
+        return outcome === "equipped" ? account : NO_ACCOUNT_WRITE;
+      });
+      if (!updated) {
+        if (outcome === "unknown-category" || outcome === "unknown-item") {
+          return json(res, 400, { error: "That cosmetic item is not available." });
+        }
+        if (outcome === "not-owned") return json(res, 409, { error: "Buy that item before equipping it." });
+        return json(res, 404, { error: "Profile not found." });
+      }
+
+      const cosmetics = getCosmeticsState(updated).equipped;
+      for (const client of wss.clients) {
+        if (client.account?.id !== user.id) continue;
+        const room = client.room;
+        const role = client.role;
+        const player = room?.players?.[role];
+        if (!player || player.accountId !== user.id) continue;
+        if (body.category === "sound" && room.playerSounds) {
+          room.playerSounds[role] = cosmetics.sound;
+        }
+        if (body.category === "frame") {
+          for (const participantRole of ["host", "guest"]) {
+            const participant = room.players[participantRole];
+            if (participant?.ws) send(participant.ws, {
+              type: "player_frame_updated",
+              role,
+              avatarFrame: cosmetics.frame,
+            });
+          }
+        }
+      }
+      return json(res, 200, { user: publicUser(updated) });
+    })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
+  if (url.pathname === "/api/profile/frame" && req.method === "PUT") {
+    (async () => {
+      const body = await readBody(req);
+      if (!body || typeof body !== "object" || Array.isArray(body) ||
+          (body.frameId !== null && typeof body.frameId !== "string")) {
+        return json(res, 400, { error: "Choose a valid profile frame." });
+      }
+      const user = await sessionUser(req);
+      if (!user) return json(res, 401, { error: "Sign in to customize your profile." });
+
+      let outcome;
+      const updated = await updateAccounts(db => {
+        const account = db.users[user.id];
+        if (!account) {
+          outcome = "not-found";
+          return NO_ACCOUNT_WRITE;
+        }
+        outcome = equipProfileFrame(account, body.frameId).status;
+        return outcome === "equipped" ? account : NO_ACCOUNT_WRITE;
+      });
+      if (!updated) {
+        if (outcome === "unknown-item") return json(res, 400, { error: "That frame is not available." });
+        if (outcome === "not-owned") return json(res, 409, { error: "Buy that frame before equipping it." });
+        return json(res, 404, { error: "Profile not found." });
+      }
+
+      const equippedFrame = getProfileFrameState(updated).equippedFrame;
+      for (const client of wss.clients) {
+        if (client.account?.id !== user.id) continue;
+        const room = client.room;
+        const role = client.role;
+        const player = room?.players?.[role];
+        if (!player || player.accountId !== user.id) continue;
+        for (const participantRole of ["host", "guest"]) {
+          const participant = room.players[participantRole];
+          if (participant?.ws) send(participant.ws, {
+            type: "player_frame_updated",
+            role,
+            avatarFrame: equippedFrame,
+          });
+        }
+      }
+      return json(res, 200, { user: publicUser(updated) });
+    })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
   if (url.pathname === "/api/profile/username" && req.method === "PUT") {
     (async () => {
       const body = await readBody(req);
@@ -665,6 +813,7 @@ const server = http.createServer(async (req, res) => {
 
   let p = decodeURIComponent(req.url.split("?")[0]);
   if (p === "/") p = "/index.html";
+  if (p === "/shop" || p === "/shop/") p = "/shop.html";
   if (p === "/leaderboard" || p === "/leaderboard/") p = "/leaderboard.html";
   if (/^\/profile\/[A-Za-z0-9_-]{3,16}\/?$/.test(p)) p = "/profile.html";
   const file = path.join(PUB, path.normalize(p));
@@ -1295,6 +1444,7 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
   const elapsedMs = Date.now() - r.startedAt;
   if (!submitAnswer(r.race, role, ok, r.total, elapsedMs)) return;
   const rubyReward = ok && r.players[role].accountId ? randomRubyReward() : null;
+  const correctSoundId = ok ? (r.playerSounds?.[role] || null) : null;
   send(r.players[role].ws, {
     type: "answer_result",
     questionIndex,
@@ -1302,10 +1452,15 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
     finished: questionIndex === r.total - 1,
     answer: b.answer,
     unit: b.unitLabel || null,
+    ...(correctSoundId ? { soundId: correctSoundId } : {}),
     ...(cheatViolation ? { cheatViolation: true } : {}),
     ...(it.t === "f" ? { tolerance: b.tolerance } : {}),
   });
-  send(r.players[other(role)].ws, { type: "opponent_answer", correct: ok });
+  send(r.players[other(role)].ws, {
+    type: "opponent_answer",
+    correct: ok,
+    ...(correctSoundId ? { soundId: correctSoundId } : {}),
+  });
   if (rubyReward !== null) awardCorrectAnswerRubies(r.players[role], questionIndex, rubyReward);
   if (cheatViolation) {
     send(r.players[role].ws, {
@@ -1400,16 +1555,36 @@ async function startMatch(r) {
       : db.users[r.players.guest.accountId]?.avatar ||
         (db.users[r.players.guest.accountId]?.isGuest ? "/default-avatar.svg" : null),
   };
+  const avatarFrames = {
+    host: db.users[r.players.host.accountId]
+      ? getProfileFrameState(db.users[r.players.host.accountId]).equippedFrame
+      : null,
+    guest: r.bot ? null : r.players.guest.isGhost
+      ? r.players.guest.avatarFrame || null
+      : db.users[r.players.guest.accountId]
+        ? getProfileFrameState(db.users[r.players.guest.accountId]).equippedFrame
+        : null,
+  };
+  r.playerSounds = {
+    host: db.users[r.players.host.accountId]
+      ? getCosmeticsState(db.users[r.players.host.accountId]).equipped.sound
+      : null,
+    guest: r.bot ? null : r.players.guest.isGhost
+      ? r.players.guest.soundId || null
+      : db.users[r.players.guest.accountId]
+        ? getCosmeticsState(db.users[r.players.guest.accountId]).equipped.sound
+        : null,
+  };
   const bot = r.bot ? { difficulty: r.botDifficulty, label: BOT_DIFFICULTIES[r.botDifficulty].label } : null;
   const ghost = r.ghost ? { source: r.ghostSource } : null;
   r.phase = "countdown";
-  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, bot, ghost, focusTopics: r.focusTopics, remainingMs: MATCH_COUNTDOWN_MS });
-  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, bot, ghost, focusTopics: r.focusTopics, remainingMs: MATCH_COUNTDOWN_MS });
+  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, avatarFrames, bot, ghost, focusTopics: r.focusTopics, remainingMs: MATCH_COUNTDOWN_MS });
+  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, avatarFrames, bot, ghost, focusTopics: r.focusTopics, remainingMs: MATCH_COUNTDOWN_MS });
   r.timer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "countdown") return;
     r.startedAt = Date.now();
-    send(r.players.host.ws, { type: "start", names, role: "host", avatars, total: r.total });
-    send(r.players.guest.ws, { type: "start", names, role: "guest", avatars, total: r.total });
+    send(r.players.host.ws, { type: "start", names, role: "host", avatars, avatarFrames, total: r.total });
+    send(r.players.guest.ws, { type: "start", names, role: "guest", avatars, avatarFrames, total: r.total });
     r.phase = "q";
     sendProgress(r);
     sendQuestion(r);
@@ -1665,6 +1840,8 @@ async function startGhostMatch(ws, message) {
     isGhost: true,
     ghostQuestions: replay.questions,
     avatar: target.avatar || null,
+    avatarFrame: getProfileFrameState(target).equippedFrame,
+    soundId: getCosmeticsState(target).equipped.sound,
   };
   const room = makeRoom(unit, "casual", {
     ws, name: ws.account.username, accountId: ws.account.id,
@@ -1674,17 +1851,22 @@ async function startGhostMatch(ws, message) {
 }
 
 // Drop dead connections (also keeps hosted proxies from idling the socket).
-setInterval(() => {
+const heartbeat = setInterval(() => {
   wss.clients.forEach(ws => {
     if (!ws.isAlive) return ws.terminate();
     ws.isAlive = false; ws.ping();
   });
 }, 30000);
+heartbeat.unref();
 
 const PORT = process.env.PORT || 3000;
-initializeStorage()
-  .then(() => server.listen(PORT, () => console.log("study1v1 running on http://localhost:" + PORT)))
-  .catch(error => {
-    console.error("Failed to initialize account storage:", error);
-    process.exitCode = 1;
-  });
+if (require.main === module) {
+  initializeStorage()
+    .then(() => server.listen(PORT, () => console.log("study1v1 running on http://localhost:" + PORT)))
+    .catch(error => {
+      console.error("Failed to initialize account storage:", error);
+      process.exitCode = 1;
+    });
+}
+
+module.exports = { server, initializeStorage };
