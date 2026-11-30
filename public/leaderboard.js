@@ -72,51 +72,57 @@ function renderPlayer(player, index, isAdmin) {
   rating.textContent = `${player.stats.rating} Elo`;
   row.append(rank, identity, rating);
 
-  if (isAdmin && !player.isAdminPlayer) {
+  if (isAdmin) {
     row.classList.add("leaderboard-player--admin");
     const adminActions = document.createElement("div");
     adminActions.className = "leaderboard-admin-actions";
 
-    const moderationButton = document.createElement("button");
-    moderationButton.className = "btn ghost leaderboard-ban-button";
-    moderationButton.type = "button";
-    const updateButton = () => {
-      moderationButton.textContent = player.banned ? "Unban" : "Ban";
-      moderationButton.setAttribute(
-        "aria-label",
-        `${player.banned ? "Unban" : "Ban"} ${player.username}`,
-      );
-      row.classList.toggle("leaderboard-player-banned", player.banned);
-    };
-    updateButton();
-    moderationButton.addEventListener("click", async () => {
-      const banned = !player.banned;
-      if (banned && !window.confirm(
-        `Ban ${player.username}? They will be disconnected and cannot play until an admin unbans them.`,
-      )) return;
+    if (!player.isAdminPlayer) {
+      const moderationButton = document.createElement("button");
+      moderationButton.className = "btn ghost leaderboard-ban-button";
+      moderationButton.type = "button";
+      const updateButton = () => {
+        moderationButton.textContent = player.banned ? "Unban" : "Ban";
+        moderationButton.setAttribute(
+          "aria-label",
+          `${player.banned ? "Unban" : "Ban"} ${player.username}`,
+        );
+        row.classList.toggle("leaderboard-player-banned", player.banned);
+      };
+      updateButton();
+      moderationButton.addEventListener("click", async () => {
+        const banned = !player.banned;
+        if (banned && !window.confirm(
+          `Ban ${player.username}? They will be disconnected and cannot play until an admin unbans them.`,
+        )) return;
 
-      moderationButton.disabled = true;
-      try {
-        const response = await fetch("/api/admin/leaderboard-ban", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...await getAuthHeaders() },
-          body: JSON.stringify({ username: player.username, banned }),
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Could not update this player's ban.");
-        player.banned = result.banned;
-        updateButton();
-        $("leaderboardMessage").textContent = player.banned
-          ? `${player.username} has been banned and disconnected.`
-          : `${player.username} has been unbanned.`;
-      } catch (error) {
-        $("leaderboardMessage").textContent = error.message || "Could not update this player's ban.";
-      } finally {
-        moderationButton.disabled = false;
-      }
-    });
+        moderationButton.disabled = true;
+        try {
+          const response = await fetch("/api/admin/leaderboard-ban", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...await getAuthHeaders() },
+            body: JSON.stringify({ username: player.username, banned }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Could not update this player's ban.");
+          player.banned = result.banned;
+          updateButton();
+          $("leaderboardMessage").textContent = player.banned
+            ? `${player.username} has been banned and disconnected.`
+            : `${player.username} has been unbanned.`;
+        } catch (error) {
+          $("leaderboardMessage").textContent = error.message || "Could not update this player's ban.";
+        } finally {
+          moderationButton.disabled = false;
+        }
+      });
+      adminActions.append(moderationButton);
+    }
 
-    for (const [operation, label] of [["add", "Add"], ["remove", "Remove"]]) {
+    const rubyOperations = player.isAdminPlayer
+      ? [["add", "Add"]]
+      : [["add", "Add"], ["remove", "Remove"]];
+    for (const [operation, label] of rubyOperations) {
       const gemsButton = document.createElement("button");
       gemsButton.className = "btn ghost leaderboard-gems-button";
       gemsButton.type = "button";
@@ -155,7 +161,6 @@ function renderPlayer(player, index, isAdmin) {
       adminActions.append(gemsButton);
     }
 
-    adminActions.prepend(moderationButton);
     row.append(adminActions);
   }
 

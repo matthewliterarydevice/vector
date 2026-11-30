@@ -341,20 +341,28 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
   assert.deepEqual(profileWithBadges.data.user.equippedBadges, ["badge-ruby", "badge-collector"]);
 });
 
-test("leaderboard admins can ban and unban players; bans disconnect and block WebSockets", async t => {
-  const { server, accountsFile } = createIsolatedServer(t, { adminEmails: "Admin@Example.com" });
+test("leaderboard admins can manage players and add Rubies to admin accounts", async t => {
+  const { server, accountsFile } = createIsolatedServer(t, {
+    adminEmails: "Admin@Example.com,peer-admin@example.com",
+  });
   const admin = await invokeJson(server, "/api/register", {
     method: "POST",
     body: { username: "AdminMod", email: "admin@example.com", password: "admin-password" },
+  });
+  const peerAdmin = await invokeJson(server, "/api/register", {
+    method: "POST",
+    body: { username: "AdminPeer", email: "peer-admin@example.com", password: "peer-admin-password" },
   });
   const target = await invokeJson(server, "/api/register", {
     method: "POST",
     body: { username: "RankedTarget", email: "player@example.com", password: "target-password" },
   });
   assert.equal(admin.status, 200);
+  assert.equal(peerAdmin.status, 200);
   assert.equal(target.status, 200);
 
   const db = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
+  Object.assign(db.users[peerAdmin.data.user.id].stats, { rankedGames: 1, rankedWins: 1, rating: 1100 });
   Object.assign(db.users[target.data.user.id].stats, { rankedGames: 1, rankedWins: 1, rating: 1200 });
   fs.writeFileSync(accountsFile, JSON.stringify(db, null, 2));
 
@@ -377,6 +385,10 @@ test("leaderboard admins can ban and unban players; bans disconnect and block We
   const adminLeaderboard = await invokeJson(server, "/api/leaderboard", { cookies: admin.cookies });
   assert.equal(adminLeaderboard.data.isAdmin, true);
   assert.equal(adminLeaderboard.data.players[0].banned, false);
+  assert.equal(
+    adminLeaderboard.data.players.find(player => player.username === "AdminPeer").isAdminPlayer,
+    true,
+  );
 
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -454,10 +466,22 @@ test("leaderboard admins can ban and unban players; bans disconnect and block We
   assert.equal((await adjustRubies("add", 25, admin.cookies)).status, 200);
   assert.equal(JSON.parse(fs.readFileSync(accountsFile, "utf8")).users[target.data.user.id].stats.rubies, 75);
 
-  const deniedAdminAdjustment = await invokeJson(server, "/api/admin/leaderboard-rubies", {
+  const adminRubyAddition = await invokeJson(server, "/api/admin/leaderboard-rubies", {
     method: "POST",
     cookies: admin.cookies,
-    body: { username: "AdminMod", operation: "add", amount: 10 },
+    body: { username: "AdminPeer", operation: "add", amount: 10 },
   });
-  assert.equal(deniedAdminAdjustment.status, 403);
+  assert.equal(adminRubyAddition.status, 200);
+  assert.equal(adminRubyAddition.data.balance, 10);
+  assert.equal(
+    JSON.parse(fs.readFileSync(accountsFile, "utf8")).users[peerAdmin.data.user.id].stats.rubies,
+    10,
+  );
+
+  const deniedAdminRemoval = await invokeJson(server, "/api/admin/leaderboard-rubies", {
+    method: "POST",
+    cookies: admin.cookies,
+    body: { username: "AdminPeer", operation: "remove", amount: 1 },
+  });
+  assert.equal(deniedAdminRemoval.status, 403);
 });

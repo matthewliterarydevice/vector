@@ -710,7 +710,7 @@ const server = http.createServer(async (req, res) => {
           outcome = "not-found";
           return NO_ACCOUNT_WRITE;
         }
-        if (isAdmin(target)) {
+        if (isAdmin(target) && body.operation !== "add") {
           outcome = "admin";
           return NO_ACCOUNT_WRITE;
         }
@@ -742,7 +742,9 @@ const server = http.createServer(async (req, res) => {
 
       if (!updated) {
         if (outcome === "not-found") return json(res, 404, { error: "Player not found." });
-        if (outcome === "admin") return json(res, 403, { error: "Admins cannot have Rubies adjusted here." });
+        if (outcome === "admin") {
+          return json(res, 403, { error: "Admin accounts can only receive Ruby additions here." });
+        }
         if (outcome === "insufficient-balance") {
           return json(res, 400, { error: "The player does not have enough Rubies to remove that amount." });
         }
