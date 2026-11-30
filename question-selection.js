@@ -67,21 +67,36 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
   }
 
   function selectQuestions(unit, levels, topicIds) {
-    const easyLevels = levels.filter(level => level === "e");
-    const hardLevels = levels.filter(level => level === "h");
-    if (!easyLevels.length || !hardLevels.length) {
+    const hasEasy = levels.includes("e");
+    const hasMedium = levels.includes("m");
+    const hasHard = levels.includes("h");
+    if (!hasEasy || !hasHard) {
       throw new Error(`Quiz requires Easy and Hard questions in ${unit}.`);
     }
 
-    for (const easyMcCount of shuffle([0, 1, 2])) {
-      const counts = [
-        ["m", "e", easyMcCount],
-        ["m", "h", 3 - easyMcCount],
-        ["f", "e", 2 - easyMcCount],
-        ["f", "h", easyMcCount],
-      ];
+    const mcSplits = hasMedium
+      ? shuffle([[1, 2, 0], [1, 1, 1], [1, 0, 2], [0, 2, 1], [0, 1, 2]])
+      : shuffle([0, 1, 2]).map(easyMc => [easyMc, 0, 3 - easyMc]);
+
+    for (const [easyMc, medMc, hardMc] of mcSplits) {
+      const counts = hasMedium
+        ? [
+          ["m", "e", easyMc],
+          ["m", "m", medMc],
+          ["m", "h", hardMc],
+          ["f", "e", 1 - easyMc],
+          ["f", "m", 2 - medMc],
+          ["f", "h", 2 - hardMc],
+        ]
+        : [
+          ["m", "e", easyMc],
+          ["m", "h", hardMc],
+          ["f", "e", 2 - easyMc],
+          ["f", "h", easyMc],
+        ];
       const slots = [];
       for (const [type, level, count] of counts) {
+        if (count <= 0) continue;
         const pool = orderedCandidates(type, unit, level, topicIds);
         for (let index = 0; index < count; index++) slots.push(pool);
       }

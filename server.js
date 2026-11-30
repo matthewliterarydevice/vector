@@ -15,7 +15,7 @@ const {
 const { renameAccountUsername } = require("./account-username");
 const { BOT_DIFFICULTIES, getBotAnswerDelay } = require("./bot-timing");
 const { recordMatchStats } = require("./match-stats");
-const { awardRubies, randomRubyReward } = require("./ruby-rewards");
+const { awardRubies, randomRubyReward, randomPracticeRubyReward } = require("./ruby-rewards");
 const {
   equipCosmetic,
   equipProfileFrame,
@@ -90,8 +90,8 @@ const pool = DATABASE_URL
   : null;
 const sessions = new Map();
 const MODES = { casual: "Casual", ranked: "Ranked" };
-const MODE_LEVELS = { casual: ["e", "h"], ranked: ["e", "h"] };
-const DEFAULT_STATS = { games: 0, wins: 0, losses: 0, draws: 0, rubies: 0, rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000 };
+const MODE_LEVELS = { casual: ["e", "m", "h"], ranked: ["e", "m", "h"] };
+const DEFAULT_STATS = { games: 0, wins: 0, losses: 0, draws: 0, winStreak: 0, bestWinStreak: 0, rubies: 0, rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000 };
 const PLAYER_PAGE_SIZE = 30;
 const LEADERBOARD_SIZE = 50;
 const ADMIN_EMAILS = new Set(
@@ -1442,20 +1442,22 @@ function resolveQuestion(r, questionIndex) {
     return;
   }
   r.phase = "break";
+  const breakDurationMs = r.practice ? 1_400 : BETWEEN_QUESTIONS_MS;
   both(r, {
     type: "round_break",
     nextQuestion: r.race.progress.host + 1,
     total: r.total,
     scores: { ...r.race.scores },
     correctAnswers,
-    durationMs: BETWEEN_QUESTIONS_MS,
+    durationMs: breakDurationMs,
     tiebreaker: r.tiebreakerActive,
+    practice: Boolean(r.practice),
   });
   r.breakTimer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "break") return;
     r.breakTimer = null;
     sendQuestion(r);
-  }, BETWEEN_QUESTIONS_MS);
+  }, breakDurationMs);
 }
 
 function lockPendingPlayers(r, questionIndex) {
@@ -1469,17 +1471,20 @@ function lockPendingPlayers(r, questionIndex) {
 }
 
 function startGracePeriod(r, questionIndex) {
-  const graceMs = getGracePeriodMs();
+  const questionDiff = r.items[questionIndex] ? entry(r.items[questionIndex]).diff : null;
+  const graceMs = getGracePeriodMs(questionDiff);
+  const remainingMs = Math.max(0, (r.questionDeadlineAt || Date.now()) - Date.now());
+  const effectiveGraceMs = Math.min(graceMs, remainingMs);
   clearTimeout(r.questionTimer);
   r.questionTimer = null;
-  r.graceEndsAt = Date.now() + graceMs;
+  r.graceEndsAt = Date.now() + effectiveGraceMs;
   sendRoundState(r);
   r.graceTimer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "q" ||
         r.questionIndex !== questionIndex || questionResolved(r.race)) return;
     lockPendingPlayers(r, questionIndex);
     resolveQuestion(r, questionIndex);
-  }, graceMs);
+  }, effectiveGraceMs);
 }
 
 function startSuddenDeath(r, finishedRole) {
@@ -1552,7 +1557,7 @@ function scheduleGhostAnswer(r, questionIndex, durationMs) {
 
 async function endMatch(r) {
   if (r.phase === "done") return;
-  const winner = matchWinner(r.race);
+  const winner = r.practice ? null : matchWinner(r.race);
   r.phase = "done";
   clearTimeout(r.botTimer);
   clearTimeout(r.questionTimer);
@@ -1561,23 +1566,25 @@ async function endMatch(r) {
   clearTimeout(r.ghostTimer);
   clearTimeout(r.breakTimer);
   let historySaved = true;
+  let updatedStreaks = { host: 0, guest: 0 };
   try {
-    await recordMatchResult(r);
+    updatedStreaks = (await recordMatchResult(r)) || updatedStreaks;
   } catch (error) {
     historySaved = false;
     console.error("Failed to save match result:", error);
   }
-  if (winner && r.players[winner].accountId) {
+  if (!r.practice && winner && r.players[winner].accountId) {
     awardRubyReward(r.players[winner], 50);
   }
-  const winnerWinAnimation = winner && r.playerCosmetics?.[winner]?.winAnimation
+  const winnerWinAnimation = !r.practice && winner && r.playerCosmetics?.[winner]?.winAnimation
     ? r.playerCosmetics[winner].winAnimation
     : null;
-  const winnerDefeatTaunt = winner && r.playerCosmetics?.[winner]?.defeatTaunt
+  const winnerDefeatTaunt = !r.practice && winner && r.playerCosmetics?.[winner]?.defeatTaunt
     ? r.playerCosmetics[winner].defeatTaunt
     : null;
   const result = {
     type: "end",
+    practice: Boolean(r.practice),
     scores: r.race.scores,
     progress: r.race.progress,
     total: r.total,
@@ -1588,12 +1595,13 @@ async function endMatch(r) {
     rematchAllowed: !r.ghost,
   };
   const rematch = result.rematchAllowed
-    ? { units: r.units, mode: r.mode, players: r.players, bot: r.bot, botDifficulty: r.botDifficulty, accepted: new Set() }
+    ? { units: r.units, mode: r.mode, players: r.players, bot: r.bot, botDifficulty: r.botDifficulty, practice: r.practice, accepted: new Set() }
     : null;
   for (const role of ["host", "guest"]) {
     if (r.players[role].ws) r.players[role].ws.rematch = rematch;
     send(r.players[role].ws, {
       ...result,
+      winStreak: updatedStreaks[role] || 0,
       questions: questionsForPlayer(r.questionHistory, role),
     });
   }
@@ -1624,8 +1632,9 @@ function awardRubyReward(player, amount, questionIndex) {
 }
 
 async function recordMatchResult(r) {
-  if (!r.players.guest) return;
-  const winner = matchWinner(r.race);
+  if (!r.players.guest) return { host: 0, guest: 0 };
+  const winner = r.practice ? null : matchWinner(r.race);
+  const streaks = { host: 0, guest: 0 };
   await updateAccounts(db => {
     const users = {};
     const outcomes = {};
@@ -1634,10 +1643,10 @@ async function recordMatchResult(r) {
       const player = r.players[role];
       users[role] = player && player.accountId ? db.users[player.accountId] : null;
       if (users[role]) users[role].stats = userStats(users[role]);
-      outcomes[role] = winner === null ? "draw" : winner === role ? "win" : "loss";
+      outcomes[role] = r.practice ? "practice" : winner === null ? "draw" : winner === role ? "win" : "loss";
     }
 
-    if (r.mode === "ranked" && users.host && users.guest) {
+    if (r.mode === "ranked" && !r.practice && users.host && users.guest) {
       const hostRating = users.host.stats.rating;
       const guestRating = users.guest.stats.rating;
       const hostScore = outcomes.host === "win" ? 1 : outcomes.host === "draw" ? 0.5 : 0;
@@ -1651,17 +1660,18 @@ async function recordMatchResult(r) {
       if (!user) continue;
       const opponent = r.players[other(role)];
       const result = outcomes[role];
-      recordMatchStats(user.stats, result, r.mode, ratingChanges[role], !r.bot);
+      recordMatchStats(user.stats, result, r.mode, ratingChanges[role], !r.bot && !r.practice);
+      streaks[role] = user.stats.winStreak || 0;
       user.history = Array.isArray(user.history) ? user.history : [];
       user.history.unshift({
         playedAt: new Date().toISOString(),
-        mode: r.mode,
+        mode: r.practice ? "practice" : r.mode,
         unitKey: r.units,
-        opponent: opponent.accountId && !db.users[opponent.accountId] ? "Deleted player" : opponent.name,
+        opponent: r.practice ? "Solo Practice" : opponent.accountId && !db.users[opponent.accountId] ? "Deleted player" : opponent.name,
         opponentUsername: opponent.accountId && db.users[opponent.accountId] ? db.users[opponent.accountId].username : null,
         opponentId: opponent.accountId && db.users[opponent.accountId] ? opponent.accountId : null,
         score: r.race.scores[role],
-        opponentScore: r.race.scores[other(role)],
+        opponentScore: r.practice ? r.total : r.race.scores[other(role)],
         result,
         ratingChange: ratingChanges[role],
         questions: questionsForPlayer(r.questionHistory, role),
@@ -1669,6 +1679,7 @@ async function recordMatchResult(r) {
     }
     return users.host || users.guest ? true : NO_ACCOUNT_WRITE;
   });
+  return streaks;
 }
 
 function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
@@ -1694,8 +1705,13 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
   if (role === "guest" && r.bot) clearTimeout(r.botTimer);
   const elapsedMs = Date.now() - r.startedAt;
   if (!submitAnswer(r.race, role, ok, r.total, elapsedMs)) return;
-  const rubyReward = ok && r.players[role].accountId ? randomRubyReward() : null;
+  const rubyReward = ok && r.players[role].accountId
+    ? (r.practice ? randomPracticeRubyReward() : randomRubyReward())
+    : null;
   const answeredFirst = r.race.answers[other(role)] === null;
+  if (r.practice && role === "host" && r.race.answers.guest === null) {
+    lockAnswer(r.race, "guest", r.total, elapsedMs);
+  }
   const correctSoundId = ok ? (r.playerSounds?.[role] || null) : null;
   const opponentEffectId = ok ? (r.playerOpponentEffects?.[role] || null) : null;
   send(r.players[role].ws, {
@@ -1798,7 +1814,7 @@ function makeRoom(units, mode, host, guest = null, replayItems = null, replayTie
   const { pickWithTopics, pickTiebreaker } = questionSelector;
   const selection = replayItems ? null : pickWithTopics(units, mode);
   const items = replayItems || selection.questions.map(instantiateQuestion);
-  const candidate = replayItems ? null : pickTiebreaker(units, mode, selection.questions, selection.topics);
+  const candidate = (replayItems || (guest && guest.isPractice)) ? null : pickTiebreaker(units, mode, selection.questions, selection.topics);
   const tiebreakerItem = replayItems ? replayTiebreaker : (candidate ? instantiateQuestion(candidate) : null);
   const r = {
     code: newCode(), units, mode, items, total: items.length, phase: guest ? "q" : "lobby",
@@ -1808,6 +1824,7 @@ function makeRoom(units, mode, host, guest = null, replayItems = null, replayTie
     tiebreakerActive: false,
     bot: Boolean(guest && guest.isBot), botDifficulty: guest && guest.difficulty,
     ghost: Boolean(guest && guest.isGhost),
+    practice: Boolean(guest && guest.isPractice),
     race: createRaceState(),
     suddenDeathTimer: null,
     questionTimer: null,
@@ -1891,6 +1908,23 @@ async function startMatch(r) {
         : {},
   };
   r.playerCosmetics = playerCosmetics;
+  if (r.practice) {
+    r.startedAt = Date.now();
+    send(r.players.host.ws, {
+      type: "start",
+      names,
+      role: "host",
+      avatars,
+      avatarFrames,
+      playerCosmetics,
+      total: r.total,
+      practice: true,
+    });
+    r.phase = "q";
+    sendProgress(r);
+    sendQuestion(r);
+    return;
+  }
   const bot = r.bot ? { difficulty: r.botDifficulty, label: BOT_DIFFICULTIES[r.botDifficulty].label } : null;
   const ghost = r.ghost ? { source: r.ghostSource } : null;
   r.phase = "countdown";
@@ -1994,6 +2028,19 @@ async function initializeSocket(ws, req) {
         clearRematch(ws);
         return send(ws, { type: "rematch_unavailable" });
       }
+      if (rematch.practice) {
+        if (rematch.players.host.ws !== ws) {
+          clearRematch(ws);
+          return send(ws, { type: "rematch_unavailable" });
+        }
+        const { units, players } = rematch;
+        ws.rematch = null;
+        const next = makeRoom(units, "casual",
+          { ws, name: players.host.name, accountId: players.host.accountId },
+          { ws: null, name: "Solo Practice", accountId: null, isPractice: true });
+        startMatchSafely(next);
+        return;
+      }
       if (rematch.bot) {
         if (rematch.players.host.ws !== ws) {
           clearRematch(ws);
@@ -2054,12 +2101,26 @@ async function initializeSocket(ws, req) {
       return;
     }
 
+    if (m.type === "practice" && !ws.room) {
+      if (!ws.account) return send(ws, { type: "error", message: "Create a guest profile to play." });
+      if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before starting practice." });
+      const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
+      if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
+      const unit = chooseSubject(units);
+      const r = makeRoom(unit, "casual",
+        { ws, name: ws.account.username, accountId: ws.account.id },
+        { ws: null, name: "Solo Practice", accountId: null, isPractice: true });
+      startMatchSafely(r);
+      return;
+    }
+
     if (m.type === "bot" && !ws.room) {
       if (!ws.account) return send(ws, { type: "error", message: "Create a guest profile to play." });
       if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before starting a bot match." });
       const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
-      const difficulty = BOT_DIFFICULTIES[m.difficulty] ? m.difficulty : null;
+      const requestedDiff = m.difficulty === "medium" ? "hard" : m.difficulty;
+      const difficulty = BOT_DIFFICULTIES[requestedDiff] ? requestedDiff : null;
       if (!difficulty) return send(ws, { type: "error", message: "Choose a bot difficulty." });
       const unit = chooseSubject(units);
       const botName = `study1v1 Bot (${BOT_DIFFICULTIES[difficulty].label})`;

@@ -6,6 +6,10 @@ function randomRubyReward() {
   return randomInt(20, 31);
 }
 
+function randomPracticeRubyReward() {
+  return Math.max(1, Math.round(randomRubyReward() / 3));
+}
+
 function awardRubies(stats, amount) {
   if (!Number.isSafeInteger(amount) || amount < 1) {
     throw new RangeError("Ruby rewards must be positive safe integers.");
@@ -18,4 +22,4 @@ function awardRubies(stats, amount) {
   return stats.rubies;
 }
 
-module.exports = { awardRubies, randomRubyReward };
+module.exports = { awardRubies, randomRubyReward, randomPracticeRubyReward };

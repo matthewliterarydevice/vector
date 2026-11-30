@@ -1,6 +1,7 @@
 import { createAuthClient } from "@neon/auth";
 import { createClipboardDecoyText } from "../clipboard-decoys.js";
 import { SHOP_ITEMS } from "../shop-items.js";
+import { describeQuestionProcess } from "./question-process.js";
 import {
   applyThemeCosmetics,
   getEmoteConfig,
@@ -20,7 +21,7 @@ let ws, role = null, names = {}, units = {}, modes = {}, mine = null, questionIn
 let account = null, authMode = "login", queued = false, countdownTimer = null;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
 let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, matchAvatarFrames = {}, matchPlayerCosmetics = {}, opponentFinished = false, lastAnswerMessage = "";
-let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false;
+let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false, practiceMode = false;
 let laughReactionTimer = null, roundTransitionTimer = null, nextTimerTickAt = null;
 let questionStartingScores = { host: 0, guest: 0 };
 let roundTransitionQuestionIndex = null, pendingRubyRewards = new Map();
@@ -148,6 +149,7 @@ function setLobbySection(section) {
     online: ["onlineTab", "onlineSection"],
     bot: ["botTab", "botSection"],
     players: ["playersTab", "playersSection"],
+    practice: ["practiceTab", "practiceSection"],
   };
   for (const [name, [tabId, sectionId]] of Object.entries(sections)) {
     const selected = name === section;
@@ -523,6 +525,7 @@ function updateMatchControls() {
   $("join").disabled = !canPlay || queued;
   $("queueBtn").disabled = !canPlay;
   $("botMatchBtn").disabled = !canPlay || queued;
+  $("practiceBtn").disabled = !canPlay || queued;
   document.querySelectorAll("[data-ghost-username]").forEach(button => {
     button.disabled = !canPlay || queued || button.dataset.canGhost !== "true";
   });
@@ -697,6 +700,13 @@ function showAccount(user) {
     $("statWins").textContent = user.stats.wins;
     $("statLosses").textContent = user.stats.losses;
     $("statDraws").textContent = user.stats.draws;
+    const streak = Number(user.stats.winStreak) || 0;
+    const bestStreak = Number(user.stats.bestWinStreak) || 0;
+    $("accountStreakBanner").hidden = streak < 1 && bestStreak < 1;
+    $("statWinStreak").textContent = String(streak);
+    $("statBestStreak").textContent = bestStreak > streak ? `Best: ${bestStreak}` : "";
+    $("lobbyStreakPill").hidden = streak < 1;
+    $("lobbyWinStreak").textContent = String(streak);
     $("statRubies").textContent = String(rubies);
     $("statRating").textContent = user.stats.rating;
     $("rankedRecord").textContent = `${user.stats.rankedWins} wins \u00b7 ${user.stats.rankedLosses} losses`;
@@ -922,6 +932,22 @@ function renderQuestionReview(panel = $("reviewPanel")) {
     correctAnswer.className = "review-answer correct";
     correctAnswer.textContent = `Correct answer: ${question.correctAnswer == null ? "Unavailable" : formatAnswer(question.correctAnswer)}`;
     item.appendChild(correctAnswer);
+
+    if (question.correctAnswer != null) {
+      const process = describeQuestionProcess(question);
+      const details = document.createElement("details");
+      details.className = "review-process";
+      const summary = document.createElement("summary");
+      summary.textContent = "View process";
+      const formula = document.createElement("code");
+      formula.className = "review-process-formula";
+      formula.textContent = process.formula;
+      const steps = document.createElement("p");
+      steps.className = "review-process-steps";
+      steps.textContent = process.steps;
+      details.append(summary, formula, steps);
+      item.appendChild(details);
+    }
     panel.appendChild(item);
   });
 }
@@ -1098,23 +1124,30 @@ function handle(m) {
       clearInterval(countdownTimer);
       hideRoundTransition();
       role = m.role || role || "guest";
+      practiceMode = Boolean(m.practice);
       queued = false;
       $("queueStatus").textContent = "";
       updateMatchControls();
       names = m.names; matchAvatars = m.avatars || matchAvatars; matchAvatarFrames = m.avatarFrames || matchAvatarFrames; matchPlayerCosmetics = m.playerCosmetics || matchPlayerCosmetics; show("game");
-      $("n1").textContent = names[role] + " (you)"; $("n2").textContent = names[opp()];
+      $("n1").textContent = practiceMode ? `${names[role]} · Practice` : names[role] + " (you)";
+      $("n2").textContent = names[opp()];
+      $("gameAvatar2").closest(".game-player").hidden = practiceMode;
       setGameAvatar(1, matchAvatars[role], names[role], matchAvatarFrames[role]);
       setGameAvatar(2, matchAvatars[opp()], names[opp()], matchAvatarFrames[opp()]);
       setPlayerBanner($("gameAvatar1").closest(".game-player"), matchPlayerCosmetics[role]?.banner || null);
-      setPlayerBanner($("gameAvatar2").closest(".game-player"), matchPlayerCosmetics[opp()]?.banner || null);
+      setPlayerBanner($("gameAvatar2").closest(".game-player"), practiceMode ? null : matchPlayerCosmetics[opp()]?.banner || null);
       $("s1").textContent = `0/${m.total}`; $("s2").textContent = `0/${m.total}`;
       questionStartingScores = { host: 0, guest: 0 };
       ownMatchFinished = false;
+      reviewQuestions = [];
       $("questionCard").hidden = false; $("waitingCard").hidden = true; $("clock").hidden = false;
+      $("formulaDrawer").hidden = true;
+      $("formulaToggle").setAttribute("aria-expanded", "false");
       clearSuddenDeath();
       clearTimeout(laughReactionTimer);
       $("gameReaction").hidden = true;
-      $("laughButton").disabled = false;
+      $("laughButton").hidden = practiceMode;
+      $("laughButton").disabled = practiceMode;
       $("note").textContent = ""; questionIndex = null; mine = null; lastAnswerMessage = "";
       deadlineAt = null; graceEndsAt = null;
       break;
@@ -1128,6 +1161,10 @@ function handle(m) {
       $("clock").hidden = true;
       $("laughButton").disabled = true;
       roundTransitionQuestionIndex = questionIndex;
+      if (m.practice) {
+        flushPendingRubyRewards();
+        break;
+      }
       showRoundTransition(
         m.nextQuestion,
         m.total,
@@ -1250,7 +1287,7 @@ function handle(m) {
         $("fv").disabled = true; $("fsub").disabled = true;
       }
       lastAnswerMessage = m.correct
-        ? "Correct — waiting for the other player."
+        ? (practiceMode ? "Correct! Next question coming up…" : "Correct — waiting for the other player.")
         : m.cheatViolation
           ? `Cheating detected — wrong answer. ${names[opp()]} laughed at you 😂`
         : m.timedOut
@@ -1326,13 +1363,21 @@ function handle(m) {
       $("reviewToggle").textContent = "Review questions";
       $("reviewToggle").setAttribute("aria-expanded", "false");
       const my = m.scores[role], op = m.scores[opp()];
-      $("res").textContent = m.winner === role ? "Victory" : m.winner ? "Defeat" : "Draw";
+      const endedPractice = Boolean(m.practice || practiceMode);
+      practiceMode = false;
+      $("res").textContent = endedPractice
+        ? `Practice complete · ${my}/${m.total}`
+        : m.winner === role ? "Victory" : m.winner ? "Defeat" : "Draw";
+      const endStreak = Number(m.winStreak) || 0;
+      $("endStreakPill").hidden = endedPractice || endStreak < 1;
+      $("endStreakPill").textContent = endStreak >= 1 ? `🔥 ${endStreak} win streak` : "";
+      $("endOpponentCard").hidden = endedPractice;
       $("rematchBtn").hidden = !m.rematchAllowed;
       $("rematchBtn").disabled = false;
-      $("rematchBtn").textContent = "Rematch";
+      $("rematchBtn").textContent = endedPractice ? "Practice again" : "Rematch";
       $("rematchStatus").textContent = "";
-      if (lastAnswerMessage.includes("laughed at you")) $("res").textContent += ` · ${lastAnswerMessage}`;
-      $("en1").textContent = names[role] + " (you)"; $("es1").textContent = `${my}/${m.total}`;
+      if (!endedPractice && lastAnswerMessage.includes("laughed at you")) $("res").textContent += ` · ${lastAnswerMessage}`;
+      $("en1").textContent = endedPractice ? `${names[role]} · Score` : names[role] + " (you)"; $("es1").textContent = `${my}/${m.total}`;
       $("en2").textContent = names[opp()]; $("es2").textContent = `${op}/${m.total}`;
       if (m.historySaved === false) $("res").textContent += " · history could not be saved";
       refreshAccount();
@@ -1387,6 +1432,19 @@ $("units").addEventListener("change", updateSubjectSummary);
 $("onlineTab").onclick = () => setLobbySection("online");
 $("botTab").onclick = () => setLobbySection("bot");
 $("playersTab").onclick = () => setLobbySection("players");
+$("practiceTab").onclick = () => setLobbySection("practice");
+$("practiceBtn").onclick = () => {
+  if (!ready || !account) return;
+  msg();
+  const u = [...document.querySelectorAll("#units input:checked")].map(x => x.value).join("");
+  if (!u) return msg("Pick at least one unit.");
+  send({ type: "practice", units: u });
+};
+$("formulaToggle").onclick = () => {
+  const open = $("formulaDrawer").hidden;
+  $("formulaDrawer").hidden = !open;
+  $("formulaToggle").setAttribute("aria-expanded", String(open));
+};
 $("playerSearch").oninput = () => {
   clearTimeout(playerSearchTimer);
   playerSearchTimer = setTimeout(() => { void loadPlayers(true); }, 200);

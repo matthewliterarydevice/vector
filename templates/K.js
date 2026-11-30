@@ -7,7 +7,7 @@ module.exports = [
     text: "On a velocity–time graph, the area between the curve and the time axis represents the object’s:",
     correct: "displacement", wrong: ["acceleration", "average speed", "net force"] },
 
-  { type: "mc", id: "K-free-fall-dist", unit: "K", diff: "e",
+  { type: "mc", id: "K-free-fall-dist", unit: "K", diff: "m",
     gen: r => ({ t: r.int(3, 8) }), example: { t: 3 },
     text: p => `A stone is dropped from rest from a bridge. Ignoring air resistance (g = 10 m/s²), how far has it fallen after ${f1(p.t)} s?`,
     answer: p => 5 * p.t * p.t, wrong: p => [5 * p.t, 10 * p.t, 10 * p.t * p.t], suffix: "m" },
@@ -26,7 +26,7 @@ module.exports = [
     text: p => `A car brakes uniformly from ${p.v} m/s to rest over a distance of ${n(p.v * p.v / (2 * p.a))} m. The magnitude of its acceleration is:`,
     answer: p => p.a, wrong: p => [p.a / 2, 2 * p.a, 3 * p.a], suffix: "m/s²" },
 
-  { type: "mc", id: "K-up-time", unit: "K", diff: "h",
+  { type: "mc", id: "K-up-time", unit: "K", diff: "e",
     gen: r => ({ v: r.pick([10, 15, 20, 25, 30]) }), example: { v: 20 },
     text: p => `A ball is thrown straight up at ${p.v} m/s (g = 10 m/s²). How long does it take to return to its launch height?`,
     answer: p => p.v / 5, wrong: p => [p.v / 10, 1.5 * p.v / 10, 4 * p.v / 10], suffix: "s" },
@@ -36,13 +36,13 @@ module.exports = [
     text: p => `A ball rolls off a table at ${f1(p.vx)} m/s and lands ${f2(p.vx * p.t)} m from the base of the table (g = 10 m/s²). How high is the table?`,
     answer: p => 5 * p.t * p.t, wrong: p => [2.5 * p.t * p.t, 10 * p.t * p.t, 20 * p.t * p.t], fmt: f2, suffix: "m" },
 
-  { type: "mc", id: "K-top-speed", unit: "K", diff: "h",
+  { type: "mc", id: "K-top-speed", unit: "K", diff: "e",
     gen: r => ({ deg: r.pick([30, 45, 60]) }), example: { deg: 45 },
     text: p => `A projectile is launched at speed v at ${p.deg}° above the horizontal from level ground. Its speed at the highest point of its path is (ignore air resistance):`,
     correct: p => ({ 30: "(√3/2)v", 45: "v/√2", 60: "v/2" })[p.deg],
     wrong: p => (p.deg === 60 ? ["zero", "v", "v/√2"] : ["zero", "v", "v/2"]) },
 
-  { type: "mc", id: "K-catch-up", unit: "K", diff: "h",
+  { type: "mc", id: "K-catch-up", unit: "K", diff: "m",
     gen: r => ({ a: r.pick([1, 2, 3, 4, 5]), v: r.pick([10, 15, 20, 24, 30]) }),
     ok: p => isInt(2 * p.v / p.a) && 2 * p.v / p.a <= 40, example: { a: 2, v: 20 },
     text: p => `At t = 0, car A passes a point moving at a constant ${p.v} m/s. At that instant car B starts from rest at the same point and accelerates at a constant ${f1(p.a)} m/s². At what time does B catch A?`,
@@ -64,7 +64,7 @@ module.exports = [
     text: p => `A cyclist starts from rest and accelerates uniformly at ${n(p.a)} m/s² for ${f1(p.t1)} s, then coasts at constant speed for another ${f1(p.t2)} s. What total distance does she travel?`,
     answer: p => 0.5 * p.a * p.t1 ** 2 + p.a * p.t1 * p.t2 },
 
-  { type: "frq", id: "K-train-slow", unit: "K", diff: "e", label: "m/s²",
+  { type: "frq", id: "K-train-slow", unit: "K", diff: "h", label: "m/s²",
     gen: r => {
       const v1 = r.pick([20, 25, 30, 35]), v2 = r.pick([10, 15, 20]), a = r.pick([0.5, 1, 1.5, 2]);
       return { v1, v2, a, d: (v1 * v1 - v2 * v2) / (2 * a) };
@@ -73,7 +73,7 @@ module.exports = [
     text: p => `A train slows uniformly from ${p.v1} m/s to ${p.v2} m/s while covering ${p.d} m. What is the magnitude of its acceleration?`,
     answer: p => p.a },
 
-  { type: "frq", id: "K-throw-up-height", unit: "K", diff: "h", label: "m",
+  { type: "frq", id: "K-throw-up-height", unit: "K", diff: "m", label: "m",
     gen: r => ({ v: r.pick([15, 20, 25, 30]) }), example: { v: 25 },
     text: p => `A stone is thrown straight up at ${p.v} m/s from the ground (g = 10 m/s²). What maximum height does it reach?`,
     answer: p => p.v * p.v / 20 },
@@ -100,17 +100,17 @@ module.exports = [
     text: p => `A car speeds up uniformly from ${p.v1 === 0 ? "rest" : `${p.v1} m/s`} to ${p.v2} m/s in ${p.t} s. What is the magnitude of its acceleration?`,
     answer: p => (p.v2 - p.v1) / p.t },
 
-  { type: "frq", id: "K-drop-time", unit: "K", diff: "e", label: "s",
+  { type: "frq", id: "K-drop-time", unit: "K", diff: "m", label: "s",
     gen: r => ({ t: r.pick([1, 1.5, 2, 2.5, 3, 4]) }),
     text: p => `A ball is dropped from rest from a height of ${n(5 * p.t * p.t)} m (g = 10 m/s², no air resistance). How long does it take to reach the ground?`,
     answer: p => p.t },
 
-  { type: "frq", id: "K-impact-speed", unit: "K", diff: "h", label: "m/s",
+  { type: "frq", id: "K-impact-speed", unit: "K", diff: "m", label: "m/s",
     gen: r => ({ H: r.pick([5, 20, 45, 80, 125]) }),
     text: p => `A rock falls from rest through a height of ${p.H} m (g = 10 m/s², no air resistance). What is its speed just before it hits the ground?`,
     answer: p => Math.sqrt(20 * p.H) },
 
-  { type: "frq", id: "K-accel-from-distance", unit: "K", diff: "h", label: "m/s²",
+  { type: "frq", id: "K-accel-from-distance", unit: "K", diff: "m", label: "m/s²",
     gen: r => {
       const a = r.pick([1.5, 2, 2.5, 3, 4]), v = r.pick([6, 8, 10, 12, 15]);
       return { a, v, d: rnd(v * v / (2 * a), 4) };
@@ -128,7 +128,7 @@ module.exports = [
     text: p => `A ball is thrown straight down at ${p.v0} m/s from a bridge ${n(p.H)} m above a river (g = 10 m/s², no air resistance). With what speed does it hit the water?`,
     answer: p => p.v },
 
-  { type: "frq", id: "K-cars-meet", unit: "K", diff: "h", label: "s",
+  { type: "frq", id: "K-cars-meet", unit: "K", diff: "m", label: "s",
     gen: r => ({ v1: r.pick([20, 25, 30]), v2: r.pick([15, 20, 25]), t: r.pick([20, 30, 40, 60]) }),
     text: p => `Two cars start ${(p.v1 + p.v2) * p.t} m apart on a straight road and drive toward each other at ${p.v1} m/s and ${p.v2} m/s. How long until they meet?`,
     answer: p => p.t },
@@ -325,7 +325,7 @@ module.exports = [
     answer: p => 0.5 * p.a * p.t ** 2,
     wrong: p => [p.a * p.t, 1.5 * p.a * p.t ** 2, p.a * p.t ** 2], suffix: "m" },
 
-  { type: "mc", id: "K-velocity-graph-displacement", unit: "K", diff: "h", replaces: 47,
+  { type: "mc", id: "K-velocity-graph-displacement", unit: "K", diff: "m", replaces: 47,
     gen: r => ({ v0: r.pick([4, 6, 8]), v1: r.pick([-1, -2, -3]), t: r.pick([2, 3, 4]) }),
     example: { v0: 4, v1: -2, t: 3 },
     text: p => `A cart’s velocity goes in a straight line from +${n(p.v0)} m/s at t = 0 to −${n(-p.v1)} m/s at t = ${p.t} s. Its displacement over the ${p.t} s is:`,
@@ -335,7 +335,7 @@ module.exports = [
       return [`+${n(3 * d)} m`, `${n(-d)} m`, `+${n(2 * d)} m`];
     } },
 
-  { type: "mc", id: "K-horizontal-projectile-range", unit: "K", diff: "h", replaces: 48,
+  { type: "mc", id: "K-horizontal-projectile-range", unit: "K", diff: "m", replaces: 48,
     gen: r => {
       const vx = r.pick([8, 10, 12, 15]), t = r.pick([2, 3, 4, 5]);
       return { vx, t, h: 5 * t * t };
@@ -355,13 +355,13 @@ module.exports = [
     text: p => `A ball is thrown vertically upward from the ground at ${p.v0} m/s. Ignoring air resistance and using g = 10 m/s², how long after launch does it pass a height of ${p.h} m on its way down?`,
     answer: p => p.t },
 
-  { type: "frq", id: "K-car-accelerating-distance", unit: "K", diff: "e", replaces: 26, label: "m",
+  { type: "frq", id: "K-car-accelerating-distance", unit: "K", diff: "m", replaces: 26, label: "m",
     gen: r => ({ a: r.pick([1.5, 2, 2.5, 3]), t: r.pick([4, 5, 6, 8, 10]) }),
     example: { a: 2.5, t: 8 },
     text: p => `A car starts from rest and accelerates uniformly at ${n(p.a)} m/s² for ${p.t} s. How far does it travel?`,
     answer: p => 0.5 * p.a * p.t ** 2 },
 
-  { type: "frq", id: "K-horizontal-projectile-frq-range", unit: "K", diff: "h", replaces: 27, label: "m",
+  { type: "frq", id: "K-horizontal-projectile-frq-range", unit: "K", diff: "m", replaces: 27, label: "m",
     gen: r => {
       const vx = r.pick([8, 10, 12, 15, 20]), t = r.pick([2, 3, 4, 5]);
       return { vx, t, h: 5 * t * t };

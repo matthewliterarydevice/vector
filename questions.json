@@ -11,6 +11,7 @@
   },
   "difficulties": {
     "e": "Easy",
+    "m": "Medium",
     "h": "Hard"
   },
   "mc": [
@@ -29,7 +30,7 @@
     },
     {
       "unit": "K",
-      "diff": "h",
+      "diff": "e",
       "q": "Ball A is dropped from rest at height h at the exact moment Ball B is thrown upward from the ground with speed v₀. They collide mid-air after time t. What is t?",
       "choices": [
         "h / (2v₀)",
@@ -198,7 +199,7 @@
     },
     {
       "unit": "O",
-      "diff": "h",
+      "diff": "m",
       "q": "Two identical springs, each with spring constant k, are connected in parallel to a mass m. What is the oscillation frequency of this system?",
       "choices": [
         "(1/2π)√(k / 2m)",
@@ -211,7 +212,7 @@
     },
     {
       "unit": "O",
-      "diff": "h",
+      "diff": "m",
       "q": "A uniform hoop of radius R hangs on a horizontal nail and oscillates in its own plane with small amplitude. What is the period of this physical pendulum?",
       "choices": [
         "2π√(R / g)",
@@ -224,7 +225,7 @@
     },
     {
       "unit": "O",
-      "diff": "h",
+      "diff": "m",
       "q": "A solid cylinder of mass M and radius R is attached to a horizontal spring of constant k at its center of mass and rolls without slipping on a flat surface. What is its angular frequency ω of small oscillations?",
       "choices": [
         "√(k / M)",
@@ -250,7 +251,7 @@
     },
     {
       "unit": "C",
-      "diff": "h",
+      "diff": "m",
       "q": "Twelve identical resistors, each of resistance R, are connected to form the edges of a cube. What is the equivalent resistance between two diagonally opposite corners of the cube?",
       "choices": [
         "5R / 6",
@@ -276,7 +277,7 @@
     },
     {
       "unit": "W",
-      "diff": "h",
+      "diff": "m",
       "q": "A block of wood floats in water with 75% of its volume submerged. When placed in an unknown oil, 90% of its volume is submerged. What is the density of the oil? (ρ_water = 1000 kg/m³)",
       "choices": [
         "675 kg/m³",
@@ -302,7 +303,7 @@
     },
     {
       "unit": "W",
-      "diff": "h",
+      "diff": "m",
       "q": "An organ pipe closed at one end has the same fundamental frequency as an organ pipe open at both ends. What is the ratio of the length of the closed pipe to the length of the open pipe?",
       "choices": [
         "1 : 4",
@@ -354,7 +355,7 @@
     },
     {
       "unit": "F",
-      "diff": "h",
+      "diff": "m",
       "q": "A 60 kg person stands in an elevator accelerating upward at 2 m/s². The normal force (g = 9.8 m/s²) is about:",
       "choices": [
         "588 N",
@@ -432,7 +433,7 @@
     },
     {
       "unit": "P",
-      "diff": "h",
+      "diff": "m",
       "q": "A 2 kg cart moving at 3 m/s sticks to a 1 kg cart at rest. The final speed is:",
       "choices": [
         "1 m/s",
@@ -510,7 +511,7 @@
     },
     {
       "unit": "C",
-      "diff": "h",
+      "diff": "m",
       "q": "A 6 Ω and a 3 Ω resistor are connected in parallel. The equivalent resistance is:",
       "choices": [
         "9 Ω",
@@ -523,7 +524,7 @@
     },
     {
       "unit": "C",
-      "diff": "h",
+      "diff": "m",
       "q": "A 12 V battery is connected across a 4 Ω resistor. The power dissipated is:",
       "choices": [
         "3 W",
@@ -627,7 +628,7 @@
     },
     {
       "unit": "K",
-      "diff": "h",
+      "diff": "m",
       "q": "A cart’s velocity goes in a straight line from +4 m/s at t = 0 to −2 m/s at t = 3 s. Its displacement over the 3 s is:",
       "choices": [
         "+3 m",
@@ -640,7 +641,7 @@
     },
     {
       "unit": "K",
-      "diff": "h",
+      "diff": "m",
       "q": "A ball is thrown horizontally at 10 m/s from a 20 m cliff (g = 10 m/s²). How far from the base does it land?",
       "choices": [
         "10 m",
@@ -666,7 +667,7 @@
     },
     {
       "unit": "F",
-      "diff": "h",
+      "diff": "m",
       "q": "A 5 kg block sits on a frictionless 30° incline (g = 10 m/s²). The net force along the incline is:",
       "choices": [
         "50 N",
@@ -679,7 +680,7 @@
     },
     {
       "unit": "E",
-      "diff": "h",
+      "diff": "m",
       "q": "A motor lifts a 2 kg load 3 m at constant speed in 2 s (g = 10 m/s²). The power it delivers to the load is:",
       "choices": [
         "15 W",
@@ -692,7 +693,7 @@
     },
     {
       "unit": "E",
-      "diff": "h",
+      "diff": "m",
       "q": "A 1 kg block sliding at 4 m/s stops after 2 m on a rough floor. The friction force is:",
       "choices": [
         "2 N",
@@ -705,7 +706,7 @@
     },
     {
       "unit": "P",
-      "diff": "h",
+      "diff": "m",
       "q": "A 0.5 kg ball hits a wall at +6 m/s and rebounds at −4 m/s. The magnitude of the impulse is:",
       "choices": [
         "1 N·s",
@@ -718,7 +719,7 @@
     },
     {
       "unit": "P",
-      "diff": "h",
+      "diff": "m",
       "q": "In a perfectly inelastic collision in an isolated system, which quantity is conserved?",
       "choices": [
         "Kinetic energy only",
@@ -731,7 +732,7 @@
     },
     {
       "unit": "R",
-      "diff": "h",
+      "diff": "m",
       "q": "The same torque acts on a disk, then on a disk with twice the moment of inertia. The angular acceleration:",
       "choices": [
         "doubles",
@@ -770,7 +771,7 @@
     },
     {
       "unit": "O",
-      "diff": "h",
+      "diff": "m",
       "q": "A simple pendulum is moved from Earth to the Moon, where g is 1/6 as large. Its period:",
       "choices": [
         "decreases",
@@ -783,7 +784,7 @@
     },
     {
       "unit": "C",
-      "diff": "h",
+      "diff": "m",
       "q": "A 10 Ω and a 20 Ω resistor are in series across 30 V. The voltage across the 20 Ω resistor is:",
       "choices": [
         "10 V",
@@ -796,7 +797,7 @@
     },
     {
       "unit": "C",
-      "diff": "h",
+      "diff": "m",
       "q": "A 12 V battery with 1 Ω internal resistance drives a 5 Ω resistor. The terminal voltage is:",
       "choices": [
         "12 V",
@@ -809,7 +810,7 @@
     },
     {
       "unit": "W",
-      "diff": "h",
+      "diff": "m",
       "q": "The tension in a vibrating string is quadrupled. Its fundamental frequency:",
       "choices": [
         "doubles",
@@ -939,7 +940,7 @@
     },
     {
       "unit": "R",
-      "diff": "h",
+      "diff": "m",
       "q": "A uniform disk of mass M and radius R rolls without slipping at speed v on a horizontal floor toward a step of height h < R. If it hits the step inelastically without bouncing and pivots smoothly over the corner, what is the minimum speed v required to climb the step?",
       "choices": [
         "√(2gh)",
@@ -978,7 +979,7 @@
     },
     {
       "unit": "O",
-      "diff": "h",
+      "diff": "m",
       "q": "A uniform rod of length L is pivoted at a distance d from its center of mass and oscillates with small amplitude as a physical pendulum. For what value of d is the period of oscillation a minimum?",
       "choices": [
         "d = L / 2",
@@ -991,7 +992,7 @@
     },
     {
       "unit": "O",
-      "diff": "h",
+      "diff": "m",
       "q": "Two blocks of masses m and 2m are connected by a massless spring of spring constant k on a frictionless horizontal surface. They are pulled apart and released from rest. What is the angular frequency ω of their relative oscillation?",
       "choices": [
         "√(k / 3m)",
@@ -1004,7 +1005,7 @@
     },
     {
       "unit": "C",
-      "diff": "h",
+      "diff": "m",
       "q": "An infinite ladder network is constructed of identical resistors, each of resistance R. Each section consists of one series resistor R on the top branch and one parallel resistor R going to the bottom return wire. What is the equivalent resistance across the input terminals?",
       "choices": [
         "R",
@@ -1292,7 +1293,7 @@
     },
     {
       "unit": "K",
-      "diff": "e",
+      "diff": "m",
       "q": "A car starts from rest and accelerates uniformly at 2.5 m/s² for 8 s. How far does it travel?",
       "answer": 80,
       "unitLabel": "m",
@@ -1301,7 +1302,7 @@
     },
     {
       "unit": "K",
-      "diff": "h",
+      "diff": "m",
       "q": "A ball is launched horizontally at 12 m/s from a cliff 45 m high (g = 10 m/s²). How far from the base of the cliff does it land?",
       "answer": 36,
       "unitLabel": "m",
@@ -1328,7 +1329,7 @@
     },
     {
       "unit": "E",
-      "diff": "h",
+      "diff": "m",
       "q": "A 2 kg block slides from rest down a frictionless ramp starting 1.8 m above the bottom (g = 10 m/s²). What is its speed at the bottom?",
       "answer": 6,
       "unitLabel": "m/s",
@@ -1346,7 +1347,7 @@
     },
     {
       "unit": "P",
-      "diff": "h",
+      "diff": "m",
       "q": "A 3 kg cart moving at 4 m/s collides with a 1 kg cart at rest and they stick together. What is their final speed?",
       "answer": 3,
       "unitLabel": "m/s",
@@ -1373,7 +1374,7 @@
     },
     {
       "unit": "R",
-      "diff": "h",
+      "diff": "m",
       "q": "A 1200 kg car travels at 15 m/s around a flat circular curve of radius 50 m. What friction force is required?",
       "answer": 5400,
       "unitLabel": "N",
@@ -1382,7 +1383,7 @@
     },
     {
       "unit": "O",
-      "diff": "h",
+      "diff": "m",
       "q": "A 2 kg mass hangs on a spring with k = 200 N/m. What is the period of oscillation? (Use π = 3.14.)",
       "answer": 0.628,
       "unitLabel": "s",
@@ -1391,7 +1392,7 @@
     },
     {
       "unit": "O",
-      "diff": "h",
+      "diff": "m",
       "q": "A 0.4 kg mass on a spring (k = 160 N/m) oscillates with amplitude 0.1 m. What is its maximum speed?",
       "answer": 2,
       "unitLabel": "m/s",
@@ -1409,7 +1410,7 @@
     },
     {
       "unit": "C",
-      "diff": "h",
+      "diff": "m",
       "q": "A 9 V battery with 1 Ω internal resistance is connected in series to a 2 Ω and a 6 Ω resistor. What is the current?",
       "answer": 1,
       "unitLabel": "A",
@@ -1418,7 +1419,7 @@
     },
     {
       "unit": "W",
-      "diff": "h",
+      "diff": "m",
       "q": "A 1.2 m string fixed at both ends vibrates in its second harmonic. The wave speed on the string is 48 m/s. What is the frequency?",
       "answer": 40,
       "unitLabel": "Hz",
@@ -1427,7 +1428,7 @@
     },
     {
       "unit": "W",
-      "diff": "h",
+      "diff": "m",
       "q": "Water flows at 2 m/s through a pipe section of area 0.03 m², then into a section of area 0.01 m². What is its speed in the narrow section?",
       "answer": 6,
       "unitLabel": "m/s",

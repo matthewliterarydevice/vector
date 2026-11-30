@@ -2545,3 +2545,140 @@ body.theme-bg--cosmos:is(.theme-card--glass,.theme-card--slate,.theme-card--gild
     0 0 0 1.5px color-mix(in srgb,var(--acc) 48%,transparent),
     0 12px 30px rgba(15,23,42,.18);
 }
+
+/* 4-tab Lobby (Online / Bot / Ghost / Practice), Win Streak & Formula Sheet */
+.lobby-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.lobby-top-meta{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:8px 14px;
+  margin:0 0 14px;
+}
+.lobby-top-meta .online-count{margin:0}
+.streak-pill,.end-streak-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:4px 10px;
+  border-radius:999px;
+  border:1px solid rgba(245,158,11,.45);
+  background:rgba(245,158,11,.12);
+  color:var(--ink);
+  font-size:12px;
+  font-weight:700;
+}
+.streak-pill strong{font-family:var(--font-mono);color:#d97706}
+body.theme-bg--cosmos .streak-pill strong,:root[data-theme="dark"] .streak-pill strong{color:#fbbf24}
+.end-streak-pill{margin:0 auto 14px}
+.streak-banner{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-top:8px;
+  padding:7px 10px;
+  border:1px solid rgba(245,158,11,.38);
+  border-radius:10px;
+  background:rgba(245,158,11,.1);
+  font-size:12px;
+  font-weight:700;
+}
+.streak-banner strong{font-family:var(--font-mono);color:#d97706}
+body.theme-bg--cosmos .streak-banner strong,:root[data-theme="dark"] .streak-banner strong{color:#fbbf24}
+.streak-banner small{margin-left:auto;color:var(--mute);font-weight:600}
+
+.game-action-row{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:8px;
+  width:100%;
+}
+.game-action-row .btn{width:auto;margin:0;padding:8px 14px;font-size:13px}
+.formula-drawer{
+  width:100%;
+  margin:10px 0 0;
+  padding:14px 16px;
+  text-align:left;
+}
+.formula-drawer-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px 12px;
+  padding-bottom:8px;
+  margin-bottom:10px;
+  border-bottom:1px solid var(--line);
+}
+.formula-drawer-head strong{font-size:13px;letter-spacing:.02em}
+.formula-drawer-head span{font-family:var(--font-mono);font-size:11px;color:var(--mute)}
+.formula-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px 14px;
+}
+.formula-grid>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.formula-grid>div>span{
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--acc);
+}
+.formula-grid code{
+  font-family:var(--font-mono);
+  font-size:11.5px;
+  color:var(--ink);
+  line-height:1.4;
+}
+
+/* Uncluttered "View process" disclosure inside Answer Review */
+.review-process{
+  margin:8px 0 0;
+}
+.review-process summary{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  cursor:pointer;
+  color:var(--acc);
+  font-size:12px;
+  font-weight:700;
+  list-style:none;
+}
+.review-process summary::-webkit-details-marker{display:none}
+.review-process summary::before{
+  content:"▸";
+  font-size:11px;
+  transition:transform .14s ease;
+}
+.review-process[open] summary::before{transform:rotate(90deg)}
+.review-process-formula{
+  display:block;
+  margin:8px 0 5px;
+  padding:7px 10px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--tint);
+  color:var(--acc);
+  font-family:var(--font-mono);
+  font-size:12px;
+  font-weight:600;
+}
+.review-process-steps{
+  margin:0;
+  color:var(--mute);
+  font-size:13px;
+  line-height:1.5;
+}
+
+.profile-stats{grid-template-columns:repeat(6,minmax(0,1fr))}
+.result-badge.practice{background:var(--tint);color:var(--acc)}
+@media(max-width:600px){
+  .lobby-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .formula-grid{grid-template-columns:1fr}
+  .profile-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

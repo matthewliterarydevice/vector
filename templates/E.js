@@ -28,13 +28,13 @@ module.exports = [
     text: "Which of the following is equivalent to the joule?",
     correct: "kg·m²/s²", wrong: ["kg·m/s²", "kg·m/s", "kg·m²/s³"] },
 
-  { type: "mc", id: "E-spring-launch", unit: "E", diff: "h",
+  { type: "mc", id: "E-spring-launch", unit: "E", diff: "m",
     gen: springGen([3, 4, 5], [100, 150, 200, 250, 300, 400], [0.1, 0.2, 0.25, 0.3, 0.4]), ok: springOk,
     example: { v: 4, k: 200, x: 0.2, m: 0.5 },
     text: p => `A spring (k = ${p.k} N/m) is compressed ${f2(p.x)} m and used to launch a ${f2(p.m)} kg block across a frictionless surface. The block’s speed after leaving the spring is:`,
     answer: p => p.v, wrong: p => [p.v / 2, 2 * p.v, p.v * p.v], suffix: "m/s" },
 
-  { type: "mc", id: "E-friction-work", unit: "E", diff: "h",
+  { type: "mc", id: "E-friction-work", unit: "E", diff: "m",
     gen: r => {
       const m = r.pick([1, 2, 3, 4, 5]), mu = r.pick([0.1, 0.2, 0.25, 0.3, 0.4, 0.5]), d = r.pick([2, 3, 4, 5, 8, 10]);
       return { m, mu, d, W: rnd(mu * m * 10 * d) };
@@ -43,7 +43,7 @@ module.exports = [
     text: p => `A ${f1(p.m)} kg block slides ${f1(p.d)} m across a floor with μk = ${f2(p.mu)} (g = 10 m/s²). The work done by friction on the block is:`,
     correct: p => `−${n(p.W)} J`, wrong: p => [`+${n(p.W)} J`, `−${n(2 * p.W)} J`, `−${n(p.W / 10)} J`] },
 
-  { type: "mc", id: "E-coaster-speed", unit: "E", diff: "h",
+  { type: "mc", id: "E-coaster-speed", unit: "E", diff: "m",
     gen: r => {
       const v = r.pick([4, 6, 8, 10, 12, 14]), h = r.pick([1, 2, 3, 4, 5, 6]);
       return { v, h, H: rnd(h + v * v / 20) };
@@ -52,13 +52,13 @@ module.exports = [
     text: p => `A roller-coaster car starts from rest ${n(p.H)} m above the ground. Ignoring friction (g = 10 m/s²), its speed at a point ${n(p.h)} m above the ground is:`,
     answer: p => p.v, wrong: p => [p.v / 2, 1.4 * p.v, 2 * p.v], suffix: "m/s" },
 
-  { type: "mc", id: "E-car-power", unit: "E", diff: "h",
+  { type: "mc", id: "E-car-power", unit: "E", diff: "m",
     gen: r => ({ m: r.pick([1000, 1200, 1500, 2000]), v: r.pick([10, 15, 20, 25, 30]), t: r.pick([5, 8, 10, 12, 15, 20]) }),
     ok: p => dp(0.5 * p.m * p.v * p.v / p.t / 1000, 1), example: { m: 1500, v: 20, t: 10 },
     text: p => `A ${p.m} kg car accelerates from rest to ${p.v} m/s in ${p.t} s. Its average power output is:`,
     answer: p => 0.5 * p.m * p.v * p.v / p.t / 1000, wrong: p => [0.25 * p.m * p.v * p.v / p.t / 1000, p.m * p.v * p.v / p.t / 1000, 5 * p.m * p.v * p.v / p.t / 1000], suffix: "kW" },
 
-  { type: "mc", id: "E-equal-ke-ratio", unit: "E", diff: "h",
+  { type: "mc", id: "E-equal-ke-ratio", unit: "E", diff: "m",
     gen: r => { const m1 = r.pick([0.5, 1, 2, 3]), q = r.pick([4, 9, 16]); return { m1, q, m2: m1 * q }; },
     example: { m1: 1, q: 4, m2: 4 },
     text: p => `A ${f1(p.m1)} kg object and a ${f1(p.m2)} kg object have equal kinetic energies. The ratio of the speed of the ${f1(p.m1)} kg object to the speed of the ${f1(p.m2)} kg object is:`,
@@ -82,18 +82,18 @@ module.exports = [
     text: p => `What is the kinetic energy of a ${f2(p.m)} kg ball moving at ${p.v} m/s?`,
     answer: p => 0.5 * p.m * p.v * p.v },
 
-  { type: "frq", id: "E-throw-energy", unit: "E", diff: "h", label: "m",
+  { type: "frq", id: "E-throw-energy", unit: "E", diff: "m", label: "m",
     gen: r => ({ m: r.pick([0.2, 0.25, 0.4, 0.5, 1]), v: r.pick([8, 10, 12, 15, 16, 20]) }), example: { m: 0.4, v: 12 },
     text: p => `A ${f2(p.m)} kg ball is thrown straight up at ${p.v} m/s from the ground (g = 10 m/s²). Using energy conservation, what maximum height does it reach?`,
     answer: p => p.v * p.v / 20 },
 
-  { type: "frq", id: "E-spring-speed", unit: "E", diff: "h", label: "m/s",
+  { type: "frq", id: "E-spring-speed", unit: "E", diff: "m", label: "m/s",
     gen: springGen([1, 2, 3, 4, 5], [100, 150, 200, 300, 400], [0.1, 0.2, 0.25, 0.3]), ok: springOk,
     example: { v: 2, k: 300, x: 0.1, m: 0.75 },
     text: p => `A spring (k = ${p.k} N/m) is compressed ${f2(p.x)} m and launches a ${f2(p.m)} kg block along a frictionless surface. What is the block’s speed as it leaves the spring?`,
     answer: p => p.v },
 
-  { type: "frq", id: "E-braking-force", unit: "E", diff: "h", label: "N",
+  { type: "frq", id: "E-braking-force", unit: "E", diff: "m", label: "N",
     gen: r => ({ m: r.pick([800, 1000, 1200, 1500]), v1: r.pick([15, 20, 25, 30]), v2: r.pick([5, 10, 15]), d: r.pick([40, 50, 60, 80, 100]) }),
     ok: p => p.v2 < p.v1 && isInt(0.5 * p.m * (p.v1 ** 2 - p.v2 ** 2) / p.d), example: { m: 1000, v1: 20, v2: 10, d: 50 },
     text: p => `A ${p.m} kg car slows from ${p.v1} m/s to ${p.v2} m/s while braking over ${p.d} m on level ground. What is the magnitude of the average braking force?`,
@@ -115,13 +115,13 @@ module.exports = [
     text: p => `A spring (k = ${p.k} N/m) is compressed ${f2(p.x)} m from its natural length. How much elastic potential energy is stored in it?`,
     answer: p => 0.5 * p.k * p.x * p.x },
 
-  { type: "frq", id: "E-work-speed-change", unit: "E", diff: "h", label: "J",
+  { type: "frq", id: "E-work-speed-change", unit: "E", diff: "m", label: "J",
     gen: r => ({ m: r.pick([1, 2, 3, 4, 5]), v1: r.pick([0, 2, 4, 6]), v2: r.pick([6, 8, 10]) }),
     ok: p => p.v2 > p.v1,
     text: p => `A ${p.m} kg object speeds up from ${p.v1 === 0 ? "rest" : `${p.v1} m/s`} to ${p.v2} m/s. How much net work was done on it?`,
     answer: p => 0.5 * p.m * (p.v2 ** 2 - p.v1 ** 2) },
 
-  { type: "frq", id: "E-engine-power", unit: "E", diff: "h", label: "kW",
+  { type: "frq", id: "E-engine-power", unit: "E", diff: "m", label: "kW",
     gen: r => ({ F: r.pick([500, 800, 1000, 1500, 2000]), v: r.pick([10, 15, 20, 25, 30]) }),
     ok: p => dp(p.F * p.v / 1000, 2),
     text: p => `A car travels at a constant ${p.v} m/s while its engine provides a ${p.F} N forward force that balances air resistance. What power does the engine deliver, in kilowatts?`,
@@ -184,13 +184,13 @@ module.exports = [
     text: p => `A spring (k = ${n(p.k)} N/m) is compressed ${f1(p.x)} m. Its elastic potential energy is:`,
     answer: p => 0.5 * p.k * p.x * p.x, wrong: p => [p.k * p.x * p.x, p.k * p.x, 0.5 * p.k * p.x], suffix: "J" },
 
-  { type: "mc", id: "E-lifting-power-load", unit: "E", diff: "h", replaces: 51,
+  { type: "mc", id: "E-lifting-power-load", unit: "E", diff: "m", replaces: 51,
     gen: r => ({ m: r.pick([1, 2, 3, 4, 5]), h: r.pick([2, 3, 4, 5]), t: r.pick([2, 3, 4, 5, 6]) }),
     example: { m: 2, h: 3, t: 2 },
     text: p => `A motor lifts a ${n(p.m)} kg load ${n(p.h)} m at constant speed in ${n(p.t)} s (g = 10 m/s²). The power it delivers to the load is:`,
     answer: p => 10 * p.m * p.h / p.t, wrong: p => [5 * p.m * p.h / p.t, 20 * p.m * p.h / p.t, 40 * p.m * p.h / p.t], suffix: "W" },
 
-  { type: "mc", id: "E-friction-force-from-stop", unit: "E", diff: "h", replaces: 52,
+  { type: "mc", id: "E-friction-force-from-stop", unit: "E", diff: "m", replaces: 52,
     gen: r => ({ m: r.pick([1, 2, 3, 4]), v: r.pick([2, 3, 4, 5, 6]), d: r.pick([1, 2, 3, 4, 5]) }),
     example: { m: 1, v: 4, d: 2 },
     text: p => `A ${n(p.m)} kg block sliding at ${n(p.v)} m/s stops after ${n(p.d)} m on a rough floor. The friction force is:`,
@@ -213,7 +213,7 @@ module.exports = [
     text: p => `A ${n(p.m)} kg block is pushed against a horizontal spring (k = ${n(p.k)} N/m), compressing it by ${f2(p.x)} m, and then released. It slides ${n(p.d)} m across a rough horizontal floor (μ_k = ${f2(p.mu)}) before reaching the base of a frictionless ${p.deg}° incline (g = ${n(p.g)} m/s²). How far up the incline (distance along the ramp) does the block travel before stopping?`,
     answer: p => (0.5 * p.k * p.x * p.x - p.mu * p.m * p.g * p.d) / (p.m * p.g * Math.sin(p.deg * Math.PI / 180)) },
 
-  { type: "frq", id: "E-frictionless-ramp-bottom-speed", unit: "E", diff: "h", replaces: 30, label: "m/s",
+  { type: "frq", id: "E-frictionless-ramp-bottom-speed", unit: "E", diff: "m", replaces: 30, label: "m/s",
     gen: r => { const v = r.pick([4, 5, 6, 8, 10]); return { m: r.pick([1, 2, 3, 4]), h: v * v / 20, v, g: 10 }; },
     example: { m: 2, h: 1.8, v: 6, g: 10 },
     text: p => `A ${n(p.m)} kg block slides from rest down a frictionless ramp starting ${n(p.h)} m above the bottom (g = ${n(p.g)} m/s²). What is its speed at the bottom?`,

@@ -1,6 +1,6 @@
 "use strict";
 
-const DIFFICULTIES = new Set(["e", "h", "a"]);
+const DIFFICULTIES = new Set(["e", "m", "h", "a"]);
 const RECENT_GHOST_MATCH_LIMIT = 5;
 
 function isReplayableQuestion(question) {

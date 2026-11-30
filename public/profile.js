@@ -3,10 +3,11 @@ import { aggregateTopicPerformance } from "../topic-performance.js";
 import { TOPICS_BY_UNIT } from "../question-topics.js";
 import { PROFILE_FRAMES, SHOP_ITEMS } from "../shop-items.js";
 import { applyThemeCosmetics, renderProfileBadges } from "./cosmetics-fx.js";
+import { describeQuestionProcess } from "./question-process.js";
 
 const $ = id => document.getElementById(id);
 
-const difficultyLabels = { e: "Easy", h: "Hard", a: "Hard" };
+const difficultyLabels = { e: "Easy", m: "Medium", h: "Hard", a: "Hard" };
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 function svgElement(name, attributes = {}) {
@@ -228,6 +229,20 @@ function questionReview(question, index) {
   correctAnswer.className = "review-answer correct";
   correctAnswer.textContent = `Correct answer: ${answerText(question, question.correctAnswer)}`;
   item.append(correctAnswer);
+
+  const process = describeQuestionProcess(question);
+  const details = document.createElement("details");
+  details.className = "review-process";
+  const summary = document.createElement("summary");
+  summary.textContent = "View process";
+  const formula = document.createElement("code");
+  formula.className = "review-process-formula";
+  formula.textContent = process.formula;
+  const steps = document.createElement("p");
+  steps.className = "review-process-steps";
+  steps.textContent = process.steps;
+  details.append(summary, formula, steps);
+  item.append(details);
   return item;
 }
 
@@ -367,6 +382,7 @@ async function loadProfile() {
     $("losses").textContent = stats.losses;
     $("draws").textContent = stats.draws;
     $("winRate").textContent = stats.games ? `${Math.round(stats.wins / stats.games * 100)}%` : "0%";
+    $("winStreak").textContent = stats.winStreak || 0;
     $("rating").textContent = stats.rating;
     $("rankedWins").textContent = stats.rankedWins;
     $("rankedLosses").textContent = stats.rankedLosses;

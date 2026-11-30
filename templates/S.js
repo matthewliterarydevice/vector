@@ -19,19 +19,19 @@ module.exports = [
     correct: p => ({ 2: "becomes one-fourth as large", 3: "becomes one-ninth as large" })[p.f],
     wrong: p => ({ 2: ["is cut in half", "doubles", "quadruples"], 3: ["is reduced to one-third", "triples", "increases by a factor of 9"] })[p.f] },
 
-  { type: "mc", id: "S-touch-neutral-sphere", unit: "S", diff: "h",
+  { type: "mc", id: "S-touch-neutral-sphere", unit: "S", diff: "m",
     gen: r => (r.chance() ? { s: "negatively", o: "positively" } : { s: "positively", o: "negatively" }), example: { s: "negatively", o: "positively" },
     text: p => `A neutral metal sphere on an insulating stand is touched by a ${p.s} charged rod, and the rod is then removed. The sphere is now:`,
     correct: p => `${p.s} charged`, wrong: p => [`${p.o} charged`, "still neutral", "polarized but neutral overall"] },
 
-  { type: "mc", id: "S-field-point-charge", unit: "S", diff: "h",
+  { type: "mc", id: "S-field-point-charge", unit: "S", diff: "m",
     gen: r => ({ Q: r.pick([1, 2, 3, 4, 5, 6]), r: r.pick([2, 3, 4, 5, 6]) }),
     ok: p => sciExact(9000 * p.Q / (p.r * p.r)), example: { Q: 2, r: 3 },
     text: p => `What is the magnitude of the electric field ${f1(p.r)} m from a +${f1(p.Q)} μC point charge? (k = 9 × 10⁹ N·m²/C²)`,
     correct: p => `${sci(9000 * p.Q / (p.r * p.r))} N/C`,
     wrong: p => { const E = 9000 * p.Q / (p.r * p.r); return [`${sci(E * p.r)} N/C`, `${sci(E * p.r * p.r)} N/C`, `${sci(E * p.r * 1e-6)} N/C`]; } },
 
-  { type: "mc", id: "S-force-on-charge", unit: "S", diff: "h",
+  { type: "mc", id: "S-force-on-charge", unit: "S", diff: "m",
     gen: r => ({ q: r.pick([1, 2, 3, 4, 5, 6]), E: r.pick([200, 250, 400, 500, 600, 800]) }),
     ok: p => sciExact(p.q * 1e-6 * p.E), example: { q: 3, E: 500 },
     text: p => `A ${f1(p.q)} μC charge is placed in a uniform electric field of ${p.E} N/C. The force on the charge is:`,
@@ -51,13 +51,13 @@ module.exports = [
     text: p => `What is the magnitude of the electric force between a ${f1(p.q1)} μC charge and a ${f1(p.q2)} μC charge placed ${f2(p.r)} m apart? (k = 9 × 10⁹ N·m²/C²)`,
     answer: p => K * p.q1 * 1e-6 * p.q2 * 1e-6 / (p.r * p.r) },
 
-  { type: "frq", id: "S-field-frq", unit: "S", diff: "h", label: "N/C",
+  { type: "frq", id: "S-field-frq", unit: "S", diff: "m", label: "N/C",
     gen: r => ({ Q: r.pick([1, 2, 3, 4, 5, 6]), r: r.pick([2, 3, 4, 5, 6]) }),
     ok: p => dp(9000 * p.Q / (p.r * p.r), 1), example: { Q: 2, r: 3 },
     text: p => `What is the magnitude of the electric field ${f1(p.r)} m from a ${f1(p.Q)} μC point charge? (k = 9 × 10⁹ N·m²/C²)`,
     answer: p => K * p.Q * 1e-6 / (p.r * p.r) },
 
-  { type: "frq", id: "S-force-frq", unit: "S", diff: "h", label: "N",
+  { type: "frq", id: "S-force-frq", unit: "S", diff: "m", label: "N",
     gen: r => ({ q: r.pick([1, 2, 3, 4, 5, 6, 8]), E: r.pick([200, 250, 300, 400, 500, 600]) }), example: { q: 5, E: 400 },
     text: p => `A ${f1(p.q)} μC charge is placed in a uniform electric field of ${p.E} N/C. What is the magnitude of the force on it, in newtons?`,
     answer: p => p.q * 1e-6 * p.E },
@@ -67,7 +67,7 @@ module.exports = [
     text: p => `Two charges, +${f1(p.q1)} μC and +${f1(p.q2)} μC, are ${f1(p.d)} m apart. Along the line between them, at what distance from the +${f1(p.q1)} μC charge is the net electric field zero?`,
     answer: p => p.x },
 
-  { type: "frq", id: "S-coulomb-distance-frq", unit: "S", diff: "h", label: "m",
+  { type: "frq", id: "S-coulomb-distance-frq", unit: "S", diff: "m", label: "m",
     gen: r => {
       const q = r.pick([1, 2, 3]), rr = r.pick([0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
       return { q, r: rr, F: rnd(9e-3 * q * q / (rr * rr)) };
@@ -94,7 +94,7 @@ module.exports = [
     text: p => `Two identical conducting spheres carry charges of ${p.q1} μC and ${p.q2} μC. They are touched together and then separated. What charge is on each sphere afterward, in μC?`,
     answer: p => (p.q1 + p.q2) / 2 },
 
-  { type: "frq", id: "S-ball-acceleration", unit: "S", diff: "h", label: "m/s²",
+  { type: "frq", id: "S-ball-acceleration", unit: "S", diff: "m", label: "m/s²",
     gen: r => ({ m: r.pick([0.005, 0.01, 0.02, 0.05]), q: r.pick([1, 2, 4, 5, 10]), E: r.pick([1000, 2000, 5000, 10000]) }),
     ok: p => dp(p.q * 1e-6 * p.E / p.m, 2) && p.q * 1e-6 * p.E / p.m <= 100,
     text: p => `A ${p.m.toFixed(3)} kg ball carries a charge of ${n(p.q)} μC and is placed in a uniform electric field of ${p.E} N/C. Ignoring gravity, what is the magnitude of its acceleration?`,
@@ -106,13 +106,13 @@ module.exports = [
     text: p => `A +${p.q3} μC charge sits on the line between a +${p.qa} μC charge and a +${p.qb} μC charge. It is ${p.ra} m from the +${p.qa} μC charge and ${p.rb} m from the +${p.qb} μC charge. What is the magnitude of the net electric force on it? (k = 9 × 10⁹ N·m²/C²)`,
     answer: p => 9e-3 * p.q3 * Math.abs(p.qa / p.ra ** 2 - p.qb / p.rb ** 2) },
 
-  { type: "frq", id: "S-distance-for-field", unit: "S", diff: "h", label: "m",
+  { type: "frq", id: "S-distance-for-field", unit: "S", diff: "m", label: "m",
     gen: r => ({ Q: r.pick([1, 2, 4, 9]), r: r.pick([1, 2, 3, 5]) }),
     ok: p => isInt(9000 * p.Q / (p.r * p.r)),
     text: p => `At what distance from a ${f1(p.Q)} μC point charge is the electric field magnitude ${n(9000 * p.Q / (p.r * p.r))} N/C? (k = 9 × 10⁹ N·m²/C²)`,
     answer: p => p.r },
 
-  { type: "frq", id: "S-hovering-ball-field", unit: "S", diff: "h", label: "N/C",
+  { type: "frq", id: "S-hovering-ball-field", unit: "S", diff: "m", label: "N/C",
     gen: r => ({ m: r.pick([0.001, 0.002, 0.005]), q: r.pick([1, 2, 5, 10]) }),
     ok: p => isInt(10 * p.m / (p.q * 1e-6)),
     text: p => `A ${p.m.toFixed(3)} kg ball carrying ${f1(p.q)} μC of charge hovers motionless in a uniform vertical electric field (g = 10 m/s²). What is the magnitude of the field?`,
