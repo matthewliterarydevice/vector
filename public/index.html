@@ -9,39 +9,49 @@
 <link rel="icon" type="image/png" sizes="512x512" href="/logo-mark.png">
 <link rel="apple-touch-icon" href="/logo-mark.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="math-floats" aria-hidden="true">
-  <span>v = v₀ + at</span>
-  <span>Δx = v₀t + ½at²</span>
-  <span>v² = v₀² + 2aΔx</span>
+  <span>vₓ = vₓ₀ + aₓt</span>
+  <span>x = x₀ + vₓ₀t + ½aₓt²</span>
+  <span>vₓ² = vₓ₀² + 2aₓ(x − x₀)</span>
   <span>a = Δv / Δt</span>
-  <span>x = x₀ + v₀t + ½at²</span>
-  <span>Δx = ½(v₀ + v)t</span>
-  <span>v̄ = Δx / Δt</span>
-  <span>y = y₀ + v₀ᵧt + ½aᵧt²</span>
-  <span>v_f = vᵢ + aΔt</span>
-  <span>v_f² = vᵢ² + 2aΔx</span>
-  <span>Δx = ½(vᵢ + v_f)Δt</span>
-  <span>vᵧ = v₀ᵧ − gt</span>
-  <span>t_peak = v₀ᵧ / g</span>
-  <span>H = v₀²sin²θ / 2g</span>
-  <span>R = v₀²sin(2θ) / g</span>
-  <span>a = (v_f − vᵢ) / Δt</span>
-  <span>ΣF = ma</span>
-  <span>W = Fd cos θ</span>
+  <span>a_sys = ΣF / m_sys</span>
+  <span>F_g = mg</span>
+  <span>|F_f| ≤ μ|F_N|</span>
+  <span>|F_s| = k|Δx|</span>
+  <span>F_g = G m₁m₂ / r²</span>
+  <span>a_c = v² / r</span>
+  <span>K = ½mv²</span>
+  <span>ΔE = W = F∥d = Fd cos θ</span>
+  <span>ΔU_g = mgΔy</span>
+  <span>U_s = ½k(Δx)²</span>
+  <span>P = ΔE / Δt = Fv cos θ</span>
   <span>p = mv</span>
-  <span>τ = rF sin θ</span>
-  <span>T = 2π√(m/k)</span>
-  <span>V = IR</span>
-  <span>v = fλ · P = P₀ + ρgh</span>
-  <span>Fₑ = k|q₁q₂| / r²</span>
+  <span>J = F_avg Δt = Δp</span>
+  <span>x_cm = Σmᵢxᵢ / Σmᵢ</span>
+  <span>ω = ω₀ + αt</span>
+  <span>θ = θ₀ + ω₀t + ½αt²</span>
+  <span>ω² = ω₀² + 2α(θ − θ₀)</span>
+  <span>τ = r⊥F = rF sin θ</span>
+  <span>α_sys = Στ / I_sys</span>
+  <span>K_rot = ½Iω²</span>
+  <span>L = Iω · ΔL = τΔt</span>
+  <span>T_s = 2π√(m / k)</span>
+  <span>T_p = 2π√(ℓ / g)</span>
+  <span>T = 1 / f · x = A cos(2πft)</span>
+  <span>ρ = m / V · P = F / A</span>
+  <span>P = P₀ + ρgh</span>
+  <span>F_b = ρVg</span>
+  <span>A₁v₁ = A₂v₂ · P + ρgy + ½ρv² = const</span>
 </div>
 <header class="top">
   <div>
     <a class="brand brand-link" href="/" aria-label="study1v1 home"><img class="brand-mark" src="/logo-mark.svg" width="34" height="34" alt=""><span class="brand-wordmark">study<span class="brand-duel">1v1</span></span></a>
+    <a class="top-nav-link top-push-right" href="/leaderboard">Leaderboard</a>
     <button class="sound-toggle" id="soundToggle" type="button" aria-label="Mute sound" title="Mute sound" aria-pressed="true">
       <svg class="sound-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path class="speaker-body" d="M3 9v6h4l5 4V5L7 9H3z"></path>
@@ -68,6 +78,7 @@
         </div>
         <div id="signedInView" hidden>
           <div class="profile-head"><div class="profile-avatar"><img id="profileAvatar" alt=""><span id="profileFallback"></span></div><div><strong id="profileName"></strong><span class="profile-caption" id="profileCaption">Player profile</span></div></div>
+          <div class="profile-badges profile-menu-badges" id="profileMenuBadges" hidden></div>
           <button class="dropdown-item" id="editUsername" type="button">Change username</button>
           <div id="usernameEditor" hidden>
             <label for="usernameEditInput">New username</label>
@@ -154,13 +165,12 @@
 <section id="matchup" class="card matchup" hidden>
   <p class="matchup-mode" id="matchMode"></p>
   <div class="matchup-players">
-    <div class="matchup-player"><div class="matchup-avatar"><span id="matchHostFallback"></span><img id="matchHostAvatar" alt="" hidden></div><span>Player 1</span><strong id="matchHost"></strong><small id="matchHostRatingLabel">Ranked Elo</small><b id="matchHostElo"></b></div>
+    <div class="matchup-player"><div class="matchup-avatar"><span id="matchHostFallback"></span><img id="matchHostAvatar" alt="" hidden></div><strong id="matchHost"></strong><div class="profile-badges matchup-badges" id="matchHostBadges" hidden></div><small id="matchHostRatingLabel" hidden></small><b id="matchHostElo" hidden></b></div>
     <span class="versus">VS</span>
-    <div class="matchup-player"><div class="matchup-avatar"><span id="matchGuestFallback"></span><img id="matchGuestAvatar" alt="" hidden></div><span>Player 2</span><strong id="matchGuest"></strong><small id="matchGuestRatingLabel">Ranked Elo</small><b id="matchGuestElo"></b></div>
+    <div class="matchup-player"><div class="matchup-avatar"><span id="matchGuestFallback"></span><img id="matchGuestAvatar" alt="" hidden></div><strong id="matchGuest"></strong><div class="profile-badges matchup-badges" id="matchGuestBadges" hidden></div><small id="matchGuestRatingLabel" hidden></small><b id="matchGuestElo" hidden></b></div>
   </div>
   <p class="matchup-copy" id="matchFocusTopics"></p>
   <div class="match-countdown" id="matchCountdown">5</div>
-  <p class="matchup-copy">Match starts in</p>
 </section>
 
 <section id="game" hidden>
@@ -171,7 +181,7 @@
   </div>
   <div class="clock" id="clock">0:00.0</div>
   <div class="clock sudden-death" id="suddenDeathCard" hidden><strong>Sudden Death</strong><p id="suddenDeathMessage"></p><div id="suddenDeathClock">0:30</div></div>
-  <div class="game-actions"><button class="btn ghost" id="laughButton" type="button" disabled>Laugh at opponent 😂</button><small id="laughPenalty">Costs 0.5 seconds on your finish time per laugh</small></div>
+  <div class="game-actions"><button class="btn ghost" id="laughButton" type="button" disabled>Laugh at opponent 😂</button></div>
   <p class="game-reaction" id="gameReaction" aria-live="polite" hidden></p>
   <div class="card" id="questionCard"><div class="qt" id="qt"></div><p class="q" id="q"></p><div id="chs"></div><div id="frq" hidden><div class="frqrow"><input id="fv" inputmode="decimal" placeholder="Your answer" autocomplete="off"><span id="fu"></span></div><button class="btn" id="fsub">Submit final answer</button></div><div class="note" id="note"></div></div>
   <div class="card waiting-card" id="waitingCard" hidden><strong id="waitingTitle"></strong><p id="waitingMessage"></p><button class="btn ghost" id="waitingReviewToggle" type="button" aria-expanded="false" aria-controls="waitingReviewPanel" hidden>Review questions</button><div class="review-list" id="waitingReviewPanel" hidden></div></div>

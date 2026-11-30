@@ -2,13 +2,14 @@
 
 const {
   COSMETIC_CATEGORIES,
+  MAX_EQUIPPED_BADGES,
   PROFILE_FRAMES,
   SHOP_ITEMS,
   getCosmeticsState,
 } = require("./shop-items");
 
 const CASUAL_STATS = ["games", "wins", "losses", "draws", "rubies"];
-const VALID_ITEM_IDS = new Set(SHOP_ITEMS.map(item => item.id));
+const VALID_ITEM_IDS = new Set(SHOP_ITEMS.filter(item => item.unlockType !== "achievement").map(item => item.id));
 const VALID_FRAME_IDS = new Set(PROFILE_FRAMES.map(frame => frame.id));
 
 function findGuestAccountBySessionHash(db, sessionHash) {
@@ -39,6 +40,7 @@ function mergeGuestAccountData(account, guest) {
   const ownedFrames = ownedCosmetics.filter(itemId => VALID_FRAME_IDS.has(itemId));
   const equippedCosmetics = {};
   for (const category of COSMETIC_CATEGORIES) {
+    if (category.id === "badge") continue;
     const accountEquipped = accountCosmetics.equipped[category.id];
     const guestEquipped = guestCosmetics.equipped[category.id];
     equippedCosmetics[category.id] = accountEquipped && ownedCosmetics.includes(accountEquipped)
@@ -49,7 +51,7 @@ function mergeGuestAccountData(account, guest) {
   }
   const equippedFrame = equippedCosmetics.frame;
 
-  return {
+  const mergedCandidate = {
     ...account,
     stats,
     history,
@@ -57,6 +59,16 @@ function mergeGuestAccountData(account, guest) {
     equippedFrame,
     ownedCosmetics,
     equippedCosmetics,
+    equippedBadges: accountCosmetics.equippedBadges.length
+      ? accountCosmetics.equippedBadges
+      : guestCosmetics.equippedBadges,
+  };
+  const finalState = getCosmeticsState(mergedCandidate);
+  const equippedBadges = finalState.equippedBadges.slice(0, MAX_EQUIPPED_BADGES);
+
+  return {
+    ...mergedCandidate,
+    equippedBadges,
   };
 }
 

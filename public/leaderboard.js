@@ -1,4 +1,5 @@
 import { PROFILE_FRAMES } from "../shop-items.js";
+import { applyThemeCosmetics, renderProfileBadges } from "./cosmetics-fx.js";
 
 const $ = id => document.getElementById(id);
 
@@ -44,6 +45,12 @@ function renderPlayer(player, index) {
   const record = document.createElement("span");
   record.textContent = `${player.stats.rankedWins} win${player.stats.rankedWins === 1 ? "" : "s"} · ${player.stats.rankedLosses} loss${player.stats.rankedLosses === 1 ? "" : "es"} · ${player.stats.rankedGames} match${player.stats.rankedGames === 1 ? "" : "es"}`;
   details.append(link, record);
+  if (Array.isArray(player.badges) && player.badges.length) {
+    const badgesEl = document.createElement("div");
+    badgesEl.className = "profile-badges directory-badges";
+    renderProfileBadges(badgesEl, player.badges, { compact: true });
+    details.append(badgesEl);
+  }
   identity.append(avatar, details);
 
   const rating = document.createElement("strong");
@@ -68,3 +75,9 @@ async function loadLeaderboard() {
 }
 
 loadLeaderboard();
+fetch("/api/me")
+  .then(response => (response.ok ? response.json() : null))
+  .then(body => {
+    if (body?.user?.equippedCosmetics) applyThemeCosmetics(body.user.equippedCosmetics);
+  })
+  .catch(() => {});

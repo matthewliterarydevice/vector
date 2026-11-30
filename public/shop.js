@@ -1,9 +1,14 @@
 import { createAuthClient } from "@neon/auth";
-import { COSMETIC_CATEGORIES, SHOP_ITEMS } from "../shop-items.js";
+import { COSMETIC_CATEGORIES, MAX_EQUIPPED_BADGES, SHOP_ITEMS } from "../shop-items.js";
 import {
   applyThemeCosmetics,
   playCorrectAnswerSound,
+  renderProfileBadges,
   setAvatarFrame,
+  setPlayerBanner,
+  triggerDefeatTaunt,
+  triggerEmoteBurst,
+  triggerOpponentEffect,
   triggerQuestionEffect,
   triggerWinAnimation,
 } from "./cosmetics-fx.js";
@@ -62,12 +67,20 @@ function getOwnedSet() {
 function getEquippedMap() {
   return {
     frame: account?.equippedCosmetics?.frame ?? account?.equippedFrame ?? null,
+    banner: account?.equippedCosmetics?.banner ?? null,
     sound: account?.equippedCosmetics?.sound ?? null,
     questionEffect: account?.equippedCosmetics?.questionEffect ?? null,
+    opponentEffect: account?.equippedCosmetics?.opponentEffect ?? null,
     background: account?.equippedCosmetics?.background ?? null,
     card: account?.equippedCosmetics?.card ?? null,
     winAnimation: account?.equippedCosmetics?.winAnimation ?? null,
+    defeatTaunt: account?.equippedCosmetics?.defeatTaunt ?? null,
+    emote: account?.equippedCosmetics?.emote ?? null,
   };
+}
+
+function getEquippedBadges() {
+  return Array.isArray(account?.equippedBadges) ? account.equippedBadges : [];
 }
 
 function renderLoadout() {
@@ -76,10 +89,12 @@ function renderLoadout() {
 
   const owned = getOwnedSet();
   const equipped = getEquippedMap();
+  const equippedBadges = getEquippedBadges();
   applyThemeCosmetics(equipped);
 
   const avatarEl = $("loadoutAvatar");
   setAvatarFrame(avatarEl, equipped.frame);
+  setPlayerBanner($("shopLoadout"), equipped.banner);
   const initial = account?.username?.slice(0, 1).toUpperCase() || "?";
   avatarEl.replaceChildren();
   if (account?.avatar) {
@@ -95,6 +110,8 @@ function renderLoadout() {
     avatarEl.textContent = initial;
   }
 
+  renderProfileBadges($("loadoutBadges"), equippedBadges, { compact: true });
+
   $("loadoutName").textContent = account ? account.username : "Guest";
   $("loadoutMeta").textContent = `${owned.size} of ${SHOP_ITEMS.length} unlocked`;
 
@@ -106,9 +123,16 @@ function renderLoadout() {
     const dt = document.createElement("dt");
     dt.textContent = cat.label.replace(/s$/, "");
     const dd = document.createElement("dd");
-    const equippedItem = SHOP_ITEMS.find(item => item.id === equipped[cat.id]);
-    dd.textContent = equippedItem ? equippedItem.name : "Default";
-    dd.classList.toggle("is-active", Boolean(equippedItem));
+    if (cat.id === "badge") {
+      dd.textContent = equippedBadges.length
+        ? `${equippedBadges.length} / ${MAX_EQUIPPED_BADGES} shown`
+        : "None";
+      dd.classList.toggle("is-active", equippedBadges.length > 0);
+    } else {
+      const equippedItem = SHOP_ITEMS.find(item => item.id === equipped[cat.id]);
+      dd.textContent = equippedItem ? equippedItem.name : "Default";
+      dd.classList.toggle("is-active", Boolean(equippedItem));
+    }
     row.append(dt, dd);
     slots.append(row);
   }
@@ -120,7 +144,7 @@ function renderTabs() {
   const owned = getOwnedSet();
 
   const tabs = [
-    { id: "all", label: "All Items", count: SHOP_ITEMS.length },
+    { id: "all", label: "All Rows", count: SHOP_ITEMS.length },
     ...COSMETIC_CATEGORIES.map(cat => {
       const items = SHOP_ITEMS.filter(item => item.category === cat.id);
       const ownedCount = items.filter(item => owned.has(item.id)).length;
@@ -152,11 +176,6 @@ function renderTabs() {
     };
     container.append(btn);
   }
-
-  const activeCatMeta = COSMETIC_CATEGORIES.find(cat => cat.id === activeCategory);
-  $("shopCategorySubtitle").textContent = activeCatMeta
-    ? activeCatMeta.subtitle
-    : "Browse every cosmetic across profile frames, sounds, effects, themes, and victory animations.";
 }
 
 function buildItemPreview(item) {
@@ -180,6 +199,61 @@ function buildItemPreview(item) {
       avatar.textContent = initial;
     }
     stage.append(avatar);
+    return stage;
+  }
+
+  if (item.category === "badge") {
+    const avatar = document.createElement("div");
+    avatar.className = "shop-avatar shop-badge-preview-avatar";
+    setAvatarFrame(avatar, getEquippedMap().frame);
+    const initial = account?.username?.slice(0, 1).toUpperCase() || "?";
+    if (account?.avatar) {
+      const img = document.createElement("img");
+      img.src = account.avatar;
+      img.alt = "";
+      img.onerror = () => {
+        img.remove();
+        avatar.textContent = initial;
+      };
+      avatar.append(img);
+    } else {
+      avatar.textContent = initial;
+    }
+    const badgeRow = document.createElement("div");
+    badgeRow.className = "profile-badges";
+    renderProfileBadges(badgeRow, [item.id]);
+    stage.append(avatar, badgeRow);
+    return stage;
+  }
+
+  if (item.category === "banner") {
+    const card = document.createElement("div");
+    card.className = `shop-banner-swatch player-banner ${item.className}`;
+    const avatar = document.createElement("div");
+    avatar.className = "game-avatar";
+    setAvatarFrame(avatar, getEquippedMap().frame);
+    const initial = account?.username?.slice(0, 1).toUpperCase() || "?";
+    if (account?.avatar) {
+      const img = document.createElement("img");
+      img.src = account.avatar;
+      img.alt = "";
+      img.onerror = () => {
+        img.remove();
+        avatar.textContent = initial;
+      };
+      avatar.append(img);
+    } else {
+      avatar.textContent = initial;
+    }
+    const info = document.createElement("div");
+    info.className = "game-player-info";
+    const nameSpan = document.createElement("span");
+    nameSpan.textContent = account?.username || "Player";
+    const scoreSmall = document.createElement("small");
+    scoreSmall.innerHTML = "Correct <b>3</b>";
+    info.append(nameSpan, scoreSmall);
+    card.append(avatar, info);
+    stage.append(card);
     return stage;
   }
 
@@ -221,6 +295,19 @@ function buildItemPreview(item) {
     return stage;
   }
 
+  if (item.category === "opponentEffect") {
+    const screen = document.createElement("div");
+    screen.className = "shop-opp-swatch";
+    screen.innerHTML = `<span>OPPONENT SCREEN</span><strong>Q 3 / 5</strong>`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "shop-preview-btn";
+    btn.textContent = "Preview hit";
+    btn.onclick = () => triggerOpponentEffect(item.id, "", screen);
+    stage.append(screen, btn);
+    return stage;
+  }
+
   if (item.category === "background") {
     const swatch = document.createElement("div");
     swatch.className = `shop-bg-swatch ${item.className}`;
@@ -250,114 +337,270 @@ function buildItemPreview(item) {
     return stage;
   }
 
+  if (item.category === "defeatTaunt") {
+    const banner = document.createElement("div");
+    banner.className = "shop-defeat-swatch";
+    banner.innerHTML = `<strong>Defeat</strong>`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "shop-preview-btn";
+    btn.textContent = "Preview taunt";
+    btn.onclick = () => triggerDefeatTaunt(item.id, "", banner);
+    stage.append(banner, btn);
+    return stage;
+  }
+
+  if (item.category === "emote") {
+    const box = document.createElement("div");
+    box.className = "shop-emote-swatch";
+    box.innerHTML = `<span class="shop-emote-pill">${item.buttonLabel}</span>`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "shop-preview-btn";
+    btn.textContent = "Preview emote";
+    btn.onclick = () => triggerEmoteBurst(item.id, box);
+    stage.append(box, btn);
+    return stage;
+  }
+
   return stage;
 }
 
+function buildItemCard(item, { balance, owned, equipped, equippedBadges }) {
+  const isBadge = item.category === "badge";
+  const isAchievement = item.unlockType === "achievement";
+  const isOwned = owned.has(item.id);
+  const isEquipped = isBadge
+    ? equippedBadges.includes(item.id)
+    : equipped[item.category] === item.id;
+  const affordable = Boolean(account) && !isAchievement && balance >= item.price;
+
+  const card = document.createElement("article");
+  card.className = "shop-item shop-catalog-card shop-shelf-card";
+  if (isEquipped) card.classList.add("is-equipped");
+  else if (isOwned) card.classList.add("is-owned");
+
+  const topRow = document.createElement("div");
+  topRow.className = "shop-card-top";
+
+  const catTag = document.createElement("span");
+  catTag.className = "shop-cat-tag";
+  catTag.textContent = isAchievement ? "Achievement" : isBadge ? "Ruby Badge" : "Cosmetic";
+
+  const badge = document.createElement("span");
+  badge.className = "shop-badge";
+  if (isEquipped) {
+    badge.classList.add("is-equipped");
+    badge.textContent = isBadge ? "Shown" : "Equipped";
+  } else if (isOwned) {
+    badge.classList.add("is-owned");
+    badge.textContent = isAchievement ? "Earned" : "Owned";
+  } else if (isAchievement) {
+    badge.classList.add("is-achievement");
+    badge.textContent = "Locked";
+  } else {
+    const gem = document.createElement("span");
+    gem.className = "ruby-gem";
+    gem.setAttribute("aria-hidden", "true");
+    const priceText = document.createElement("span");
+    priceText.textContent = item.price.toLocaleString("en-US");
+    badge.append(gem, priceText);
+  }
+  topRow.append(catTag, badge);
+
+  const preview = buildItemPreview(item);
+
+  const name = document.createElement("h3");
+  name.textContent = item.name;
+
+  const description = document.createElement("p");
+  description.className = "shop-item-desc";
+  description.textContent = item.description;
+
+  const meta = document.createElement("p");
+  meta.className = "shop-item-meta";
+  if (isAchievement) {
+    meta.textContent = isOwned
+      ? `Unlocked · ${item.requirement}`
+      : `Requirement: ${item.requirement}`;
+  } else if (isOwned) {
+    meta.textContent = `Unlocked · ${item.price.toLocaleString("en-US")} Rubies`;
+  } else if (!account) {
+    meta.textContent = "Loading profile…";
+  } else if (affordable) {
+    meta.textContent = "Ready to unlock";
+  } else {
+    const shortfall = item.price - balance;
+    meta.textContent = `Need ${shortfall.toLocaleString("en-US")} more ${shortfall === 1 ? "Ruby" : "Rubies"}`;
+  }
+
+  const button = document.createElement("button");
+  button.className = "btn shop-item-action";
+  button.type = "button";
+  if (isEquipped) {
+    button.classList.add("ghost");
+    button.textContent = shopBusy ? "Please wait…" : isBadge ? "Remove" : "Unequip";
+    button.disabled = shopBusy;
+    button.onclick = () => {
+      if (isBadge) {
+        void updateBadges(
+          equippedBadges.filter(id => id !== item.id),
+          `${item.name} removed from your profile.`,
+        );
+      } else {
+        void equipItem(item.category, null, `${item.name} unequipped.`);
+      }
+    };
+  } else if (isOwned) {
+    button.textContent = shopBusy ? "Please wait…" : isBadge ? "Show under avatar" : "Equip";
+    button.disabled = shopBusy;
+    button.onclick = () => {
+      if (isBadge) {
+        if (equippedBadges.length >= MAX_EQUIPPED_BADGES) {
+          setShopMessage(`You can show up to ${MAX_EQUIPPED_BADGES} badges at once. Remove one first.`, "error");
+          return;
+        }
+        void updateBadges(
+          [...equippedBadges, item.id],
+          `${item.name} is now shown under your profile picture.`,
+        );
+      } else {
+        void equipItem(item.category, item.id, `${item.name} equipped.`);
+      }
+    };
+  } else if (isAchievement) {
+    button.classList.add("is-unaffordable");
+    button.textContent = `Locked · ${item.requirement}`;
+    button.disabled = shopBusy;
+    button.onclick = () => {
+      setShopMessage(`Unlock ${item.name} by completing: ${item.requirement}.`, "error");
+    };
+  } else {
+    button.textContent = shopBusy ? "Please wait…" : `Buy · ${item.price.toLocaleString("en-US")} Rubies`;
+    button.disabled = shopBusy;
+    if (!affordable) button.classList.add("is-unaffordable");
+    button.onclick = () => {
+      if (!account) {
+        setShopMessage("Create or load your profile before shopping.", "error");
+        return;
+      }
+      if (balance < item.price) {
+        const shortfall = item.price - balance;
+        setShopMessage(
+          `You don't have enough Rubies for ${item.name}. You need ${shortfall.toLocaleString("en-US")} more ${shortfall === 1 ? "Ruby" : "Rubies"}.`,
+          "error",
+        );
+        return;
+      }
+      void purchaseItem(item);
+    };
+  }
+
+  card.append(topRow, preview, name, description, meta, button);
+  return card;
+}
+
 function renderCatalog() {
-  const grid = $("shopItems");
-  grid.replaceChildren();
+  const container = $("shopItems");
+  const savedScroll = new Map();
+  container.querySelectorAll(".shop-shelf-track[data-category]").forEach(track => {
+    savedScroll.set(track.dataset.category, track.scrollLeft);
+  });
+  container.replaceChildren();
 
-  const balance = Number(account?.stats?.rubies) || 0;
-  const owned = getOwnedSet();
-  const equipped = getEquippedMap();
+  const state = {
+    balance: Number(account?.stats?.rubies) || 0,
+    owned: getOwnedSet(),
+    equipped: getEquippedMap(),
+    equippedBadges: getEquippedBadges(),
+  };
 
-  const visibleItems = activeCategory === "all"
-    ? SHOP_ITEMS
-    : SHOP_ITEMS.filter(item => item.category === activeCategory);
+  const categories = activeCategory === "all"
+    ? COSMETIC_CATEGORIES
+    : COSMETIC_CATEGORIES.filter(cat => cat.id === activeCategory);
 
-  for (const item of visibleItems) {
-    const isOwned = owned.has(item.id);
-    const isEquipped = equipped[item.category] === item.id;
-    const affordable = Boolean(account) && balance >= item.price;
-    const categoryMeta = COSMETIC_CATEGORIES.find(cat => cat.id === item.category);
+  for (const cat of categories) {
+    const items = SHOP_ITEMS.filter(item => item.category === cat.id);
+    if (!items.length) continue;
 
-    const card = document.createElement("article");
-    card.className = "shop-item shop-catalog-card";
-    if (isEquipped) card.classList.add("is-equipped");
-    else if (isOwned) card.classList.add("is-owned");
+    const ownedCount = items.filter(item => state.owned.has(item.id)).length;
+    const shelf = document.createElement("section");
+    shelf.className = "shop-shelf";
+    shelf.setAttribute("aria-label", cat.label);
 
-    const topRow = document.createElement("div");
-    topRow.className = "shop-card-top";
+    const head = document.createElement("div");
+    head.className = "shop-shelf-head";
 
-    const catTag = document.createElement("span");
-    catTag.className = "shop-cat-tag";
-    catTag.textContent = categoryMeta ? categoryMeta.label.replace(/s$/, "") : item.category;
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "shop-shelf-title-wrap";
+    const titleRow = document.createElement("div");
+    titleRow.className = "shop-shelf-title-row";
+    const h2 = document.createElement("h2");
+    h2.textContent = cat.label;
+    const countPill = document.createElement("span");
+    countPill.className = "shop-shelf-count";
+    countPill.textContent = `${ownedCount}/${items.length} unlocked`;
+    titleRow.append(h2, countPill);
+    const subtitle = document.createElement("p");
+    subtitle.className = "shop-shelf-sub";
+    subtitle.textContent = cat.subtitle;
+    titleWrap.append(titleRow, subtitle);
 
-    const badge = document.createElement("span");
-    badge.className = "shop-badge";
-    if (isEquipped) {
-      badge.classList.add("is-equipped");
-      badge.textContent = "Equipped";
-    } else if (isOwned) {
-      badge.classList.add("is-owned");
-      badge.textContent = "Owned";
-    } else {
-      const gem = document.createElement("span");
-      gem.className = "ruby-gem";
-      gem.setAttribute("aria-hidden", "true");
-      const priceText = document.createElement("span");
-      priceText.textContent = `${item.price}`;
-      badge.append(gem, priceText);
-    }
-    topRow.append(catTag, badge);
+    const nav = document.createElement("div");
+    nav.className = "shop-shelf-nav";
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "shop-shelf-arrow";
+    prevBtn.setAttribute("aria-label", `Scroll ${cat.label} left`);
+    prevBtn.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M9.5 4.25 5.75 8l3.75 3.75" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "shop-shelf-arrow";
+    nextBtn.setAttribute("aria-label", `Scroll ${cat.label} right`);
+    nextBtn.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6.5 4.25 10.25 8l-3.75 3.75" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    nav.append(prevBtn, nextBtn);
 
-    const preview = buildItemPreview(item);
+    head.append(titleWrap, nav);
 
-    const name = document.createElement("h3");
-    name.textContent = item.name;
+    const track = document.createElement("div");
+    track.className = "shop-shelf-track";
+    track.dataset.category = cat.id;
 
-    const description = document.createElement("p");
-    description.className = "shop-item-desc";
-    description.textContent = item.description;
-
-    const meta = document.createElement("p");
-    meta.className = "shop-item-meta";
-    if (isOwned) {
-      meta.textContent = `Unlocked · ${item.price} Rubies`;
-    } else if (!account) {
-      meta.textContent = "Loading profile…";
-    } else if (affordable) {
-      meta.textContent = "Ready to unlock";
-    } else {
-      const shortfall = item.price - balance;
-      meta.textContent = `Need ${shortfall} more ${shortfall === 1 ? "Ruby" : "Rubies"}`;
-    }
-
-    const button = document.createElement("button");
-    button.className = "btn shop-item-action";
-    button.type = "button";
-    if (isEquipped) {
-      button.classList.add("ghost");
-      button.textContent = shopBusy ? "Please wait…" : "Unequip";
-      button.disabled = shopBusy;
-      button.onclick = () => void equipItem(item.category, null, `${item.name} unequipped.`);
-    } else if (isOwned) {
-      button.textContent = shopBusy ? "Please wait…" : "Equip";
-      button.disabled = shopBusy;
-      button.onclick = () => void equipItem(item.category, item.id, `${item.name} equipped.`);
-    } else {
-      button.textContent = shopBusy ? "Please wait…" : `Buy · ${item.price} Rubies`;
-      button.disabled = shopBusy;
-      if (!affordable) button.classList.add("is-unaffordable");
-      button.onclick = () => {
-        if (!account) {
-          setShopMessage("Create or load your profile before shopping.", "error");
-          return;
-        }
-        if (balance < item.price) {
-          const shortfall = item.price - balance;
-          setShopMessage(
-            `You don't have enough Rubies for ${item.name}. You need ${shortfall} more ${shortfall === 1 ? "Ruby" : "Rubies"}.`,
-            "error",
-          );
-          return;
-        }
-        void purchaseItem(item);
-      };
+    for (const item of items) {
+      track.append(buildItemCard(item, state));
     }
 
-    card.append(topRow, preview, name, description, meta, button);
-    grid.append(card);
+    prevBtn.onclick = () => track.scrollBy({ left: -300, behavior: "smooth" });
+    nextBtn.onclick = () => track.scrollBy({ left: 300, behavior: "smooth" });
+
+    shelf.append(head, track);
+    container.append(shelf);
+
+    if (savedScroll.has(cat.id)) {
+      track.scrollLeft = savedScroll.get(cat.id);
+    }
+  }
+}
+
+async function updateBadges(badges, successText) {
+  if (shopBusy || !account) return;
+  shopBusy = true;
+  setShopMessage("");
+  renderCatalog();
+  try {
+    const result = await api("/api/profile/badges", {
+      method: "PUT",
+      body: JSON.stringify({ badges }),
+    });
+    account = result.user;
+    setShopMessage(successText, "success");
+  } catch (error) {
+    setShopMessage(error.message || "Could not update your profile badges.", "error");
+  } finally {
+    shopBusy = false;
+    renderLoadout();
+    renderTabs();
+    renderCatalog();
   }
 }
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,19 +8,24 @@
 <link rel="icon" type="image/png" sizes="512x512" href="/logo-mark.png">
 <link rel="apple-touch-icon" href="/logo-mark.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header class="top"><div>
   <a class="brand brand-link" href="/" aria-label="study1v1 home"><img class="brand-mark" src="/logo-mark.svg" width="34" height="34" alt=""><span class="brand-wordmark">study<span class="brand-duel">1v1</span></span></a><span class="tag">Player profile</span>
+  <div class="shop-top-right"><a class="top-nav-link" href="/leaderboard">Leaderboard</a><a class="top-nav-link" href="/">Play</a></div>
 </div></header>
 <main class="profile-main">
   <a class="back-link" href="/">&#8592; Back to game</a>
   <section class="card public-profile" id="profile">
     <div class="public-profile-head">
-      <div class="public-avatar" id="profileAvatar">?</div>
-      <div><h1 id="username">Loading profile</h1><p class="profile-caption">study1v1 player</p></div>
+      <div class="public-avatar-col">
+        <div class="public-avatar" id="profileAvatar">?</div>
+        <div class="profile-badges" id="profileBadges" hidden></div>
+      </div>
+      <div><h1 id="username">Loading profile</h1><p class="profile-caption">study1v1 player</p><div class="profile-cosmetics-list" id="profileCosmetics" hidden></div></div>
     </div>
     <button class="btn ghost" id="challengeGhost" type="button" hidden>Play their ghost</button>
     <h2 class="stats-label">Overall record</h2>

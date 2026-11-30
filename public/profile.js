@@ -1,7 +1,8 @@
 import { createAuthClient } from "@neon/auth";
 import { aggregateTopicPerformance } from "../topic-performance.js";
 import { TOPICS_BY_UNIT } from "../question-topics.js";
-import { PROFILE_FRAMES } from "../shop-items.js";
+import { PROFILE_FRAMES, SHOP_ITEMS } from "../shop-items.js";
+import { applyThemeCosmetics, renderProfileBadges } from "./cosmetics-fx.js";
 
 const $ = id => document.getElementById(id);
 
@@ -340,6 +341,24 @@ async function loadProfile() {
       };
       profileAvatar.textContent = "";
       profileAvatar.append(avatar);
+    }
+    renderProfileBadges($("profileBadges"), user.equippedBadges || []);
+    applyThemeCosmetics(user.equippedCosmetics || {});
+    const cosmeticsEl = $("profileCosmetics");
+    if (cosmeticsEl) {
+      cosmeticsEl.replaceChildren();
+      const equipped = user.equippedCosmetics || {};
+      const items = Object.values(equipped)
+        .filter(Boolean)
+        .map(id => SHOP_ITEMS.find(item => item.id === id))
+        .filter(Boolean);
+      cosmeticsEl.hidden = items.length === 0;
+      for (const item of items) {
+        const chip = document.createElement("span");
+        chip.className = "profile-cosmetic-chip";
+        chip.textContent = item.name;
+        cosmeticsEl.append(chip);
+      }
     }
 
     const stats = user.stats;

@@ -1,9 +1,16 @@
 import { createAuthClient } from "@neon/auth";
 import { createClipboardDecoyText } from "../clipboard-decoys.js";
+import { SHOP_ITEMS } from "../shop-items.js";
 import {
   applyThemeCosmetics,
+  getEmoteConfig,
   playCorrectAnswerSound,
+  renderProfileBadges,
   setAvatarFrame,
+  setPlayerBanner,
+  triggerDefeatTaunt,
+  triggerEmoteBurst,
+  triggerOpponentEffect,
   triggerQuestionEffect,
   triggerWinAnimation,
 } from "./cosmetics-fx.js";
@@ -12,7 +19,7 @@ const $ = id => document.getElementById(id);
 let ws, role = null, names = {}, units = {}, modes = {}, mine = null, questionIndex = null, deadlineAt = null, graceEndsAt = null, timer = null, ready = false;
 let account = null, authMode = "login", queued = false, countdownTimer = null;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
-let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, matchAvatarFrames = {}, opponentFinished = false, lastAnswerMessage = "";
+let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, matchAvatarFrames = {}, matchPlayerCosmetics = {}, opponentFinished = false, lastAnswerMessage = "";
 let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false;
 let laughReactionTimer = null, roundTransitionTimer = null, nextTimerTickAt = null;
 let questionStartingScores = { host: 0, guest: 0 };
@@ -202,15 +209,84 @@ function hideRoundTransition() {
   roundTransitionQuestionIndex = null;
 }
 
-function applyRubyBalance(balance) {
-  const displayedBalance = Math.max(Number($("statRubies").textContent) || 0, balance);
-  $("statRubies").textContent = String(displayedBalance);
-  if (account) account.stats.rubies = Math.max(Number(account.stats.rubies) || 0, displayedBalance);
-  updateRubyWallet();
+function playRubyGemTick(stepIndex = 0, isFinal = false) {
+  if (!soundEnabled || !audioContext) return;
+  if (audioContext.state === "suspended") void audioContext.resume().catch(() => {});
+  const now = audioContext.currentTime;
+  const scale = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 1975.53, 2093.0, 2349.32];
+  const baseFreq = scale[Math.min(stepIndex, scale.length - 1)];
+
+  const osc = audioContext.createOscillator();
+  const overtone = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  osc.type = "triangle";
+  osc.frequency.value = baseFreq;
+  overtone.type = "sine";
+  overtone.frequency.value = baseFreq * 2;
+
+  const peak = isFinal ? 0.036 : 0.024;
+  const dur = isFinal ? 0.22 : 0.12;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(peak, now + 0.009);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+  const overtoneGain = audioContext.createGain();
+  overtoneGain.gain.value = 0.35;
+  osc.connect(gain);
+  overtone.connect(overtoneGain);
+  overtoneGain.connect(gain);
+  gain.connect(audioContext.destination);
+  osc.start(now);
+  overtone.start(now);
+  osc.stop(now + dur + 0.02);
+  overtone.stop(now + dur + 0.02);
+}
+
+function showRubyDeltaPill(amount, rect) {
+  if (!amount || !rect?.width) return;
+  const pill = document.createElement("div");
+  pill.className = "ruby-gain-callout";
+  pill.setAttribute("aria-hidden", "true");
+  pill.innerHTML = `<span class="ruby-gem"></span><strong>+${amount}</strong><span>Rubies</span>`;
+  pill.style.left = `${rect.left + rect.width / 2}px`;
+  pill.style.top = `${Math.max(54, rect.top - 8)}px`;
+  document.body.append(pill);
+  setTimeout(() => pill.remove(), 1450);
+}
+
+function showWalletDeltaBadge(gain) {
+  if (!gain || gain <= 0) return;
+  const wallet = $("rubyWallet");
+  const walletRect = wallet.getBoundingClientRect();
+  const badge = document.createElement("span");
+  badge.className = "ruby-wallet-delta";
+  badge.setAttribute("aria-hidden", "true");
+  badge.textContent = `+${gain}`;
+  badge.style.left = `${walletRect.left + walletRect.width / 2}px`;
+  badge.style.top = `${walletRect.bottom + 6}px`;
+  document.body.append(badge);
+  setTimeout(() => badge.remove(), 1250);
+}
+
+function pulseRubyWallet() {
   const wallet = $("rubyWallet");
   wallet.classList.remove("ruby-arrived");
   void wallet.offsetWidth;
   wallet.classList.add("ruby-arrived");
+}
+
+function applyRubyBalance(balance, { amount = 0, playChime = true, showDelta = true } = {}) {
+  const prevBalance = Number($("statRubies").textContent) || 0;
+  const displayedBalance = Math.max(prevBalance, balance);
+  $("statRubies").textContent = String(displayedBalance);
+  if (account) account.stats.rubies = Math.max(Number(account.stats.rubies) || 0, displayedBalance);
+  updateRubyWallet();
+  pulseRubyWallet();
+  if (playChime) playRubyGemTick(6, true);
+  if (showDelta) {
+    const gain = amount > 0 ? amount : Math.max(0, displayedBalance - prevBalance);
+    showWalletDeltaBadge(gain);
+  }
 }
 
 function updateRubyWallet() {
@@ -222,10 +298,16 @@ function animateRubyReward(reward, sourceAvatar) {
   const target = $("rubyCounterIcon");
   const sourceRect = sourceAvatar?.getBoundingClientRect();
   const targetRect = target.getBoundingClientRect();
+  const amount = Number(reward.amount) || 0;
+
+  if (sourceRect?.width && amount > 0) {
+    showRubyDeltaPill(amount, sourceRect);
+  }
+
   if (!sourceRect?.width || !targetRect.width ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
       typeof Element.prototype.animate !== "function") {
-    applyRubyBalance(reward.balance);
+    applyRubyBalance(reward.balance, { amount });
     return;
   }
 
@@ -233,23 +315,57 @@ function animateRubyReward(reward, sourceAvatar) {
   const startY = sourceRect.top + sourceRect.height / 2;
   const endX = targetRect.left + targetRect.width / 2;
   const endY = targetRect.top + targetRect.height / 2;
-  const ruby = document.createElement("span");
-  ruby.className = "ruby-gem ruby-flight";
-  ruby.setAttribute("aria-hidden", "true");
-  ruby.style.left = `${startX - 9}px`;
-  ruby.style.top = `${startY - 10}px`;
-  document.body.append(ruby);
+  const gemCount = 7;
+  const startBalance = Number($("statRubies").textContent) || 0;
+  const finalBalance = Math.max(startBalance, reward.balance);
+  const totalDelta = Math.max(0, finalBalance - startBalance);
+  let landed = 0;
 
-  const flight = ruby.animate([
-    { transform: "translate(0, 0) scale(1)", opacity: 1 },
-    { transform: `translate(${endX - startX}px, ${endY - startY}px) scale(.4)`, opacity: .9 },
-  ], { duration: 850, easing: "cubic-bezier(.22,.61,.36,1)", fill: "forwards" });
-  const finish = () => {
-    ruby.remove();
-    applyRubyBalance(reward.balance);
-  };
-  flight.addEventListener("finish", finish, { once: true });
-  flight.addEventListener("cancel", finish, { once: true });
+  for (let i = 0; i < gemCount; i++) {
+    const ruby = document.createElement("span");
+    ruby.className = "ruby-gem ruby-flight";
+    ruby.setAttribute("aria-hidden", "true");
+    ruby.style.left = `${startX - 9}px`;
+    ruby.style.top = `${startY - 9}px`;
+    document.body.append(ruby);
+
+    const spreadAngle = (Math.PI * 2 * i) / gemCount + (Math.random() - 0.5) * 0.35;
+    const burstX = Math.cos(spreadAngle) * (28 + Math.random() * 24);
+    const burstY = Math.sin(spreadAngle) * (22 + Math.random() * 18) - 12;
+    const dx = endX - startX;
+    const dy = endY - startY;
+
+    const flight = ruby.animate([
+      { transform: "translate(0, 0) scale(.55) rotate(0deg)", opacity: 0 },
+      { transform: `translate(${burstX}px, ${burstY}px) scale(1.3) rotate(18deg)`, opacity: 1, offset: 0.22 },
+      { transform: `translate(${dx * 0.56 + burstX * 0.45}px, ${dy * 0.56 + burstY * 0.45 - 26}px) scale(1.1) rotate(-12deg)`, opacity: 1, offset: 0.62 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.6) rotate(0deg)`, opacity: 0.95 },
+    ], {
+      duration: 840,
+      delay: i * 85,
+      easing: "cubic-bezier(.22,.68,.36,1)",
+      fill: "forwards",
+    });
+
+    const finish = () => {
+      ruby.remove();
+      landed++;
+      const isFinal = landed === gemCount;
+      const stepBalance = isFinal
+        ? finalBalance
+        : startBalance + Math.round((totalDelta * landed) / gemCount);
+      const currentDisplayed = Number($("statRubies").textContent) || 0;
+      const nextDisplayed = Math.max(currentDisplayed, stepBalance);
+      $("statRubies").textContent = String(nextDisplayed);
+      if (account) account.stats.rubies = Math.max(Number(account.stats.rubies) || 0, nextDisplayed);
+      updateRubyWallet();
+      pulseRubyWallet();
+      playRubyGemTick(landed - 1, isFinal);
+      if (landed === 1 && amount > 0) showWalletDeltaBadge(amount);
+    };
+    flight.addEventListener("finish", finish, { once: true });
+    flight.addEventListener("cancel", finish, { once: true });
+  }
 }
 
 function tryAnimateRubyReward(questionIndex) {
@@ -306,6 +422,8 @@ function showRoundTransition(nextQuestion, total, scores, previousScores, correc
   clearInterval(roundTransitionTimer);
   setGameAvatar("Break1", matchAvatars[role], names[role], matchAvatarFrames[role]);
   setGameAvatar("Break2", matchAvatars[opp()], names[opp()], matchAvatarFrames[opp()]);
+  setPlayerBanner($("gameAvatarBreak1").closest(".round-transition-player"), matchPlayerCosmetics[role]?.banner || null);
+  setPlayerBanner($("gameAvatarBreak2").closest(".round-transition-player"), matchPlayerCosmetics[opp()]?.banner || null);
   $("roundPlayer1").textContent = names[role];
   $("roundPlayer2").textContent = names[opp()];
   for (const [index, playerRole] of [[1, role], [2, opp()]]) {
@@ -357,10 +475,12 @@ function startSuddenDeathCountdown(durationMs, remainingRole) {
   suddenDeathInterval = setInterval(update, 100);
 }
 
-function showLaughReaction(name) {
+function showLaughReaction(name, emoteId = null) {
   clearTimeout(laughReactionTimer);
-  $("gameReaction").textContent = `${name} laughed at you 😂`;
+  const emote = getEmoteConfig(emoteId);
+  $("gameReaction").textContent = `${name} ${emote.reactionText}`;
   $("gameReaction").hidden = false;
+  triggerEmoteBurst(emoteId, document.body);
   laughReactionTimer = setTimeout(() => {
     $("gameReaction").hidden = true;
   }, 2500);
@@ -455,6 +575,12 @@ function renderDirectoryPlayer(player) {
   stats.textContent = `${player.stats.games} games · ${player.stats.wins} win${player.stats.wins === 1 ? "" : "s"}` +
     (player.stats.rankedGames ? ` · ${player.stats.rating} Elo` : " · unranked");
   details.append(link, stats);
+  if (Array.isArray(player.badges) && player.badges.length) {
+    const badgesEl = document.createElement("div");
+    badgesEl.className = "profile-badges directory-badges";
+    renderProfileBadges(badgesEl, player.badges, { compact: true });
+    details.append(badgesEl);
+  }
   identity.append(avatar, details);
 
   const challenge = document.createElement("button");
@@ -546,7 +672,9 @@ function showAccount(user) {
   updateRubyWallet();
   setAvatarFrame($("accountBtn"), user?.equippedFrame || null);
   setAvatarFrame($("profileAvatar").parentElement, user?.equippedFrame || null);
+  renderProfileBadges($("profileMenuBadges"), user?.equippedBadges || [], { compact: true });
   applyThemeCosmetics(user?.equippedCosmetics);
+  $("laughButton").textContent = getEmoteConfig(user?.equippedCosmetics?.emote).buttonLabel;
   $("signedOutView").hidden = signedIn;
   $("signedInView").hidden = !signedIn;
   $("guestAuthNotice").hidden = true;
@@ -843,6 +971,18 @@ function handle(m) {
         setAvatarFrame($("gameAvatarBreak2").parentElement, matchAvatarFrames[opp()]);
       }
       break;
+    case "player_banner_updated":
+      matchPlayerCosmetics[m.role] = { ...(matchPlayerCosmetics[m.role] || {}), banner: m.bannerId || null };
+      setPlayerBanner($("matchHost").closest(".matchup-player"), matchPlayerCosmetics.host?.banner || null);
+      setPlayerBanner($("matchGuest").closest(".matchup-player"), matchPlayerCosmetics.guest?.banner || null);
+      if (m.role === role) {
+        setPlayerBanner($("gameAvatar1").closest(".game-player"), matchPlayerCosmetics[role]?.banner || null);
+        setPlayerBanner($("gameAvatarBreak1").closest(".round-transition-player"), matchPlayerCosmetics[role]?.banner || null);
+      } else if (role && m.role === opp()) {
+        setPlayerBanner($("gameAvatar2").closest(".game-player"), matchPlayerCosmetics[opp()]?.banner || null);
+        setPlayerBanner($("gameAvatarBreak2").closest(".round-transition-player"), matchPlayerCosmetics[opp()]?.banner || null);
+      }
+      break;
     case "queued":
       queued = true;
       $("queueStatus").textContent = `Searching for a ${modes[m.mode]} opponent…`;
@@ -894,6 +1034,7 @@ function handle(m) {
       names = m.names;
       matchAvatars = m.avatars || {};
       matchAvatarFrames = m.avatarFrames || {};
+      matchPlayerCosmetics = m.playerCosmetics || {};
       opponentFinished = false;
       $("matchMode").textContent = m.ghost ? "GHOST MATCH" : `${modes[m.mode].toUpperCase()} MATCH`;
       const focusTopics = m.focusTopics || [];
@@ -905,10 +1046,23 @@ function handle(m) {
       $("matchGuest").textContent = names.guest;
       setMatchupAvatar("Host", m.avatars?.host, names.host);
       setMatchupAvatar("Guest", m.avatars?.guest, names.guest);
+      renderProfileBadges($("matchHostBadges"), m.avatarBadges?.host || [], { compact: true });
+      renderProfileBadges($("matchGuestBadges"), m.avatarBadges?.guest || [], { compact: true });
+      const cardClasses = SHOP_ITEMS.filter(item => item.category === "card").map(item => item.className);
+      for (const [side, sideKey] of [["Host", "host"], ["Guest", "guest"]]) {
+        const playerCard = $(`match${side}`).closest(".matchup-player");
+        const equipped = m.playerCosmetics?.[sideKey] || {};
+        if (playerCard) {
+          playerCard.classList.remove(...cardClasses);
+          const cardItem = SHOP_ITEMS.find(item => item.category === "card" && item.id === equipped.card);
+          if (cardItem) playerCard.classList.add(cardItem.className);
+          setPlayerBanner(playerCard, equipped.banner || null);
+        }
+      }
       const ranked = m.mode === "ranked" && !m.bot;
-      $("matchHostRatingLabel").textContent = m.bot ? "Casual match" : "Ranked Elo";
-      $("matchGuestRatingLabel").textContent = m.bot ? `${m.bot.label} bot` : m.ghost ? "Past-match ghost" : "Ranked Elo";
-      $("matchHostRatingLabel").hidden = !ranked && !m.bot;
+      $("matchHostRatingLabel").textContent = ranked ? "Ranked Elo" : "";
+      $("matchGuestRatingLabel").textContent = m.bot ? `${m.bot.label} bot` : m.ghost ? "Ghost replay" : ranked ? "Ranked Elo" : "";
+      $("matchHostRatingLabel").hidden = !ranked;
       $("matchGuestRatingLabel").hidden = !ranked && !m.bot && !m.ghost;
       $("matchHostElo").hidden = !ranked;
       $("matchGuestElo").hidden = !ranked;
@@ -938,10 +1092,12 @@ function handle(m) {
       queued = false;
       $("queueStatus").textContent = "";
       updateMatchControls();
-      names = m.names; matchAvatars = m.avatars || matchAvatars; matchAvatarFrames = m.avatarFrames || matchAvatarFrames; show("game");
+      names = m.names; matchAvatars = m.avatars || matchAvatars; matchAvatarFrames = m.avatarFrames || matchAvatarFrames; matchPlayerCosmetics = m.playerCosmetics || matchPlayerCosmetics; show("game");
       $("n1").textContent = names[role] + " (you)"; $("n2").textContent = names[opp()];
       setGameAvatar(1, matchAvatars[role], names[role], matchAvatarFrames[role]);
       setGameAvatar(2, matchAvatars[opp()], names[opp()], matchAvatarFrames[opp()]);
+      setPlayerBanner($("gameAvatar1").closest(".game-player"), matchPlayerCosmetics[role]?.banner || null);
+      setPlayerBanner($("gameAvatar2").closest(".game-player"), matchPlayerCosmetics[opp()]?.banner || null);
       $("s1").textContent = 0; $("s2").textContent = 0;
       questionStartingScores = { host: 0, guest: 0 };
       ownMatchFinished = false;
@@ -950,7 +1106,6 @@ function handle(m) {
       clearTimeout(laughReactionTimer);
       $("gameReaction").hidden = true;
       $("laughButton").disabled = false;
-      $("laughPenalty").textContent = "Costs 0.5 seconds on your finish time per laugh";
       $("note").textContent = ""; questionIndex = null; mine = null; lastAnswerMessage = "";
       deadlineAt = null; graceEndsAt = null;
       break;
@@ -978,10 +1133,9 @@ function handle(m) {
       startSuddenDeathCountdown(m.durationMs, m.remainingRole);
       break;
     case "laugh":
-      showLaughReaction(m.name);
+      showLaughReaction(m.name, m.emoteId || null);
       break;
     case "laugh_result":
-      $("laughPenalty").textContent = `Your finish-time penalty: +${(m.penaltyMs / 1000).toFixed(1)}s`;
       break;
     case "question": {
       hideRoundTransition();
@@ -1127,7 +1281,11 @@ function handle(m) {
     case "opponent_answer":
       $("clock").classList.add("opponent-answered");
       if (m.correct) {
-        if (soundEnabled && audioContext) playCorrectAnswerSound(audioContext, m.soundId || null, true);
+        if (soundEnabled && audioContext) {
+          const beatMeToIt = m.answeredFirst !== false && mine === null;
+          playCorrectAnswerSound(audioContext, beatMeToIt ? (m.soundId || null) : null, true);
+        }
+        if (m.opponentEffectId) triggerOpponentEffect(m.opponentEffectId, names[opp()], document.body);
       } else {
         playSound("opponentIncorrect");
       }
@@ -1143,7 +1301,14 @@ function handle(m) {
       $("fv").disabled = true; $("fsub").disabled = true;
       show("end");
       if (m.winner === role) {
-        triggerWinAnimation($("end"), account?.equippedCosmetics?.winAnimation);
+        const winAnim = m.winnerWinAnimation || account?.equippedCosmetics?.winAnimation;
+        if (winAnim) triggerWinAnimation($("end"), winAnim);
+      } else if (m.winner) {
+        if (m.winnerDefeatTaunt) {
+          triggerDefeatTaunt(m.winnerDefeatTaunt, names[opp()], $("end"));
+        } else if (m.winnerWinAnimation) {
+          triggerWinAnimation($("end"), m.winnerWinAnimation);
+        }
       }
       if (Array.isArray(m.questions)) reviewQuestions = m.questions;
       renderQuestionReview();
@@ -1165,7 +1330,7 @@ function handle(m) {
       break;
     }
     case "left":
-      clearInterval(timer); clearInterval(countdownTimer); hideRoundTransition(); clearSuddenDeath(); clearTimeout(laughReactionTimer); $("laughButton").disabled = true; role = null; matchAvatarFrames = {}; show("lobby"); msg("Your opponent left the match.");
+      clearInterval(timer); clearInterval(countdownTimer); hideRoundTransition(); clearSuddenDeath(); clearTimeout(laughReactionTimer); $("laughButton").disabled = true; role = null; matchAvatarFrames = {}; matchPlayerCosmetics = {}; show("lobby"); msg("Your opponent left the match.");
       break;
   }
 }
@@ -1248,7 +1413,16 @@ $("fsub").onclick = () => {
   if (!isFinite(v)) { $("note").textContent = "Enter a number."; return; }
   answer(v);
 };
-$("laughButton").onclick = () => send({ type: "laugh" });
+$("laughButton").onclick = () => {
+  if ($("laughButton").disabled) return;
+  send({ type: "laugh" });
+  $("laughButton").disabled = true;
+  setTimeout(() => {
+    if (!$("game").hidden && $("roundTransition").hidden && !ownMatchFinished) {
+      $("laughButton").disabled = false;
+    }
+  }, 2000);
+};
 $("rematchBtn").onclick = () => {
   if ($("rematchBtn").disabled) return;
   $("rematchBtn").disabled = true;
@@ -1266,7 +1440,7 @@ $("waitingReviewToggle").onclick = () => {
 $("again").onclick = () => {
   if (!$("rematchBtn").hidden) send({ type: "cancel_rematch" });
   resetRematch();
-  role = null; names = {}; matchAvatarFrames = {}; show("lobby");
+  role = null; names = {}; matchAvatarFrames = {}; matchPlayerCosmetics = {}; show("lobby");
 };
 
 async function reconnectAfterAuth() {

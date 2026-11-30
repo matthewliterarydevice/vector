@@ -140,19 +140,19 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
   });
   assert.equal(equipUnowned.status, 409);
 
-  // Seed 150 Rubies on the guest account.
+  // Seed 1500 Rubies on the guest account.
   const db = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
-  db.users[guestId].stats.rubies = 150;
+  db.users[guestId].stats.rubies = 1500;
   fs.writeFileSync(accountsFile, JSON.stringify(db, null, 2));
 
-  // Purchase Mint Orbit using catalog price (100), ignoring spoofed price: 1.
+  // Purchase Mint Orbit using catalog price (1000), ignoring spoofed price: 1.
   const bought = await invokeJson(server, "/api/shop/purchase", {
     method: "POST",
     cookies,
     body: { frameId: "mint", price: 1 },
   });
   assert.equal(bought.status, 200);
-  assert.equal(bought.data.user.stats.rubies, 50);
+  assert.equal(bought.data.user.stats.rubies, 500);
   assert.deepEqual(bought.data.user.ownedFrames, ["mint"]);
   assert.equal(bought.data.user.equippedFrame, null);
 
@@ -164,7 +164,7 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
   });
   assert.equal(duplicate.status, 409);
   const afterDuplicate = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
-  assert.equal(afterDuplicate.users[guestId].stats.rubies, 50);
+  assert.equal(afterDuplicate.users[guestId].stats.rubies, 500);
 
   // Equip owned Mint Orbit frame.
   const equipped = await invokeJson(server, "/api/profile/frame", {
@@ -199,7 +199,7 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
   });
   assert.equal(registered.status, 200);
   assert.equal(registered.data.user.isGuest, false);
-  assert.equal(registered.data.user.stats.rubies, 50);
+  assert.equal(registered.data.user.stats.rubies, 500);
   assert.deepEqual(registered.data.user.ownedFrames, ["mint"]);
   assert.equal(registered.data.user.equippedFrame, "mint");
   cookies = registered.cookies;
@@ -232,7 +232,7 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
   let guestCookies = secondGuest.cookies;
 
   const db2 = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
-  db2.users[secondGuestId].stats.rubies = 300;
+  db2.users[secondGuestId].stats.rubies = 3000;
   fs.writeFileSync(accountsFile, JSON.stringify(db2, null, 2));
 
   const guestBuy = await invokeJson(server, "/api/shop/purchase", {
@@ -241,7 +241,7 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
     body: { frameId: "solar" },
   });
   assert.equal(guestBuy.status, 200);
-  assert.equal(guestBuy.data.user.stats.rubies, 50);
+  assert.equal(guestBuy.data.user.stats.rubies, 500);
 
   const guestEquip = await invokeJson(server, "/api/profile/frame", {
     method: "PUT",
@@ -256,14 +256,14 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
     body: { username: "ShopTester", password: "password123" },
   });
   assert.equal(loggedIn.status, 200);
-  assert.equal(loggedIn.data.user.stats.rubies, 100);
+  assert.equal(loggedIn.data.user.stats.rubies, 1000);
   assert.deepEqual(loggedIn.data.user.ownedFrames, ["mint", "solar"]);
   assert.equal(loggedIn.data.user.equippedFrame, "solar");
 
   // Seed Rubies and test purchasing & equipping a custom sound via /api/profile/cosmetic.
   const db3 = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
   const tester = Object.values(db3.users).find(u => u.username === "ShopTester");
-  tester.stats.rubies = 500;
+  tester.stats.rubies = 5000;
   fs.writeFileSync(accountsFile, JSON.stringify(db3, null, 2));
 
   const buySound = await invokeJson(server, "/api/shop/purchase", {
@@ -272,7 +272,7 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
     body: { itemId: "sound-chime", price: 0 },
   });
   assert.equal(buySound.status, 200);
-  assert.equal(buySound.data.user.stats.rubies, 350);
+  assert.equal(buySound.data.user.stats.rubies, 3500);
   assert.ok(buySound.data.user.ownedCosmetics.includes("sound-chime"));
 
   const equipWrongCategory = await invokeJson(server, "/api/profile/cosmetic", {
@@ -289,4 +289,51 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
   });
   assert.equal(equipSound.status, 200);
   assert.equal(equipSound.data.user.equippedCosmetics.sound, "sound-chime");
+
+  const buyOppEffect = await invokeJson(server, "/api/shop/purchase", {
+    method: "POST",
+    cookies: loggedIn.cookies,
+    body: { itemId: "opp-shockwave" },
+  });
+  assert.equal(buyOppEffect.status, 200);
+  assert.equal(buyOppEffect.data.user.stats.rubies, 1500);
+
+  const equipOppEffect = await invokeJson(server, "/api/profile/cosmetic", {
+    method: "PUT",
+    cookies: loggedIn.cookies,
+    body: { category: "opponentEffect", itemId: "opp-shockwave" },
+  });
+  assert.equal(equipOppEffect.status, 200);
+  assert.equal(equipOppEffect.data.user.equippedCosmetics.opponentEffect, "opp-shockwave");
+
+  // Achievement badge cannot be bought with Rubies (returns 400).
+  const buyAchievement = await invokeJson(server, "/api/shop/purchase", {
+    method: "POST",
+    cookies: loggedIn.cookies,
+    body: { itemId: "badge-first-win" },
+  });
+  assert.equal(buyAchievement.status, 400);
+
+  // Shop badge can be bought and displayed via /api/profile/badges (alongside Collector achievement).
+  const buyBadge = await invokeJson(server, "/api/shop/purchase", {
+    method: "POST",
+    cookies: loggedIn.cookies,
+    body: { itemId: "badge-ruby" },
+  });
+  assert.equal(buyBadge.status, 200);
+  assert.equal(buyBadge.data.user.stats.rubies, 300);
+  assert.ok(buyBadge.data.user.earnedAchievements.includes("badge-collector"));
+
+  const setBadges = await invokeJson(server, "/api/profile/badges", {
+    method: "PUT",
+    cookies: loggedIn.cookies,
+    body: { badges: ["badge-ruby", "badge-collector"] },
+  });
+  assert.equal(setBadges.status, 200);
+  assert.deepEqual(setBadges.data.user.equippedBadges, ["badge-ruby", "badge-collector"]);
+
+  // Public profile exposes equipped badges.
+  const profileWithBadges = await invokeJson(server, "/api/profiles/ShopTester");
+  assert.equal(profileWithBadges.status, 200);
+  assert.deepEqual(profileWithBadges.data.user.equippedBadges, ["badge-ruby", "badge-collector"]);
 });

@@ -22,6 +22,7 @@ const {
   getCosmeticsState,
   getProfileFrameState,
   purchaseCosmetic,
+  setEquippedBadges,
 } = require("./shop-items");
 const {
   createRaceState,
@@ -188,7 +189,12 @@ function verifyPassword(password, stored) {
 
 function publicUser(user) {
   const { ownedFrames, equippedFrame } = getProfileFrameState(user);
-  const { owned: ownedCosmetics, equipped: equippedCosmetics } = getCosmeticsState(user);
+  const {
+    owned: ownedCosmetics,
+    equipped: equippedCosmetics,
+    equippedBadges,
+    earnedAchievements,
+  } = getCosmeticsState(user);
   return {
     id: user.id,
     username: user.username,
@@ -199,14 +205,18 @@ function publicUser(user) {
     equippedFrame,
     ownedCosmetics,
     equippedCosmetics,
+    equippedBadges,
+    earnedAchievements,
   };
 }
 
 function publicDirectoryUser(user, stats) {
+  const cosmetics = getCosmeticsState(user);
   return {
     username: user.username,
     avatar: user.avatar || null,
-    avatarFrame: getProfileFrameState(user).equippedFrame,
+    avatarFrame: cosmetics.equipped.frame,
+    badges: cosmetics.equippedBadges,
     stats,
     canGhost: replayableMatches(user.history).length > 0,
   };
@@ -642,8 +652,41 @@ const server = http.createServer(async (req, res) => {
       });
       if (!updated) {
         if (outcome === "unknown-item") return json(res, 400, { error: "That item is not available." });
+        if (outcome === "achievement-only") return json(res, 400, { error: "That badge is unlocked by an achievement, not Rubies." });
         if (outcome === "already-owned") return json(res, 409, { error: "You already own that item." });
         if (outcome === "insufficient-rubies") return json(res, 409, { error: "You don't have enough Rubies for that item." });
+        return json(res, 404, { error: "Profile not found." });
+      }
+      return json(res, 200, { user: publicUser(updated) });
+    })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
+  if (url.pathname === "/api/profile/badges" && req.method === "PUT") {
+    (async () => {
+      const body = await readBody(req);
+      if (!body || typeof body !== "object" || Array.isArray(body) || !Array.isArray(body.badges)) {
+        return json(res, 400, { error: "Choose valid profile badges." });
+      }
+      const user = await sessionUser(req);
+      if (!user) return json(res, 401, { error: "Sign in to customize your profile." });
+
+      let outcome;
+      const updated = await updateAccounts(db => {
+        const account = db.users[user.id];
+        if (!account) {
+          outcome = "not-found";
+          return NO_ACCOUNT_WRITE;
+        }
+        outcome = setEquippedBadges(account, body.badges).status;
+        return outcome === "equipped" ? account : NO_ACCOUNT_WRITE;
+      });
+      if (!updated) {
+        if (outcome === "too-many-badges") return json(res, 400, { error: "You can display up to 3 badges at once." });
+        if (outcome === "unknown-item" || outcome === "invalid-badges") {
+          return json(res, 400, { error: "Choose valid profile badges." });
+        }
+        if (outcome === "not-owned") return json(res, 409, { error: "Unlock that badge before displaying it." });
         return json(res, 404, { error: "Profile not found." });
       }
       return json(res, 200, { user: publicUser(updated) });
@@ -690,6 +733,12 @@ const server = http.createServer(async (req, res) => {
         if (body.category === "sound" && room.playerSounds) {
           room.playerSounds[role] = cosmetics.sound;
         }
+        if (body.category === "opponentEffect" && room.playerOpponentEffects) {
+          room.playerOpponentEffects[role] = cosmetics.opponentEffect;
+        }
+        if (room.playerCosmetics?.[role]) {
+          room.playerCosmetics[role] = cosmetics;
+        }
         if (body.category === "frame") {
           for (const participantRole of ["host", "guest"]) {
             const participant = room.players[participantRole];
@@ -697,6 +746,16 @@ const server = http.createServer(async (req, res) => {
               type: "player_frame_updated",
               role,
               avatarFrame: cosmetics.frame,
+            });
+          }
+        }
+        if (body.category === "banner") {
+          for (const participantRole of ["host", "guest"]) {
+            const participant = room.players[participantRole];
+            if (participant?.ws) send(participant.ws, {
+              type: "player_banner_updated",
+              role,
+              bannerId: cosmetics.banner,
             });
           }
         }
@@ -1100,12 +1159,14 @@ const questionSelector = createQuestionSelector({
   shuffle,
 });
 
-function scheduleBotAnswer(r, role) {
+function scheduleBotAnswer(r, role, overrideDelayMs = null) {
   const questionIndex = r.race.progress[role];
   if (questionIndex >= r.total || r.phase !== "q" || r.race.answers[role] !== null) return;
+  clearTimeout(r.botTimer);
   const difficulty = BOT_DIFFICULTIES[r.botDifficulty];
   const it = r.items[questionIndex];
-  const delay = getBotAnswerDelay(difficulty, entry(it).diff, randInt);
+  const delay = overrideDelayMs ?? getBotAnswerDelay(difficulty, entry(it).diff, randInt);
+  r.botAnswerDueAt = Date.now() + delay;
   r.botTimer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "q" ||
         r.race.progress[role] !== questionIndex || r.race.answers[role] !== null) return;
@@ -1331,12 +1392,20 @@ async function endMatch(r) {
     historySaved = false;
     console.error("Failed to save match result:", error);
   }
+  const winnerWinAnimation = winner && r.playerCosmetics?.[winner]?.winAnimation
+    ? r.playerCosmetics[winner].winAnimation
+    : null;
+  const winnerDefeatTaunt = winner && r.playerCosmetics?.[winner]?.defeatTaunt
+    ? r.playerCosmetics[winner].defeatTaunt
+    : null;
   const result = {
     type: "end",
     scores: r.race.scores,
     progress: r.race.progress,
     total: r.total,
     winner,
+    winnerWinAnimation,
+    winnerDefeatTaunt,
     historySaved,
     rematchAllowed: !r.ghost,
   };
@@ -1444,7 +1513,9 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
   const elapsedMs = Date.now() - r.startedAt;
   if (!submitAnswer(r.race, role, ok, r.total, elapsedMs)) return;
   const rubyReward = ok && r.players[role].accountId ? randomRubyReward() : null;
+  const answeredFirst = r.race.answers[other(role)] === null;
   const correctSoundId = ok ? (r.playerSounds?.[role] || null) : null;
+  const opponentEffectId = ok ? (r.playerOpponentEffects?.[role] || null) : null;
   send(r.players[role].ws, {
     type: "answer_result",
     questionIndex,
@@ -1459,7 +1530,9 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
   send(r.players[other(role)].ws, {
     type: "opponent_answer",
     correct: ok,
-    ...(correctSoundId ? { soundId: correctSoundId } : {}),
+    answeredFirst,
+    ...(ok && answeredFirst && correctSoundId ? { soundId: correctSoundId } : {}),
+    ...(opponentEffectId ? { opponentEffectId } : {}),
   });
   if (rubyReward !== null) awardCorrectAnswerRubies(r.players[role], questionIndex, rubyReward);
   if (cheatViolation) {
@@ -1482,6 +1555,11 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
     resolveQuestion(r, questionIndex);
     return;
   }
+  if (r.bot && role === "host" && r.race.answers.guest === null) {
+    const remainingMs = Math.max(0, (r.botAnswerDueAt || 0) - Date.now());
+    const followupMs = randInt(700, 1300);
+    if (remainingMs > followupMs) scheduleBotAnswer(r, "guest", followupMs);
+  }
 }
 
 function onCheatViolation(r, role, questionIndex, reason) {
@@ -1492,10 +1570,12 @@ function onCheatViolation(r, role, questionIndex, reason) {
 function onLaugh(r, role) {
   if (r.phase !== "q" || !r.players[role]) return;
   const penaltyMs = addLaughPenalty(r.race, role);
+  const emoteId = r.playerCosmetics?.[role]?.emote || null;
   send(r.players[role].ws, { type: "laugh_result", penaltyMs });
   send(r.players[other(role)].ws, {
     type: "laugh",
     name: r.players[role].name,
+    ...(emoteId ? { emoteId } : {}),
   });
 }
 
@@ -1575,16 +1655,47 @@ async function startMatch(r) {
         ? getCosmeticsState(db.users[r.players.guest.accountId]).equipped.sound
         : null,
   };
+  r.playerOpponentEffects = {
+    host: db.users[r.players.host.accountId]
+      ? getCosmeticsState(db.users[r.players.host.accountId]).equipped.opponentEffect
+      : null,
+    guest: r.bot ? null : r.players.guest.isGhost
+      ? r.players.guest.opponentEffectId || null
+      : db.users[r.players.guest.accountId]
+        ? getCosmeticsState(db.users[r.players.guest.accountId]).equipped.opponentEffect
+        : null,
+  };
+  const avatarBadges = {
+    host: db.users[r.players.host.accountId]
+      ? getCosmeticsState(db.users[r.players.host.accountId]).equippedBadges
+      : [],
+    guest: r.bot ? [] : r.players.guest.isGhost
+      ? r.players.guest.badges || []
+      : db.users[r.players.guest.accountId]
+        ? getCosmeticsState(db.users[r.players.guest.accountId]).equippedBadges
+        : [],
+  };
+  const playerCosmetics = {
+    host: db.users[r.players.host.accountId]
+      ? getCosmeticsState(db.users[r.players.host.accountId]).equipped
+      : {},
+    guest: r.bot ? {} : r.players.guest.isGhost
+      ? r.players.guest.cosmetics || {}
+      : db.users[r.players.guest.accountId]
+        ? getCosmeticsState(db.users[r.players.guest.accountId]).equipped
+        : {},
+  };
+  r.playerCosmetics = playerCosmetics;
   const bot = r.bot ? { difficulty: r.botDifficulty, label: BOT_DIFFICULTIES[r.botDifficulty].label } : null;
   const ghost = r.ghost ? { source: r.ghostSource } : null;
   r.phase = "countdown";
-  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, avatarFrames, bot, ghost, focusTopics: r.focusTopics, remainingMs: MATCH_COUNTDOWN_MS });
-  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, avatarFrames, bot, ghost, focusTopics: r.focusTopics, remainingMs: MATCH_COUNTDOWN_MS });
+  send(r.players.host.ws, { type: "matchup", names, role: "host", mode: r.mode, ratings, avatars, avatarFrames, avatarBadges, playerCosmetics, bot, ghost, focusTopics: r.focusTopics, remainingMs: MATCH_COUNTDOWN_MS });
+  send(r.players.guest.ws, { type: "matchup", names, role: "guest", mode: r.mode, ratings, avatars, avatarFrames, avatarBadges, playerCosmetics, bot, ghost, focusTopics: r.focusTopics, remainingMs: MATCH_COUNTDOWN_MS });
   r.timer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "countdown") return;
     r.startedAt = Date.now();
-    send(r.players.host.ws, { type: "start", names, role: "host", avatars, avatarFrames, total: r.total });
-    send(r.players.guest.ws, { type: "start", names, role: "guest", avatars, avatarFrames, total: r.total });
+    send(r.players.host.ws, { type: "start", names, role: "host", avatars, avatarFrames, playerCosmetics, total: r.total });
+    send(r.players.guest.ws, { type: "start", names, role: "guest", avatars, avatarFrames, playerCosmetics, total: r.total });
     r.phase = "q";
     sendProgress(r);
     sendQuestion(r);
@@ -1841,7 +1952,10 @@ async function startGhostMatch(ws, message) {
     ghostQuestions: replay.questions,
     avatar: target.avatar || null,
     avatarFrame: getProfileFrameState(target).equippedFrame,
+    badges: getCosmeticsState(target).equippedBadges,
+    cosmetics: getCosmeticsState(target).equipped,
     soundId: getCosmeticsState(target).equipped.sound,
+    opponentEffectId: getCosmeticsState(target).equipped.opponentEffect,
   };
   const room = makeRoom(unit, "casual", {
     ws, name: ws.account.username, accountId: ws.account.id,
