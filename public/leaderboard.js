@@ -119,10 +119,7 @@ function renderPlayer(player, index, isAdmin) {
       adminActions.append(moderationButton);
     }
 
-    const rubyOperations = player.isAdminPlayer
-      ? [["add", "Add"]]
-      : [["add", "Add"], ["remove", "Remove"]];
-    for (const [operation, label] of rubyOperations) {
+    for (const [operation, label] of [["add", "Add"], ["remove", "Remove"]]) {
       const gemsButton = document.createElement("button");
       gemsButton.className = "btn ghost leaderboard-gems-button";
       gemsButton.type = "button";

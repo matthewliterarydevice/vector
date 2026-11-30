@@ -15,6 +15,9 @@ import {
   triggerQuestionEffect,
   triggerWinAnimation,
 } from "./cosmetics-fx.js";
+import {
+  getQuestionTickIntervalMs,
+} from "../question-tick-schedule.js";
 
 const $ = id => document.getElementById(id);
 const PRACTICE_TIMER_PRESETS = Object.freeze([
@@ -31,7 +34,9 @@ let account = null, authMode = "login", queued = false, countdownTimer = null;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
 let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, matchAvatarFrames = {}, matchPlayerCosmetics = {}, opponentFinished = false, lastAnswerMessage = "";
 let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false, practiceMode = false;
-let laughReactionTimer = null, roundTransitionTimer = null, nextTimerTickAt = null;
+let laughReactionTimer = null, roundTransitionTimer = null;
+let questionTickTimer = null, questionTickAt = null;
+let questionWarningPlayed = false;
 let questionStartingScores = { host: 0, guest: 0 };
 let matchTotal = 5, roundPips = { host: [], guest: [] };
 let questionDurationMs = null, graceDurationMs = null, wrongShakeTimer = null;
@@ -52,6 +57,52 @@ function updateSoundToggle() {
   $("soundToggle").setAttribute("aria-label", label);
   $("soundToggle").title = label;
   $("soundToggle").setAttribute("aria-pressed", String(soundEnabled));
+}
+
+function clearQuestionTicks() {
+  clearTimeout(questionTickTimer);
+  questionTickTimer = null;
+  questionTickAt = null;
+}
+
+function scheduleQuestionTick() {
+  clearTimeout(questionTickTimer);
+  questionTickTimer = null;
+  if (mine !== null || deadlineAt === null || document.visibilityState !== "visible") return;
+
+  const now = performance.now();
+  const deadline = graceEndsAt ?? deadlineAt;
+  const remaining = deadline - now;
+  if (remaining <= 0) {
+    clearQuestionTicks();
+    return;
+  }
+
+  if (questionTickAt === null) {
+    questionTickAt = now + getQuestionTickIntervalMs(remaining);
+  }
+  const scheduledAt = questionTickAt;
+  questionTickTimer = setTimeout(() => {
+    questionTickTimer = null;
+    const tickNow = performance.now();
+    const currentDeadline = graceEndsAt ?? deadlineAt;
+    const tickRemaining = currentDeadline === null ? 0 : currentDeadline - tickNow;
+    if (mine !== null || tickRemaining <= 0 || document.visibilityState !== "visible") {
+      clearQuestionTicks();
+      return;
+    }
+
+    playSound("tick");
+    const nextInterval = getQuestionTickIntervalMs(tickRemaining);
+    const nextAt = scheduledAt + nextInterval;
+    questionTickAt = nextAt > tickNow ? nextAt : tickNow + nextInterval;
+    scheduleQuestionTick();
+  }, Math.max(0, scheduledAt - now));
+}
+
+function restartQuestionTickSchedule() {
+  clearQuestionTicks();
+  scheduleQuestionTick();
 }
 
 function playSound(kind) {
@@ -100,10 +151,14 @@ function playSound(kind) {
   const tones = {
     countdown: [880],
     question: [520],
+    answerSubmit: [784],
     answerCorrect: [740, 988],
     answerIncorrect: [330, 247],
     opponentCorrect: [587, 784],
     opponentIncorrect: [294, 220],
+    warning: [659, 440],
+    timeout: [392, 311, 247],
+    roundTransition: [523, 659, 784],
     win: [523, 659, 784, 1047, 1318],
     loss: [392, 349, 311, 262],
   }[kind] || [];
@@ -129,6 +184,11 @@ document.addEventListener("pointerdown", () => {
   if (!AudioContextType) return;
   audioContext ||= new AudioContextType();
   if (audioContext.state === "suspended") audioContext.resume();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") scheduleQuestionTick();
+  else clearQuestionTicks();
 });
 
 document.addEventListener("copy", event => {
@@ -547,6 +607,7 @@ function updateGameProgress(progress, scores, total) {
   $("clock").hidden = ownMatchFinished || suddenDeathActive;
   if (ownMatchFinished) {
     clearInterval(timer);
+    clearQuestionTicks();
     $("waitingTitle").textContent = "All questions answered";
     $("waitingMessage").textContent = `Waiting for ${names[otherRole]} to finish.`;
     lastAnswerMessage = "";
@@ -895,7 +956,7 @@ async function connect() {
   ws = new WebSocket(url, protocols);
   ws.onmessage = e => handle(JSON.parse(e.data));
   ws.onclose = () => {
-    ready = false; queued = false; clearInterval(timer);
+    ready = false; queued = false; clearInterval(timer); clearQuestionTicks();
     clearInterval(countdownTimer);
     hideRoundTransition();
     $("queueStatus").textContent = "";
@@ -1167,6 +1228,7 @@ function handle(m) {
     }
     case "start":
       clearInterval(countdownTimer);
+      clearQuestionTicks();
       hideRoundTransition();
       role = m.role || role || "guest";
       practiceMode = Boolean(m.practice);
@@ -1207,6 +1269,7 @@ function handle(m) {
       break;
     case "round_break":
       clearInterval(timer);
+      clearQuestionTicks();
       $("questionCard").hidden = true;
       $("waitingCard").hidden = true;
       $("clock").hidden = true;
@@ -1224,6 +1287,7 @@ function handle(m) {
         flushPendingRubyRewards();
         break;
       }
+      playSound("roundTransition");
       showRoundTransition(
         m.nextQuestion,
         m.total,
@@ -1255,6 +1319,7 @@ function handle(m) {
       break;
     case "question": {
       hideRoundTransition();
+      clearQuestionTicks();
       questionStartingScores = {
         [role]: Number.parseInt($("s1").textContent, 10) || 0,
         [opp()]: Number.parseInt($("s2").textContent, 10) || 0,
@@ -1278,7 +1343,7 @@ function handle(m) {
       }
       $("note").textContent = "";
       lastAnswerMessage = "";
-      nextTimerTickAt = null;
+      questionWarningPlayed = false;
       questionIndex = m.round;
       matchTotal = Math.max(matchTotal, m.total || 5);
       renderRoundPips();
@@ -1319,17 +1384,14 @@ function handle(m) {
             $("tensionTrack").classList.toggle("is-urgent", graceEndsAt !== null || remaining <= 8_000);
           }
           if (remaining > 0 && mine === null && document.visibilityState === "visible") {
-            const tickInterval = Math.max(0.22, Math.min(1, remaining / 10_000));
-            const now = Date.now();
-            if (nextTimerTickAt === null) {
-              nextTimerTickAt = now + tickInterval * 1000;
-            } else if (now >= nextTimerTickAt) {
-              playSound("tick");
-              nextTimerTickAt = now + tickInterval * 1000;
+            if (remaining <= 5_000 && !questionWarningPlayed) {
+              playSound("warning");
+              questionWarningPlayed = true;
             }
           }
         };
         updateQuestionClock();
+        scheduleQuestionTick();
         timer = setInterval(updateQuestionClock, 100);
       }
       break;
@@ -1338,6 +1400,7 @@ function handle(m) {
       graceEndsAt = m.graceRemainingMs === null
         ? null
         : performance.now() + m.graceRemainingMs;
+      restartQuestionTickSchedule();
       if (m.graceRemainingMs !== null && graceDurationMs === null) {
         graceDurationMs = Math.max(1, m.graceRemainingMs);
         $("tensionTrack")?.classList.add("is-grace", "is-urgent");
@@ -1389,6 +1452,7 @@ function handle(m) {
         }
       }
       if (m.timedOut || m.cheatViolation) {
+        if (m.timedOut) playSound("timeout");
         mine = m.cheatViolation ? "cheating" : "timed-out";
         $("chs").querySelectorAll("button").forEach(button => { button.disabled = true; });
         $("fv").disabled = true; $("fsub").disabled = true;
@@ -1450,6 +1514,7 @@ function handle(m) {
     case "end": {
       playSound(m.winner ? (m.winner === role ? "win" : "loss") : "question");
       clearInterval(timer);
+      clearQuestionTicks();
       flushPendingRubyRewards();
       hideRoundTransition();
       clearSuddenDeath();
@@ -1516,7 +1581,7 @@ function handle(m) {
       break;
     }
     case "left":
-      clearInterval(timer); clearInterval(countdownTimer); hideRoundTransition(); clearSuddenDeath(); clearTimeout(laughReactionTimer); $("laughButton").disabled = true; resetMatchChat(); role = null; matchAvatarFrames = {}; matchPlayerCosmetics = {}; show("lobby"); msg("Your opponent left the match.");
+      clearInterval(timer); clearQuestionTicks(); clearInterval(countdownTimer); hideRoundTransition(); clearSuddenDeath(); clearTimeout(laughReactionTimer); $("laughButton").disabled = true; resetMatchChat(); role = null; matchAvatarFrames = {}; matchPlayerCosmetics = {}; show("lobby"); msg("Your opponent left the match.");
       break;
   }
 }
@@ -1524,6 +1589,8 @@ function handle(m) {
 function answer(v) {
   if (mine != null || questionIndex == null) return;
   mine = v;
+  clearQuestionTicks();
+  playSound("answerSubmit");
   if (currentReviewQuestion) currentReviewQuestion.playerAnswer = v;
   [...$("chs").children].forEach((b, i) => { b.disabled = true; if (i === v) b.classList.add("sel"); });
   $("fv").disabled = true; $("fsub").disabled = true;

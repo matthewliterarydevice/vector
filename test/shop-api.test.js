@@ -341,7 +341,7 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
   assert.deepEqual(profileWithBadges.data.user.equippedBadges, ["badge-ruby", "badge-collector"]);
 });
 
-test("leaderboard admins can manage players and add Rubies to admin accounts", async t => {
+test("leaderboard admins can manage players and adjust Rubies for admin accounts", async t => {
   const { server, accountsFile } = createIsolatedServer(t, {
     adminEmails: "Admin@Example.com,peer-admin@example.com",
   });
@@ -478,10 +478,15 @@ test("leaderboard admins can manage players and add Rubies to admin accounts", a
     10,
   );
 
-  const deniedAdminRemoval = await invokeJson(server, "/api/admin/leaderboard-rubies", {
+  const adminRubyRemoval = await invokeJson(server, "/api/admin/leaderboard-rubies", {
     method: "POST",
     cookies: admin.cookies,
-    body: { username: "AdminPeer", operation: "remove", amount: 1 },
+    body: { username: "AdminPeer", operation: "remove", amount: 4 },
   });
-  assert.equal(deniedAdminRemoval.status, 403);
+  assert.equal(adminRubyRemoval.status, 200);
+  assert.equal(adminRubyRemoval.data.balance, 6);
+  assert.equal(
+    JSON.parse(fs.readFileSync(accountsFile, "utf8")).users[peerAdmin.data.user.id].stats.rubies,
+    6,
+  );
 });
