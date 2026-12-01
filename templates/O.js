@@ -765,7 +765,7 @@ module.exports = [
         { x: p.T / 2, y: -p.A, label: `−${f2(p.A)} m` },
         { x: p.T, y: p.A },
       ],
-      xTicks: [{ value: 0, label: "0" }, { value: p.T / 2, label: `${n(p.T / 2)} s` }, { value: p.T, label: `${n(p.T)} s` }],
+      xTicks: [{ value: 0, label: "0" }, { value: p.T, label: `${n(p.T)} s` }],
       areaLabel: `t = ${n(p.T / 6)} s → x = ?`,
       description: `Cosine oscillator with amplitude ${f2(p.A)} m and period ${n(p.T)} s.`,
     }) },

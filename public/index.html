@@ -151,8 +151,11 @@
   </section>
   <section id="botSection" role="tabpanel" aria-labelledby="botTab" hidden>
     <div class="bot-match">
-      <label for="botSubject">Subject</label>
-      <select id="botSubject" class="bot-difficulty"></select>
+      <details id="botSubjectPicker" class="subject-picker subject-choice-picker">
+        <summary>Subject: <span id="botSubjectSummary">Kinematics</span></summary>
+        <div class="subject-options" id="botSubjectOptions" role="radiogroup" aria-label="Subject"></div>
+      </details>
+      <select id="botSubject" class="bot-difficulty" hidden aria-hidden="true" tabindex="-1"></select>
       <details id="botTopicPicker" class="subject-picker practice-topic-picker">
         <summary>Focus sub-topics <span id="botTopicSummary">Balanced mix</span></summary>
         <p>Selected topics come first; others may fill gaps to keep all five questions unique.</p>
@@ -187,8 +190,11 @@
   </section>
   <section id="practiceSection" role="tabpanel" aria-labelledby="practiceTab" hidden>
     <div class="bot-match">
-      <label for="practiceSubject">Subject</label>
-      <select id="practiceSubject" class="bot-difficulty"></select>
+      <details id="practiceSubjectPicker" class="subject-picker subject-choice-picker">
+        <summary>Subject: <span id="practiceSubjectSummary">Kinematics</span></summary>
+        <div class="subject-options" id="practiceSubjectOptions" role="radiogroup" aria-label="Subject"></div>
+      </details>
+      <select id="practiceSubject" class="bot-difficulty" hidden aria-hidden="true" tabindex="-1"></select>
       <details id="practiceTopicPicker" class="subject-picker practice-topic-picker">
         <summary>Focus sub-topics <span id="practiceTopicSummary">Balanced mix</span></summary>
         <p>Selected topics come first; others may fill gaps to keep all five questions unique.</p>
@@ -245,7 +251,7 @@
     <div class="game-action-row">
       <button class="btn ghost" id="laughButton" type="button" disabled>Laugh at opponent 😂</button>
       <button class="btn ghost formula-toggle-btn" id="formulaToggle" type="button" aria-expanded="false" aria-controls="formulaDrawer">Formula sheet</button>
-      <button class="btn ghost" id="diagramToggle" type="button" aria-expanded="false" aria-controls="diagramDrawer" hidden>Enlarge diagram</button>
+      <button class="btn ghost" id="diagramToggle" type="button" aria-pressed="false" aria-controls="questionDiagramInline" hidden>Show beside question</button>
       <button class="btn ghost chat-toggle-btn" id="chatToggle" type="button" aria-expanded="false" aria-controls="chatDrawer">Chat <span class="chat-unread-badge" id="chatUnread" hidden>0</span></button>
     </div>
   </div>

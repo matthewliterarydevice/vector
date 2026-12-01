@@ -1469,10 +1469,24 @@ function renderConnectedBlocksDiagram(ctx, diagram) {
 }
 
 /* ============================================================================
- * 14. circular-motion (conical, hill, dip, flat-curve, orbit, rotor)
+ * 14. circular-motion (conical, hill, dip, flat-curve, semicircular-turn, orbit, rotor)
  * ========================================================================== */
 function renderCircularMotionDiagram(ctx, diagram) {
   const variant = diagram.variant || "flat-curve";
+
+  if (variant === "semicircular-turn") {
+    const cx = 200, cy = 112, r = 70;
+    const startX = cx - r, endX = cx + r;
+    ctx.svg.appendChild(svgNode(ctx.doc, "path", {
+      d: `M ${startX} ${cy} A ${r} ${r} 0 0 1 ${endX} ${cy}`,
+      class: "question-diagram-trajectory",
+      fill: "none",
+    }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx, cy, r: 3.5, class: "question-diagram-point" }));
+    drawDoubleArrow(ctx, cx, cy, cx, cy - r, "dimension");
+    if (diagram.radiusLabel) svgRichText(ctx, cx + 15, cy - r / 2, diagram.radiusLabel, "question-diagram-component-label", "start");
+    return;
+  }
 
   if (variant === "conical") {
     const topX = 200, topY = 28;
@@ -1797,6 +1811,40 @@ function renderFluidPipeDiagram(ctx, diagram) {
  * ========================================================================== */
 function renderLinearMotionDiagram(ctx, diagram) {
   const variant = diagram.variant || "horizontal";
+
+  if (variant === "same-origin") {
+    if (!Array.isArray(diagram.objects) || diagram.objects.length !== 2) {
+      throw new TypeError("A same-origin motion diagram needs exactly two objects.");
+    }
+    const cx = 200;
+    const objectRows = [54, 126];
+    ctx.svg.appendChild(svgNode(ctx.doc, "line", {
+      x1: cx, y1: objectRows[0] + 28, x2: cx, y2: objectRows[1] + 28,
+      class: "question-diagram-guide",
+    }));
+
+    diagram.objects.forEach((obj, idx) => {
+      const topY = objectRows[idx];
+      const trackY = topY + 28;
+      ctx.svg.appendChild(svgNode(ctx.doc, "line", {
+        x1: 56, y1: trackY, x2: 344, y2: trackY,
+        class: "question-diagram-axis",
+      }));
+      ctx.svg.appendChild(svgNode(ctx.doc, "rect", {
+        x: cx - 28, y: topY, width: 56, height: 28, rx: 5,
+        class: "question-diagram-block",
+      }));
+      if (obj.label) svgRichText(ctx, cx, topY + 18, obj.label, "question-diagram-block-label", "middle");
+      if (obj.speedLabel && obj.dir !== "none") {
+        const sign = obj.dir === "left" ? -1 : 1;
+        drawArrow(ctx, cx - sign * 18, topY - 16, cx + sign * 24, topY - 16, idx === 0 ? "primary" : "secondary");
+        svgRichText(ctx, cx, topY - 28, obj.speedLabel, idx === 0 ? "question-diagram-value" : "question-diagram-component-label", "middle");
+      } else if (obj.speedLabel) {
+        svgRichText(ctx, cx, topY - 10, obj.speedLabel, "question-diagram-note", "middle");
+      }
+    });
+    return;
+  }
 
   if (variant === "wall-rebound") {
     const surface = diagram.surface || "wall";

@@ -652,7 +652,7 @@ module.exports = [
       y: p.b,
       xLabel: `${n(p.m)} kg @ ${p.a} m/s E`,
       yLabel: `${n(p.m)} kg @ ${p.b} m/s N`,
-      resultLabel: `${n(2 * p.m)} kg stick (v = ?)`,
+      resultLabel: "carts stick (v = ?)",
       description: `Two ${n(p.m)} kg carts colliding at right angles (${p.a} m/s east and ${p.b} m/s north) and sticking together.`,
     }) },
 

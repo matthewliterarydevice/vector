@@ -644,7 +644,7 @@ module.exports = [
     diagram: p => ({
       type: "energy-transfer",
       fromLabel: `PE at H = ${n(p.H)} m`,
-      toLabel: `KE + PE at h = ${n(2 * p.R)} m`,
+      toLabel: "KE + PE at top",
       transferLabel: "v_top = ?",
       note: `Frictionless loop (R = ${n(p.R)} m)`,
       description: `A car starting from rest at height ${n(p.H)} m entering a vertical frictionless loop of radius ${n(p.R)} m.`,

@@ -1210,6 +1210,8 @@ function buildChips() {
     select.innerHTML = optionHtml;
     if (prev && units[prev]) select.value = prev;
   }
+  renderSubjectPicker("bot");
+  renderSubjectPicker("practice");
   $("modes").innerHTML = Object.entries(modes).map(([k, n]) => {
     const disabled = account?.isGuest && k === "ranked";
     return `<label><input type="radio" name="mode" value="${k}"${k === "casual" ? " checked" : ""}${disabled ? " disabled" : ""}>${n}${disabled ? " · sign in to unlock" : ""}</label>`;
@@ -1298,6 +1300,59 @@ const TOPIC_PICKER_CONFIG = {
   },
 };
 
+const SUBJECT_PICKER_CONFIG = {
+  practice: {
+    subjectId: "practiceSubject",
+    pickerId: "practiceSubjectPicker",
+    summaryId: "practiceSubjectSummary",
+    optionsId: "practiceSubjectOptions",
+  },
+  bot: {
+    subjectId: "botSubject",
+    pickerId: "botSubjectPicker",
+    summaryId: "botSubjectSummary",
+    optionsId: "botSubjectOptions",
+  },
+};
+
+function updateSubjectPicker(kind) {
+  const cfg = SUBJECT_PICKER_CONFIG[kind];
+  const select = $(cfg?.subjectId);
+  const summary = $(cfg?.summaryId);
+  const options = $(cfg?.optionsId);
+  if (!select || !summary || !options) return;
+  summary.textContent = select.selectedOptions[0]?.textContent || "Choose a subject";
+  for (const input of options.querySelectorAll("input")) {
+    input.checked = input.value === select.value;
+  }
+}
+
+function renderSubjectPicker(kind) {
+  const cfg = SUBJECT_PICKER_CONFIG[kind];
+  const select = $(cfg?.subjectId);
+  const picker = $(cfg?.pickerId);
+  const summary = $(cfg?.summaryId);
+  const options = $(cfg?.optionsId);
+  if (!select || !picker || !summary || !options) return;
+  options.replaceChildren();
+  for (const option of select.options) {
+    const label = document.createElement("label");
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = `${kind}SubjectChoice`;
+    radio.value = option.value;
+    radio.addEventListener("change", () => {
+      select.value = radio.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      picker.open = false;
+      picker.querySelector("summary").focus({ preventScroll: true });
+    });
+    label.append(radio, document.createTextNode(option.textContent));
+    options.append(label);
+  }
+  updateSubjectPicker(kind);
+}
+
 function updateTopicPickerSummary(kind) {
   const cfg = TOPIC_PICKER_CONFIG[kind];
   const container = $(cfg?.containerId);
@@ -1319,6 +1374,7 @@ function renderTopicPicker(kind, presetTopicIds = null) {
   const container = $(cfg.containerId);
   const subjectSelect = $(cfg.subjectId);
   if (!picker || !container || !subjectSelect) return;
+  updateSubjectPicker(kind);
   const selectedIds = presetTopicIds instanceof Set
     ? presetTopicIds
     : new Set([...container.querySelectorAll("input:checked")].map(input => input.value));
@@ -1679,6 +1735,7 @@ function handle(m) {
       $("formulaDrawer").hidden = true;
       $("formulaToggle").setAttribute("aria-expanded", "false");
       $("diagramToggle").hidden = true;
+      resetQuestionDiagramPlacement();
       closeDiagramPopup();
       resetMatchChat();
       $("chatToggle").hidden = practiceMode;
@@ -1796,6 +1853,7 @@ function handle(m) {
       renderFormulaPopup(m.topic, m.unitKey);
       $("q").textContent = formatPhysicsNotation(m.text, physicsNotation);
       closeDiagramPopup();
+      resetQuestionDiagramPlacement();
       $("diagramToggle").hidden = !m.diagram;
       renderQuestionDiagram($("questionDiagramInline"), m.diagram, physicsNotation);
       renderQuestionDiagram($("diagramContent"), m.diagram, physicsNotation);
@@ -1972,6 +2030,7 @@ function handle(m) {
       $("formulaToggle").setAttribute("aria-expanded", "false");
       closeDiagramPopup();
       $("diagramToggle").hidden = true;
+      resetQuestionDiagramPlacement();
       $("fv").disabled = true; $("fsub").disabled = true;
       show("end");
       if (m.winner === role) {
@@ -2191,17 +2250,21 @@ function closeDiagramPopup() {
   activeDiagramTrigger = null;
 }
 
+function resetQuestionDiagramPlacement() {
+  $("questionCard").classList.remove("question-diagram-side");
+  $("diagramToggle").textContent = "Show beside question";
+  $("diagramToggle").setAttribute("aria-pressed", "false");
+}
+
 $("formulaToggle").onclick = () => {
   setFormulaPopupOpen($("formulaDrawer").hidden);
 };
 $("formulaClose").onclick = () => setFormulaPopupOpen(false);
 $("diagramToggle").onclick = () => {
   if (!currentReviewQuestion?.diagram) return;
-  if ($("diagramDrawer").hidden) {
-    openDiagramPopup(currentReviewQuestion.diagram, "Question diagram", $("diagramToggle"));
-  } else {
-    closeDiagramPopup();
-  }
+  const beside = $("questionCard").classList.toggle("question-diagram-side");
+  $("diagramToggle").textContent = beside ? "Show below question" : "Show beside question";
+  $("diagramToggle").setAttribute("aria-pressed", String(beside));
 };
 $("diagramClose").onclick = closeDiagramPopup;
 

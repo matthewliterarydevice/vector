@@ -173,6 +173,77 @@ test("diagram coverage spans Kinematics, Force & Translational Dynamics, and all
   }
 });
 
+test("semicircular U-turn diagram shows only the given path and radius", () => {
+  const doc = createStubDocument();
+  const template = templates.baseList.find(candidate => candidate.id === "K-average-velocity-u-turn");
+  assert.ok(template, "semicircular U-turn template is missing");
+  const generated = fromParams(template, template.example);
+  const svg = createQuestionDiagramSvg(generated.diagram, STANDARD_PHYSICS_NOTATION, doc);
+  const trajectory = svg.querySelectorAll("path").find(
+    path => path.getAttribute("class") === "question-diagram-trajectory",
+  );
+  assert.ok(trajectory, "semicircular trajectory should render as an SVG arc");
+  assert.match(trajectory.getAttribute("d"), /^M \d+ \d+ A \d+ \d+ 0 0 1 \d+ \d+$/);
+  assert.equal(
+    svg.querySelectorAll("circle").filter(circle => circle.getAttribute("class") === "question-diagram-trajectory").length,
+    0,
+    "the U-turn trajectory should not be a full circle",
+  );
+  assert.equal(
+    svg.querySelectorAll("line").filter(line => line.getAttribute("class") === "question-diagram-resultant").length,
+    0,
+    "the diagram should not add a displacement direction that is not stated",
+  );
+});
+
+test("catch-up diagram aligns both cars at their shared starting point", () => {
+  const doc = createStubDocument();
+  const template = templates.baseList.find(candidate => candidate.id === "K-catch-up");
+  assert.ok(template, "catch-up template is missing");
+  const generated = fromParams(template, template.example);
+  const svg = createQuestionDiagramSvg(generated.diagram, STANDARD_PHYSICS_NOTATION, doc);
+  const cars = svg.querySelectorAll("rect").filter(rect => rect.getAttribute("class") === "question-diagram-block");
+  assert.equal(cars.length, 2);
+  assert.equal(cars[0].getAttribute("x"), cars[1].getAttribute("x"));
+  assert.equal(
+    svg.querySelectorAll("line").filter(line =>
+      line.getAttribute("class") === "question-diagram-guide"
+      && line.getAttribute("x1") === line.getAttribute("x2"),
+    ).length,
+    1,
+    "a vertical guide should show the cars share the same position",
+  );
+});
+
+test("diagrams do not display calculated values that the question does not state", () => {
+  const doc = createStubDocument();
+  const cases = [
+    { id: "K-free-fall-dist", forbidden: ["30 m/s", "30 meters per second"] },
+    { id: "K-car-from-rest-distance", forbidden: ["12 m/s", "12 meters per second"] },
+    { id: "K-cyclist", forbidden: ["11 s"] },
+    { id: "K-kick-range", forbidden: ["16.0 m/s", "12.0 m/s"] },
+    { id: "F-box-acceleration-known-friction", forbidden: ["20 N"] },
+    { id: "F-planet-orbit-accel", params: { gSurf: 12, hRatio: 1 }, forbidden: ["2R"] },
+    { id: "E-loop-top-speed", params: { v: 4, R: 1, H: 2.8 }, forbidden: ["h = 2 m"] },
+    { id: "P-two-dimensional-stick", params: { m: 1, a: 3, b: 4 }, forbidden: ["2 kg stick"] },
+    { id: "O-shm-cosine-value", params: { A: 0.2, T: 1.2 }, forbidden: ["0.6 s"] },
+  ];
+
+  for (const { id, params, forbidden } of cases) {
+    const template = templates.baseList.find(candidate => candidate.id === id);
+    assert.ok(template, `missing template ${id}`);
+    const generated = fromParams(template, params || template.example);
+    const svg = createQuestionDiagramSvg(generated.diagram, STANDARD_PHYSICS_NOTATION, doc);
+    const visibleText = [
+      svg.getAttribute("aria-label"),
+      ...svg.querySelectorAll("text").map(node => node.textContent),
+    ].join(" ");
+    for (const value of forbidden) {
+      assert.ok(!visibleText.includes(value), `${id}: diagram unexpectedly shows "${value}"`);
+    }
+  }
+});
+
 test("static questions and generator variants with diagrams render clean SVG", () => {
   const doc = createStubDocument();
   const staticDiagrams = [

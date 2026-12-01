@@ -25,8 +25,7 @@ module.exports = [
       initialVelocity: 0,
       finalVelocity: 10 * p.t,
       duration: p.t,
-      showValues: true,
-      description: `A velocity-time graph for a stone dropped from rest, with velocity increasing linearly to ${10 * p.t} meters per second over ${p.t} seconds.`,
+      description: `A velocity-time graph for a stone dropped from rest over ${p.t} seconds.`,
     }) },
 
   { type: "mc", id: "K-vector", unit: "K", diff: "e",
@@ -106,13 +105,12 @@ module.exports = [
     answer: p => 2 * p.v / p.a, wrong: p => [p.v / p.a, p.v / (2 * p.a), 4 * p.v / p.a], suffix: "s",
     diagram: p => ({
       type: "linear-motion",
-      variant: "horizontal",
+      variant: "same-origin",
       objects: [
-        { label: "Car A", speedLabel: `v = ${p.v} m/s`, dir: "right", xFrac: 0.28 },
-        { label: "Car B", speedLabel: `v_0 = 0, a = ${f1(p.a)} m/s²`, dir: "right", xFrac: 0.72 },
+        { label: "Car A", speedLabel: `v = ${p.v} m/s`, dir: "right" },
+        { label: "Car B", speedLabel: `v_0 = 0, a = ${f1(p.a)} m/s²`, dir: "right" },
       ],
-      noteLabel: "B catches A at t = ?",
-      description: `Car A moves at constant ${p.v} m/s while Car B starts from rest and accelerates at ${f1(p.a)} m/s² along the same straight road.`,
+      description: `Car A and Car B start at the same point; their vertically offset rows are aligned to show the shared starting position. Car A moves at constant ${p.v} m/s while Car B starts from rest and accelerates at ${f1(p.a)} m/s².`,
     }) },
 
   { type: "mc", id: "K-reversal-distance", unit: "K", diff: "h",
@@ -232,7 +230,7 @@ module.exports = [
           { x: p.t1, y: vmax, label: `a = ${n(p.a)} m/s²` },
           { x: total, y: vmax },
         ],
-        xTicks: [{ value: 0, label: "0" }, { value: p.t1, label: `${n(p.t1)} s` }, { value: total, label: `${n(total)} s` }],
+        xTicks: [{ value: 0, label: "0" }, { value: p.t1, label: `${n(p.t1)} s` }],
         areaLabel: "Δx = ?",
         description: `Two-stage velocity-time graph: constant acceleration ${n(p.a)} m/s² from rest for ${f1(p.t1)} s, then constant speed for ${f1(p.t2)} s.`,
       };
@@ -290,8 +288,8 @@ module.exports = [
       type: "vector-addition",
       x: p.v0 * p.c,
       y: p.v0 * p.s,
-      xLabel: `v_x = ${f1(p.v0 * p.c)} m/s`,
-      yLabel: `v_y = ${f1(p.v0 * p.s)} m/s`,
+      xLabel: "v_x",
+      yLabel: "v_y",
       resultLabel: `v_0 = ${p.v0} m/s`,
       angleLabel: `${p.deg}°`,
       description: `The launch velocity of ${p.v0} meters per second is resolved into horizontal and vertical components at ${p.deg} degrees.`,
@@ -625,10 +623,8 @@ module.exports = [
     answer: p => 2 * p.radius / p.t,
     diagram: p => ({
       type: "circular-motion",
-      variant: "flat-curve",
+      variant: "semicircular-turn",
       radiusLabel: `R = ${p.radius} m`,
-      speedLabel: `t = ${p.t} s`,
-      centerLabel: "180° U-turn",
       description: `A ${p.vehicle} completing a semicircular U-turn of radius ${p.radius} m in ${p.t} s.`,
     }) },
 
@@ -869,8 +865,7 @@ module.exports = [
       initialVelocity: 0,
       finalVelocity: p.a * p.t,
       duration: p.t,
-      showValues: true,
-      description: `A velocity-time graph showing a car accelerating uniformly from rest to ${p.a * p.t} meters per second over ${p.t} seconds.`,
+      description: `A velocity-time graph showing a car accelerating uniformly from rest over ${p.t} seconds.`,
     }) },
 
   { type: "mc", id: "K-velocity-graph-displacement", unit: "K", diff: "m", replaces: 6,
