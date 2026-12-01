@@ -128,11 +128,11 @@
     <button id="practiceTab" class="lobby-tab" type="button" role="tab" aria-selected="false" aria-controls="practiceSection">Practice</button>
   </div>
   <details id="matchUnitControls" class="subject-picker" open>
-    <summary>Choose subjects <span id="selectedSubjectSummary">None selected</span></summary>
+    <summary><span class="subject-picker-label">Choose subjects <span class="subject-picker-value" id="selectedSubjectSummary">None selected</span></span><svg class="subject-picker-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4.5 6 3.5 3.5L11.5 6"></path></svg></summary>
     <p>Each match uses one subject.</p>
     <div class="chips" id="units"></div>
     <details id="onlineTopicPicker" class="subject-picker practice-topic-picker" hidden>
-      <summary>Limit by topic <span id="onlineTopicSummary">All topics</span></summary>
+      <summary><span class="subject-picker-label">Limit by topic <span class="subject-picker-value" id="onlineTopicSummary">All topics</span></span><svg class="subject-picker-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4.5 6 3.5 3.5L11.5 6"></path></svg></summary>
       <p>Choose topics you’ve covered. Matches use the overlap; leave empty for any topic.</p>
       <div class="chips topic-options" id="onlineTopics"></div>
     </details>
@@ -157,7 +157,7 @@
       </details>
       <select id="botSubject" class="bot-difficulty" hidden aria-hidden="true" tabindex="-1"></select>
       <details id="botTopicPicker" class="subject-picker practice-topic-picker">
-        <summary>Focus sub-topics <span id="botTopicSummary">Balanced mix</span></summary>
+        <summary><span class="subject-picker-label">Focus sub-topics <span class="subject-picker-value" id="botTopicSummary">Balanced mix</span></span><svg class="subject-picker-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4.5 6 3.5 3.5L11.5 6"></path></svg></summary>
         <p>Selected topics come first; others may fill gaps to keep all five questions unique.</p>
         <div class="chips topic-options" id="botTopics"></div>
         <div class="weakest-drill-row">
@@ -196,7 +196,7 @@
       </details>
       <select id="practiceSubject" class="bot-difficulty" hidden aria-hidden="true" tabindex="-1"></select>
       <details id="practiceTopicPicker" class="subject-picker practice-topic-picker">
-        <summary>Focus sub-topics <span id="practiceTopicSummary">Balanced mix</span></summary>
+        <summary><span class="subject-picker-label">Focus sub-topics <span class="subject-picker-value" id="practiceTopicSummary">Balanced mix</span></span><svg class="subject-picker-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4.5 6 3.5 3.5L11.5 6"></path></svg></summary>
         <p>Selected topics come first; others may fill gaps to keep all five questions unique.</p>
         <div class="chips topic-options" id="practiceTopics"></div>
         <div class="weakest-drill-row">

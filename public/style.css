@@ -513,7 +513,13 @@ input,select,.ch,.chips label,.lobby-tabs{border-radius:12px}
 .account-menu{display:flex;align-items:center;margin-left:0}
 .subject-picker{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .subject-picker summary{cursor:pointer;color:var(--ink);font-size:13px;font-weight:700}
-.subject-picker summary span{margin-left:6px;color:var(--mute);font-size:11px;font-weight:500}
+.subject-picker>summary{display:flex;align-items:center;justify-content:space-between;list-style:none}
+.subject-picker>summary::-webkit-details-marker{display:none}
+.subject-picker>summary .subject-picker-label{display:flex;flex:1;align-items:center;gap:6px;min-width:0}
+.subject-picker>summary .subject-picker-value{flex:none;margin:0;color:var(--mute);font-size:11px;font-weight:500}
+.subject-picker>summary .subject-picker-chevron{flex:none;width:16px;height:16px;margin-left:12px;color:var(--mute);transition:transform .16s ease}
+.subject-picker-chevron path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.subject-picker[open]>summary .subject-picker-chevron{transform:rotate(180deg)}
 .subject-picker>p{margin:8px 0 0;color:var(--mute);font-size:12px}
 .subject-picker .chips{margin:8px 0 0}
 .practice-topic-picker{margin-top:8px}
@@ -534,36 +540,13 @@ input,select,.ch,.chips label,.lobby-tabs{border-radius:12px}
   background:var(--bg);
   color:var(--ink);
   font-weight:600;
-  list-style:none;
 }
-.subject-choice-picker>summary::-webkit-details-marker{display:none}
 .subject-choice-picker>summary .subject-picker-label{
-  display:flex;
-  flex:1;
-  align-items:center;
-  gap:6px;
-  min-width:0;
   color:var(--mute);
   font-size:14px;
   font-weight:600;
 }
 .subject-choice-picker>summary .subject-picker-value{margin:0;color:var(--ink);font-size:14px;font-weight:600}
-.subject-choice-picker>summary .subject-picker-chevron{
-  flex:none;
-  width:16px;
-  height:16px;
-  margin-left:12px;
-  color:var(--mute);
-  transition:transform .16s ease;
-}
-.subject-picker-chevron path{
-  fill:none;
-  stroke:currentColor;
-  stroke-width:1.8;
-  stroke-linecap:round;
-  stroke-linejoin:round;
-}
-.subject-choice-picker[open]>summary .subject-picker-chevron{transform:rotate(180deg)}
 .subject-options{
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
