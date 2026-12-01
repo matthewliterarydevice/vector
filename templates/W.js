@@ -36,7 +36,12 @@ module.exports = [
   { type: "mc", id: "W-gauge-pressure", unit: "W", diff: "e",
     gen: r => ({ h: r.pick([5, 10, 15, 20, 30, 40]) }),
     text: p => `The gauge pressure at a depth of ${p.h} m in water (ρ = 1000 kg/m³, g = 10 m/s²) is:`,
-    correct: p => `${sci(1e4 * p.h)} Pa`, wrong: p => [`${sci(1e3 * p.h)} Pa`, `${sci(1e2 * p.h)} Pa`, `${sci(1e5 * p.h)} Pa`] },
+    correct: p => `${sci(1e4 * p.h)} Pa`, wrong: p => [`${sci(1e3 * p.h)} Pa`, `${sci(1e2 * p.h)} Pa`, `${sci(1e5 * p.h)} Pa`],
+    diagram: p => ({
+      type: "fluid-depth",
+      depth: p.h,
+      description: `A point in water is ${p.h} meters below the surface; gauge pressure increases with depth.`,
+    }) },
 
   { type: "mc", id: "W-buoyant-force", unit: "W", diff: "e",
     gen: r => ({ V: r.pick([0.001, 0.002, 0.003, 0.005, 0.01]) }),

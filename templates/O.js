@@ -11,7 +11,12 @@ module.exports = [
     example: { m: 0.4, k: 160, A: 0.1 },
     text: p => `A ${f1(p.m)} kg mass on a spring (k = ${n(p.k)} N/m) oscillates with amplitude ${f1(p.A)} m. Its maximum speed is:`,
     answer: p => p.A * Math.sqrt(p.k / p.m),
-    wrong: p => [p.A * Math.sqrt(p.k / p.m) / 2, p.A * Math.sqrt(p.k / p.m) * 2, p.A * p.k / p.m], suffix: "m/s" },
+    wrong: p => [p.A * Math.sqrt(p.k / p.m) / 2, p.A * Math.sqrt(p.k / p.m) * 2, p.A * p.k / p.m], suffix: "m/s",
+    diagram: p => ({
+      type: "oscillation",
+      amplitude: p.A,
+      description: `A spring-mass oscillator moves between its two turning points, each ${p.A} meters from equilibrium.`,
+    }) },
 
   { type: "mc", id: "O-spring-period-mass-mc", unit: "O", diff: "m", replaces: 32,
     gen: r => { const [m, k] = r.pick([[2, 200], [0.5, 50], [1, 100], [2, 50], [1, 25], [4, 100]]); return { m, k }; },

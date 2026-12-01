@@ -64,7 +64,13 @@ module.exports = [
   { type: "mc", id: "R-torque-angled-force", unit: "R", diff: "m",
     gen: r => ({ F: r.pick([10, 20, 30, 40]), r: r.pick([0.4, 0.5, 0.6, 0.8]), ...r.pick(TRI) }),
     text: p => `A ${p.F} N force acts on a wrench ${f2(p.r)} m from the bolt, directed ${p.deg}° from the line of the wrench handle.${p.show ? ` (sin ${p.deg}° = ${f2(p.s)})` : ""} The torque about the bolt is:`,
-    answer: p => p.r * p.F * p.s, wrong: p => [p.r * p.F, p.r * p.F * p.c, p.F * p.s], fmt: f1, suffix: "N·m" },
+    answer: p => p.r * p.F * p.s, wrong: p => [p.r * p.F, p.r * p.F * p.c, p.F * p.s], fmt: f1, suffix: "N·m",
+    diagram: p => ({
+      type: "torque-arm",
+      distance: p.r,
+      angleDegrees: p.deg,
+      description: `A wrench extends ${p.r} meters from its pivot, with a force applied at ${p.deg} degrees to the handle.`,
+    }) },
 
   { type: "mc", id: "R-angular-displacement", unit: "R", diff: "m",
     gen: r => ({ a: r.pick([2, 3, 4, 5, 6]), t: r.pick([2, 3, 4, 5]) }),

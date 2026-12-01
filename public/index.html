@@ -240,7 +240,7 @@
     <div class="game-action-row">
       <button class="btn ghost" id="laughButton" type="button" disabled>Laugh at opponent 😂</button>
       <button class="btn ghost formula-toggle-btn" id="formulaToggle" type="button" aria-expanded="false" aria-controls="formulaDrawer">Formula sheet</button>
-      <button class="btn ghost" id="diagramToggle" type="button" aria-expanded="false" aria-controls="diagramDrawer" hidden>View diagram</button>
+      <button class="btn ghost" id="diagramToggle" type="button" aria-expanded="false" aria-controls="diagramDrawer" hidden>Enlarge diagram</button>
       <button class="btn ghost chat-toggle-btn" id="chatToggle" type="button" aria-expanded="false" aria-controls="chatDrawer">Chat <span class="chat-unread-badge" id="chatUnread" hidden>0</span></button>
     </div>
   </div>
@@ -254,7 +254,7 @@
     <div class="formula-popup-list" id="formulaList"></div>
   </aside>
   <p class="game-reaction" id="gameReaction" aria-live="polite" hidden></p>
-  <div class="card" id="questionCard"><div class="tension-track" id="tensionTrack" aria-hidden="true"><div class="tension-fill" id="tensionFill"></div></div><div class="qt" id="qt"></div><p class="q" id="q"></p><div id="chs"></div><div id="frq" hidden><div class="frqrow"><input id="fv" inputmode="decimal" placeholder="Your answer" autocomplete="off"><span id="fu"></span></div><button class="btn" id="fsub">Submit final answer</button></div><div class="note" id="note"></div></div>
+  <div class="card" id="questionCard"><div class="tension-track" id="tensionTrack" aria-hidden="true"><div class="tension-fill" id="tensionFill"></div></div><div class="qt" id="qt"></div><p class="q" id="q"></p><div class="question-diagram question-diagram-inline" id="questionDiagramInline" aria-label="Question diagram" hidden></div><div id="chs"></div><div id="frq" hidden><div class="frqrow"><input id="fv" inputmode="decimal" placeholder="Your answer" autocomplete="off"><span id="fu"></span></div><button class="btn" id="fsub">Submit final answer</button></div><div class="note" id="note"></div></div>
   <div class="card waiting-card" id="waitingCard" hidden><strong id="waitingTitle"></strong><p id="waitingMessage"></p><button class="btn ghost" id="waitingReviewToggle" type="button" aria-expanded="false" aria-controls="waitingReviewPanel" hidden>Review questions</button><div class="review-list" id="waitingReviewPanel" hidden></div></div>
   <div class="round-transition" id="roundTransition" role="status" aria-live="polite" hidden>
     <div class="round-transition-card">

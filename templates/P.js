@@ -172,7 +172,14 @@ module.exports = [
     gen: r => ({ m1: r.pick([2, 3, 4, 6]), m2: r.pick([1, 2, 3, 4, 6]), v: r.pick([3, 4, 5, 6, 8, 10]) }),
     ok: p => dp(p.m1 * p.v / (p.m1 + p.m2), 2),
     text: p => `A ${f1(p.m1)} kg cart moving at ${f1(p.v)} m/s collides with a ${f1(p.m2)} kg cart at rest and they stick together. What is their speed after the collision?`,
-    answer: p => p.m1 * p.v / (p.m1 + p.m2) },
+    answer: p => p.m1 * p.v / (p.m1 + p.m2),
+    diagram: p => ({
+      type: "collision-track",
+      m1: p.m1,
+      m2: p.m2,
+      speed: p.v,
+      description: `A ${p.m1} kilogram cart moving right collides with a stationary ${p.m2} kilogram cart. They stick together and move with an unknown final speed.`,
+    }) },
 
   { type: "frq", id: "P-floor-force", unit: "P", diff: "m", label: "N",
     gen: r => ({ m: r.pick([0.1, 0.2, 0.25, 0.5]), v1: r.pick([4, 5, 6, 8]), v2: r.pick([2, 3, 4]), t: r.pick([0.005, 0.01, 0.02, 0.025]) }),

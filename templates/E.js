@@ -68,7 +68,14 @@ module.exports = [
   { type: "mc", id: "E-spring-launch", unit: "E", diff: "m",
     gen: springGen([3, 4, 5], [100, 150, 200, 250, 300, 400], [0.1, 0.2, 0.25, 0.3, 0.4]), ok: springOk,
     text: p => `A spring (k = ${p.k} N/m) is compressed ${f2(p.x)} m and used to launch a ${f2(p.m)} kg block across a frictionless surface. The block’s speed after leaving the spring is:`,
-    answer: p => p.v, wrong: p => [p.v / 2, 2 * p.v, p.v * p.v], suffix: "m/s" },
+    answer: p => p.v, wrong: p => [p.v / 2, 2 * p.v, p.v * p.v], suffix: "m/s",
+    diagram: () => ({
+      type: "energy-transfer",
+      fromLabel: "Spring potential",
+      toLabel: "Kinetic energy",
+      note: "Energy is conserved",
+      description: "Energy stored in the compressed spring transfers to the block as kinetic energy.",
+    }) },
 
   { type: "mc", id: "E-friction-work", unit: "E", diff: "m",
     gen: r => {
@@ -84,7 +91,14 @@ module.exports = [
       return { v, h, H: rnd(h + v * v / 20) };
     },
     text: p => `A roller-coaster car starts from rest ${n(p.H)} m above the ground. Ignoring friction (g = 10 m/s²), its speed at a point ${n(p.h)} m above the ground is:`,
-    answer: p => p.v, wrong: p => [p.v / 2, 1.4 * p.v, 2 * p.v], suffix: "m/s" },
+    answer: p => p.v, wrong: p => [p.v / 2, 1.4 * p.v, 2 * p.v], suffix: "m/s",
+    diagram: () => ({
+      type: "energy-transfer",
+      fromLabel: "Gravitational PE",
+      toLabel: "Kinetic energy",
+      note: "Mechanical energy is conserved",
+      description: "As the roller-coaster car descends, gravitational potential energy transfers to kinetic energy.",
+    }) },
 
   { type: "mc", id: "E-car-power", unit: "E", diff: "m",
     gen: r => ({ m: r.pick([1000, 1200, 1500, 2000]), v: r.pick([10, 15, 20, 25, 30]), t: r.pick([5, 8, 10, 12, 15, 20]) }),

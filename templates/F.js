@@ -47,7 +47,17 @@ module.exports = [
       return { m, a, f, F: m * a + f };
     },
     text: p => `A ${f1(p.m)} kg block is pulled across a rough floor by a ${p.F} N horizontal force. Kinetic friction on the block is ${p.f} N. The block’s acceleration is:`,
-    answer: p => p.a, wrong: p => [2 * p.a, 3 * p.a, p.a / 4], suffix: "m/s²" },
+    answer: p => p.a, wrong: p => [2 * p.a, 3 * p.a, p.a / 4], suffix: "m/s²",
+    diagram: p => ({
+      type: "force-diagram",
+      forces: [
+        { label: `F = ${p.F} N`, x: p.F, y: 0 },
+        { label: `f = ${p.f} N`, x: -p.f, y: 0 },
+        { label: `N = ${p.m * 10} N`, x: 0, y: p.m * 10 },
+        { label: `mg = ${p.m * 10} N`, x: 0, y: -p.m * 10 },
+      ],
+      description: `Free-body diagram of a block: ${p.F} newtons of applied force to the right, ${p.f} newtons of friction to the left, and balanced normal and gravitational forces.`,
+    }) },
 
   { type: "mc", id: "F-elevator-constant", unit: "F", diff: "e",
     gen: r => ({ v: r.pick([2, 3, 4, 5]) }),

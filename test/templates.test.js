@@ -71,13 +71,25 @@ test("every template's example parameters build a valid question", () => {
 
 test("Kinematics diagrams follow generated questions and scenario siblings", () => {
   const expectedTypes = {
+    "K-free-fall-dist": "velocity-time",
+    "K-up-time": "velocity-time",
     "K-velocity-graph-displacement": "velocity-time",
+    "K-car-from-rest-distance": "velocity-time",
     "K-horizontal-projectile-range": "horizontal-projectile",
     "K-horizontal-projectile-frq-range": "horizontal-projectile",
     "K-table-height": "horizontal-projectile",
+    "K-kick-range": "vector-addition",
     "K-river-relative-speed": "vector-addition",
     "K-projectile-horizontal-component": "vector-addition",
     "K-vector-displacement-magnitude": "vector-addition",
+    "K-average-velocity-turn": "vector-addition",
+    "K-average-velocity-right-angle-turn": "vector-addition",
+    "K-average-velocity-right-angle-direction": "vector-addition",
+    "K-average-acceleration-turn-mc": "velocity-change",
+    "K-average-acceleration-turn-frq-m": "velocity-change",
+    "K-average-acceleration-turn": "velocity-change",
+    "K-average-acceleration-changing-speed-turn": "velocity-change",
+    "K-average-acceleration-east-component-turn": "velocity-change",
   };
   const bank = freshBank(), mcVariants = {}, frqVariants = {};
   attachTemplates({ bank, mcVariants, frqVariants });
@@ -97,6 +109,29 @@ test("Kinematics diagrams follow generated questions and scenario siblings", () 
     const index = template.replaces ?? list.findIndex(question => question.template === id);
     assert.ok(index >= 0, `${id}: attached question is missing`);
     assert.equal(variants[index]().diagram.type, type, `${id}: generated variant lost its diagram`);
+  }
+});
+
+test("additional physics diagrams are valid and JSON serializable", () => {
+  const expectedTypes = {
+    "F-pull-accel": "force-diagram",
+    "E-spring-launch": "energy-transfer",
+    "E-coaster-speed": "energy-transfer",
+    "P-stick-speed": "collision-track",
+    "R-torque-angled-force": "torque-arm",
+    "O-max-speed-from-amplitude-mc": "oscillation",
+    "W-gauge-pressure": "fluid-depth",
+  };
+  for (const [id, type] of Object.entries(expectedTypes)) {
+    const template = templates.baseList.find(candidate => candidate.id === id);
+    assert.ok(template, `${id}: diagram template is missing`);
+    const question = template.example
+      ? fromParams(template, template.example)
+      : instantiate(template, createRng(seededRandom(12345)));
+    assert.ok(question, `${id}: question could not be instantiated`);
+    assert.equal(question.diagram.type, type, `${id}: wrong diagram type`);
+    assert.equal(typeof question.diagram.description, "string", `${id}: diagram needs accessible description`);
+    assert.deepEqual(JSON.parse(JSON.stringify(question.diagram)), question.diagram, `${id}: diagram must be JSON serializable`);
   }
 });
 

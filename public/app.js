@@ -163,6 +163,162 @@ function renderVectorAdditionDiagram(svg, diagram) {
   svgText(svg, originX, originY + 39, "start", "question-diagram-note", "start");
 }
 
+function renderVelocityChangeDiagram(svg, diagram) {
+  const initialSpeed = positiveDiagramNumber(diagram.initialSpeed, "initialSpeed");
+  const finalSpeed = positiveDiagramNumber(diagram.finalSpeed, "finalSpeed");
+  const angleDegrees = diagramNumber(diagram.angleDegrees, "angleDegrees");
+  if (angleDegrees < 0 || angleDegrees > 180) {
+    throw new RangeError("Question diagram angleDegrees must be between 0 and 180.");
+  }
+  const originX = 180, originY = 132;
+  const scale = 76 / Math.max(initialSpeed, finalSpeed);
+  const angle = angleDegrees * Math.PI / 180;
+  const initialX = originX + initialSpeed * scale;
+  const finalX = originX + finalSpeed * Math.cos(angle) * scale;
+  const finalY = originY - finalSpeed * Math.sin(angle) * scale;
+
+  drawDiagramArrow(svg, originX, originY, initialX, originY, "question-diagram-component");
+  drawDiagramArrow(svg, originX, originY, finalX, finalY, "question-diagram-resultant");
+  drawDiagramArrow(svg, initialX, originY, finalX, finalY, "question-diagram-change");
+  svg.appendChild(svgNode("circle", { cx: originX, cy: originY, r: 3, class: "question-diagram-point" }));
+  svgText(svg, (originX + initialX) / 2, originY + 21, `vᵢ = ${formatDiagramNumber(initialSpeed)} m/s`, "question-diagram-component-label");
+  svgText(svg, finalX + (finalX >= originX ? 8 : -8), finalY - 10, `v_f = ${formatDiagramNumber(finalSpeed)} m/s`, "question-diagram-value", finalX >= originX ? "start" : "end");
+  svgText(svg, (initialX + finalX) / 2, (originY + finalY) / 2 - 9, "Δv", "question-diagram-value");
+  svgText(svg, originX, originY + 42, `${formatDiagramNumber(angleDegrees)}° turn`, "question-diagram-note", "start");
+}
+
+function renderForceDiagram(svg, diagram) {
+  if (!Array.isArray(diagram.forces) || diagram.forces.length < 2) {
+    throw new TypeError("A force diagram needs at least two forces.");
+  }
+  const forces = diagram.forces.map((force, index) => {
+    if (!force || typeof force.label !== "string" || !force.label) {
+      throw new TypeError(`Question diagram force ${index + 1} needs a label.`);
+    }
+    return {
+      ...force,
+      x: diagramNumber(force.x, `force ${index + 1} x component`),
+      y: diagramNumber(force.y, `force ${index + 1} y component`),
+    };
+  });
+  const maxMagnitude = Math.max(...forces.map(force => Math.hypot(force.x, force.y)));
+  if (maxMagnitude === 0) throw new RangeError("Question diagram forces cannot all be zero.");
+
+  const centerX = 180, centerY = 94, scale = 72 / maxMagnitude;
+  svg.appendChild(svgNode("line", { x1: 94, y1: 124, x2: 266, y2: 124, class: "question-diagram-surface" }));
+  svg.appendChild(svgNode("rect", { x: 164, y: 78, width: 32, height: 32, rx: 4, class: "question-diagram-block" }));
+  forces.forEach(force => {
+    const endX = centerX + force.x * scale;
+    const endY = centerY - force.y * scale;
+    drawDiagramArrow(svg, centerX, centerY, endX, endY, "question-diagram-resultant");
+    svgText(
+      svg,
+      endX + (force.x >= 0 ? 8 : -8),
+      endY + (force.y >= 0 ? -8 : 16),
+      force.label,
+      "question-diagram-value",
+      force.x >= 0 ? "start" : "end",
+    );
+  });
+}
+
+function renderEnergyTransferDiagram(svg, diagram) {
+  for (const key of ["fromLabel", "toLabel", "note"]) {
+    if (typeof diagram[key] !== "string" || !diagram[key]) {
+      throw new TypeError(`Question diagram ${key} must be a non-empty string.`);
+    }
+  }
+  svg.appendChild(svgNode("rect", { x: 24, y: 51, width: 124, height: 58, rx: 12, class: "question-diagram-block" }));
+  svg.appendChild(svgNode("rect", { x: 212, y: 51, width: 124, height: 58, rx: 12, class: "question-diagram-block" }));
+  svgText(svg, 86, 84, diagram.fromLabel, "question-diagram-value");
+  svgText(svg, 274, 84, diagram.toLabel, "question-diagram-value");
+  drawDiagramArrow(svg, 158, 80, 202, 80, "question-diagram-resultant");
+  svgText(svg, 180, 143, diagram.note, "question-diagram-note");
+}
+
+function renderCollisionDiagram(svg, diagram) {
+  const m1 = positiveDiagramNumber(diagram.m1, "m1");
+  const m2 = positiveDiagramNumber(diagram.m2, "m2");
+  const speed = positiveDiagramNumber(diagram.speed, "speed");
+  svgText(svg, 180, 20, "Before collision", "question-diagram-axis-label");
+  svg.appendChild(svgNode("line", { x1: 26, y1: 77, x2: 334, y2: 77, class: "question-diagram-surface" }));
+  svg.appendChild(svgNode("rect", { x: 56, y: 47, width: 48, height: 28, rx: 4, class: "question-diagram-cart" }));
+  svg.appendChild(svgNode("rect", { x: 258, y: 47, width: 48, height: 28, rx: 4, class: "question-diagram-cart" }));
+  svgText(svg, 80, 42, `${formatDiagramNumber(m1)} kg`, "question-diagram-value");
+  svgText(svg, 282, 42, `${formatDiagramNumber(m2)} kg`, "question-diagram-value");
+  drawDiagramArrow(svg, 112, 61, 190, 61, "question-diagram-resultant");
+  svgText(svg, 151, 51, `${formatDiagramNumber(speed)} m/s`, "question-diagram-value");
+  svgText(svg, 282, 92, "initially at rest", "question-diagram-note");
+  drawDiagramArrow(svg, 168, 100, 192, 113, "question-diagram-component");
+
+  svgText(svg, 180, 127, "After collision: carts stick", "question-diagram-axis-label");
+  svg.appendChild(svgNode("line", { x1: 26, y1: 174, x2: 334, y2: 174, class: "question-diagram-surface" }));
+  svg.appendChild(svgNode("rect", { x: 145, y: 145, width: 70, height: 27, rx: 4, class: "question-diagram-cart" }));
+  svgText(svg, 180, 141, "v = ?", "question-diagram-value");
+  drawDiagramArrow(svg, 220, 159, 300, 159, "question-diagram-resultant");
+}
+
+function renderTorqueArmDiagram(svg, diagram) {
+  const distance = positiveDiagramNumber(diagram.distance, "distance");
+  const angleDegrees = diagramNumber(diagram.angleDegrees, "angleDegrees");
+  if (angleDegrees < 0 || angleDegrees > 180) {
+    throw new RangeError("Question diagram angleDegrees must be between 0 and 180.");
+  }
+  const pivotX = 66, pivotY = 132, endX = 270, endY = pivotY;
+  const angle = angleDegrees * Math.PI / 180;
+  svg.appendChild(svgNode("line", { x1: 42, y1: 151, x2: 90, y2: 151, class: "question-diagram-surface" }));
+  svg.appendChild(svgNode("circle", { cx: pivotX, cy: pivotY, r: 7, class: "question-diagram-point" }));
+  svg.appendChild(svgNode("line", { x1: pivotX, y1: pivotY, x2: endX, y2: endY, class: "question-diagram-axis" }));
+  svg.appendChild(svgNode("line", { x1: pivotX, y1: 152, x2: endX, y2: 152, class: "question-diagram-dimension" }));
+  svgText(svg, (pivotX + endX) / 2, 170, `r = ${formatDiagramNumber(distance)} m`, "question-diagram-value");
+  drawDiagramArrow(
+    svg,
+    endX,
+    endY,
+    endX + Math.cos(angle) * 54,
+    endY - Math.sin(angle) * 54,
+    "question-diagram-resultant",
+  );
+  svgText(svg, endX + 14, endY - 58, `F at ${formatDiagramNumber(angleDegrees)}°`, "question-diagram-value", "start");
+  svgText(svg, pivotX, pivotY + 22, "pivot", "question-diagram-note");
+}
+
+function renderOscillationDiagram(svg, diagram) {
+  const amplitude = positiveDiagramNumber(diagram.amplitude, "amplitude");
+  const left = 96, equilibrium = 180, right = 264, trackY = 100;
+  svg.appendChild(svgNode("line", { x1: 42, y1: trackY, x2: 318, y2: trackY, class: "question-diagram-axis" }));
+  svg.appendChild(svgNode("line", { x1: equilibrium, y1: 42, x2: equilibrium, y2: 146, class: "question-diagram-dimension" }));
+  svg.appendChild(svgNode("line", { x1: 56, y1: 67, x2: 56, y2: 133, class: "question-diagram-surface" }));
+  svg.appendChild(svgNode("path", {
+    d: `M 56 ${trackY} L 66 ${trackY - 10} L 76 ${trackY + 10} L 86 ${trackY - 10} L ${left} ${trackY}`,
+    class: "question-diagram-curve",
+  }));
+  svg.appendChild(svgNode("rect", { x: left - 15, y: trackY - 14, width: 30, height: 28, rx: 5, class: "question-diagram-block" }));
+  svg.appendChild(svgNode("line", { x1: left, y1: 139, x2: equilibrium, y2: 139, class: "question-diagram-dimension" }));
+  svgText(svg, (left + equilibrium) / 2, 158, `A = ${formatDiagramNumber(amplitude)} m`, "question-diagram-value");
+  svgText(svg, equilibrium, 35, "equilibrium", "question-diagram-note");
+  svgText(svg, left, 79, "−A", "question-diagram-axis-label");
+  svgText(svg, right, 79, "+A", "question-diagram-axis-label");
+}
+
+function renderFluidDepthDiagram(svg, diagram) {
+  const depth = positiveDiagramNumber(diagram.depth, "depth");
+  const left = 118, right = 242, surfaceY = 42, bottomY = 151;
+  svg.appendChild(svgNode("path", {
+    d: `M ${left} ${surfaceY} L ${left} ${bottomY} L ${right} ${bottomY} L ${right} ${surfaceY}`,
+    class: "question-diagram-fluid-container",
+  }));
+  svg.appendChild(svgNode("rect", {
+    x: left + 2, y: surfaceY + 2, width: right - left - 4, height: bottomY - surfaceY - 3,
+    class: "question-diagram-fluid",
+  }));
+  svg.appendChild(svgNode("line", { x1: left - 18, y1: surfaceY, x2: right + 18, y2: surfaceY, class: "question-diagram-surface" }));
+  svg.appendChild(svgNode("circle", { cx: 180, cy: bottomY - 2, r: 4, class: "question-diagram-point" }));
+  drawDiagramArrow(svg, right + 34, surfaceY + 8, right + 34, bottomY - 6, "question-diagram-component");
+  svgText(svg, right + 40, (surfaceY + bottomY) / 2, `h = ${formatDiagramNumber(depth)} m`, "question-diagram-value", "start");
+  svgText(svg, 180, 173, "water", "question-diagram-note");
+}
+
 function renderQuestionDiagram(container, diagram) {
   container.replaceChildren();
   container.hidden = true;
@@ -175,6 +331,13 @@ function renderQuestionDiagram(container, diagram) {
     "velocity-time": "Velocity-time graph",
     "horizontal-projectile": "Horizontal projectile motion",
     "vector-addition": "Vector addition diagram",
+    "velocity-change": "Velocity change diagram",
+    "force-diagram": "Free-body diagram",
+    "energy-transfer": "Energy transfer diagram",
+    "collision-track": "Collision diagram",
+    "torque-arm": "Torque diagram",
+    oscillation: "Oscillation diagram",
+    "fluid-depth": "Fluid depth diagram",
   };
   if (!titles[diagram.type]) throw new TypeError(`Unsupported question diagram type: ${diagram.type}`);
   const svg = svgNode("svg", {
@@ -188,7 +351,14 @@ function renderQuestionDiagram(container, diagram) {
 
   if (diagram.type === "velocity-time") renderVelocityTimeDiagram(svg, diagram);
   else if (diagram.type === "horizontal-projectile") renderProjectileDiagram(svg, diagram);
-  else renderVectorAdditionDiagram(svg, diagram);
+  else if (diagram.type === "vector-addition") renderVectorAdditionDiagram(svg, diagram);
+  else if (diagram.type === "velocity-change") renderVelocityChangeDiagram(svg, diagram);
+  else if (diagram.type === "force-diagram") renderForceDiagram(svg, diagram);
+  else if (diagram.type === "energy-transfer") renderEnergyTransferDiagram(svg, diagram);
+  else if (diagram.type === "collision-track") renderCollisionDiagram(svg, diagram);
+  else if (diagram.type === "torque-arm") renderTorqueArmDiagram(svg, diagram);
+  else if (diagram.type === "oscillation") renderOscillationDiagram(svg, diagram);
+  else renderFluidDepthDiagram(svg, diagram);
 
   container.replaceChildren(svg);
   container.hidden = false;
@@ -1727,6 +1897,7 @@ function handle(m) {
       $("q").textContent = m.text;
       closeDiagramPopup();
       $("diagramToggle").hidden = !m.diagram;
+      renderQuestionDiagram($("questionDiagramInline"), m.diagram);
       renderQuestionDiagram($("diagramContent"), m.diagram);
       $("clock").classList.remove("opponent-answered");
       const box = $("chs"); box.textContent = ""; box.hidden = m.t !== "m"; $("frq").hidden = m.t === "m";

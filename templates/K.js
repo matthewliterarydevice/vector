@@ -10,7 +10,15 @@ module.exports = [
   { type: "mc", id: "K-free-fall-dist", unit: "K", diff: "m",
     gen: r => ({ t: r.int(3, 8) }), example: { t: 3 },
     text: p => `A stone is dropped from rest from a bridge. Ignoring air resistance (g = 10 m/s²), how far has it fallen after ${f1(p.t)} s?`,
-    answer: p => 5 * p.t * p.t, wrong: p => [5 * p.t, 10 * p.t, 10 * p.t * p.t], suffix: "m" },
+    answer: p => 5 * p.t * p.t, wrong: p => [5 * p.t, 10 * p.t, 10 * p.t * p.t], suffix: "m",
+    diagram: p => ({
+      type: "velocity-time",
+      initialVelocity: 0,
+      finalVelocity: 10 * p.t,
+      duration: p.t,
+      showValues: true,
+      description: `A velocity-time graph for a stone dropped from rest, with velocity increasing linearly to ${10 * p.t} meters per second over ${p.t} seconds.`,
+    }) },
 
   { type: "mc", id: "K-vector", unit: "K", diff: "e",
     text: "Which of the following quantities is a vector?",
@@ -29,7 +37,15 @@ module.exports = [
   { type: "mc", id: "K-up-time", unit: "K", diff: "e",
     gen: r => ({ v: r.pick([10, 15, 20, 25, 30]) }), example: { v: 20 },
     text: p => `A ball is thrown straight up at ${p.v} m/s (g = 10 m/s²). How long does it take to return to its launch height?`,
-    answer: p => p.v / 5, wrong: p => [p.v / 10, 1.5 * p.v / 10, 4 * p.v / 10], suffix: "s" },
+    answer: p => p.v / 5, wrong: p => [p.v / 10, 1.5 * p.v / 10, 4 * p.v / 10], suffix: "s",
+    diagram: p => ({
+      type: "velocity-time",
+      initialVelocity: p.v,
+      finalVelocity: -p.v,
+      duration: p.v / 5,
+      showValues: true,
+      description: `A velocity-time graph for a ball thrown upward at ${p.v} meters per second and returning to its launch height.`,
+    }) },
 
   { type: "mc", id: "K-table-height", unit: "K", diff: "h",
     gen: r => ({ vx: r.pick([1.5, 2, 2.5, 3, 4]), t: r.pick([0.3, 0.4, 0.5, 0.6, 0.8]) }), example: { vx: 2, t: 0.4 },
@@ -120,7 +136,14 @@ module.exports = [
       Math.abs(p.final - p.initial) / p.t,
       (p.initial + p.final) / p.t,
       Math.hypot(p.initial, p.final) / (2 * p.t),
-    ], suffix: "m/s²" },
+    ], suffix: "m/s²",
+    diagram: p => ({
+      type: "velocity-change",
+      initialSpeed: p.initial,
+      finalSpeed: p.final,
+      angleDegrees: 90,
+      description: `The cyclist's velocity changes from ${p.initial} meters per second east to ${p.final} meters per second north.`,
+    }) },
 
   // ------------------------------------------------------------------ free response
   { type: "frq", id: "K-cyclist", unit: "K", diff: "h", label: "m",
@@ -150,7 +173,16 @@ module.exports = [
   { type: "frq", id: "K-kick-range", unit: "K", diff: "h", label: "m",
     gen: r => ({ v0: r.pick([10, 15, 20, 25, 30]), ...r.pick(TRI) }), example: { v0: 20, deg: 37, s: 0.6, c: 0.8 },
     text: p => `A ball is kicked from level ground at ${p.v0} m/s at ${p.deg}° above the horizontal (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)}, g = 10 m/s²). How far does it travel horizontally before landing?`,
-    answer: p => p.v0 * p.c * (2 * p.v0 * p.s / 10) },
+    answer: p => p.v0 * p.c * (2 * p.v0 * p.s / 10),
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.v0 * p.c,
+      y: p.v0 * p.s,
+      xLabel: `horizontal ${f1(p.v0 * p.c)} m/s`,
+      yLabel: `vertical ${f1(p.v0 * p.s)} m/s`,
+      resultLabel: `launch speed ${p.v0} m/s`,
+      description: `The launch velocity of ${p.v0} meters per second is resolved into horizontal and vertical components at ${p.deg} degrees.`,
+    }) },
 
   // ------------------------------------------------------------------ more free response
   { type: "frq", id: "K-constant-speed-time", unit: "K", diff: "e", label: "s",
@@ -212,7 +244,14 @@ module.exports = [
     ]),
     example: { initial: 6, final: 8, t: 5 },
     text: p => `A cyclist turns from ${p.initial} m/s east to ${p.final} m/s north in ${p.t} s. What is the magnitude of the average acceleration?`,
-    answer: p => Math.hypot(p.initial, p.final) / p.t },
+    answer: p => Math.hypot(p.initial, p.final) / p.t,
+    diagram: p => ({
+      type: "velocity-change",
+      initialSpeed: p.initial,
+      finalSpeed: p.final,
+      angleDegrees: 90,
+      description: `The cyclist's velocity changes from ${p.initial} meters per second east to ${p.final} meters per second north.`,
+    }) },
 
   { type: "frq", id: "K-drop-time", unit: "K", diff: "m", label: "s",
     gen: r => ({ t: r.pick([1, 1.5, 2, 2.5, 3, 4]) }),
@@ -277,7 +316,16 @@ module.exports = [
     }),
     example: { vehicle: "cyclist", radius: 12, angle: 60, t: 4 },
     text: p => `A ${p.vehicle} follows a circular path of radius ${p.radius} m and turns through ${p.angle}° in ${p.t} s. What is the magnitude of its average velocity vector during that interval?`,
-    answer: p => 2 * p.radius * Math.sin(p.angle * Math.PI / 360) / p.t },
+    answer: p => 2 * p.radius * Math.sin(p.angle * Math.PI / 360) / p.t,
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.radius * Math.sin(p.angle * Math.PI / 180),
+      y: p.radius * (1 - Math.cos(p.angle * Math.PI / 180)),
+      xLabel: "east displacement",
+      yLabel: "north displacement",
+      resultLabel: "displacement vector",
+      description: `The displacement chord for a ${p.angle}-degree turn on a circular path of radius ${p.radius} meters, resolved into east and north components.`,
+    }) },
 
   { type: "frq", id: "K-average-acceleration-turn", unit: "K", diff: "h", label: "m/s²", tol: 0.03,
     gen: r => ({
@@ -288,7 +336,14 @@ module.exports = [
     }),
     example: { vehicle: "cyclist", speed: 6, angle: 60, t: 2 },
     text: p => `A ${p.vehicle} moves at a constant ${p.speed} m/s while turning through ${p.angle}° in ${p.t} s. What is the magnitude of its average acceleration during the turn?`,
-    answer: p => 2 * p.speed * Math.sin(p.angle * Math.PI / 360) / p.t },
+    answer: p => 2 * p.speed * Math.sin(p.angle * Math.PI / 360) / p.t,
+    diagram: p => ({
+      type: "velocity-change",
+      initialSpeed: p.speed,
+      finalSpeed: p.speed,
+      angleDegrees: p.angle,
+      description: `Initial and final velocity vectors of ${p.speed} meters per second separated by a ${p.angle}-degree turn; their vector difference is the change in velocity.`,
+    }) },
 
   { type: "frq", id: "K-average-velocity-right-angle-turn", unit: "K", diff: "h", label: "m/s", tol: 0.03,
     gen: r => ({
@@ -299,7 +354,16 @@ module.exports = [
     }),
     example: { vehicle: "cyclist", east: 30, north: 40, t: 10 },
     text: p => `A ${p.vehicle} rides ${p.east} m east, then turns north and rides ${p.north} m. The entire trip takes ${p.t} s. What is the magnitude of the average velocity for the trip?`,
-    answer: p => Math.hypot(p.east, p.north) / p.t },
+    answer: p => Math.hypot(p.east, p.north) / p.t,
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.east,
+      y: p.north,
+      xLabel: `east ${p.east} m`,
+      yLabel: `north ${p.north} m`,
+      resultLabel: "total displacement",
+      description: `A right-angle trip with displacement ${p.east} meters east and ${p.north} meters north.`,
+    }) },
 
   { type: "frq", id: "K-average-acceleration-changing-speed-turn", unit: "K", diff: "h", label: "m/s²", tol: 0.03,
     gen: r => ({
@@ -314,7 +378,14 @@ module.exports = [
     answer: p => Math.sqrt(
       p.initialSpeed ** 2 + p.finalSpeed ** 2
       - 2 * p.initialSpeed * p.finalSpeed * Math.cos(p.angle * Math.PI / 180),
-    ) / p.t },
+    ) / p.t,
+    diagram: p => ({
+      type: "velocity-change",
+      initialSpeed: p.initialSpeed,
+      finalSpeed: p.finalSpeed,
+      angleDegrees: p.angle,
+      description: `Initial velocity ${p.initialSpeed} meters per second and final velocity ${p.finalSpeed} meters per second are separated by a ${p.angle}-degree turn; their vector difference is the change in velocity.`,
+    }) },
 
   { type: "frq", id: "K-average-velocity-u-turn", unit: "K", diff: "h", label: "m/s", tol: 0.03,
     gen: r => ({
@@ -334,7 +405,16 @@ module.exports = [
     }),
     example: { traveler: "runner", east: 30, north: 40 },
     text: p => `A ${p.traveler} travels ${p.east} m east, then ${p.north} m north. In what direction is the average velocity, measured north of east?`,
-    answer: p => Math.atan2(p.north, p.east) * 180 / Math.PI },
+    answer: p => Math.atan2(p.north, p.east) * 180 / Math.PI,
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.east,
+      y: p.north,
+      xLabel: `east ${p.east} m`,
+      yLabel: `north ${p.north} m`,
+      resultLabel: "average velocity direction",
+      description: `A right-angle displacement vector with ${p.east} meters eastward and ${p.north} meters northward components.`,
+    }) },
 
   { type: "frq", id: "K-average-acceleration-east-component-turn", unit: "K", diff: "h", label: "m/s²", tol: 0.03,
     gen: r => ({
@@ -345,7 +425,14 @@ module.exports = [
     }),
     example: { vehicle: "car", initialSpeed: 6, finalSpeed: 5, t: 2 },
     text: p => `A ${p.vehicle}'s velocity changes from ${p.initialSpeed} m/s east to ${p.finalSpeed} m/s north over ${p.t} s. Taking east as positive, what is the east-west component of its average acceleration?`,
-    answer: p => -p.initialSpeed / p.t },
+    answer: p => -p.initialSpeed / p.t,
+    diagram: p => ({
+      type: "velocity-change",
+      initialSpeed: p.initialSpeed,
+      finalSpeed: p.finalSpeed,
+      angleDegrees: 90,
+      description: `The velocity changes from ${p.initialSpeed} meters per second east to ${p.finalSpeed} meters per second north.`,
+    }) },
 
   { type: "frq", id: "K-average-acceleration-turn-direction", unit: "K", diff: "h", label: "°", tol: 0.03,
     gen: r => ({
@@ -437,7 +524,15 @@ module.exports = [
     example: { a: 3, t: 4 },
     text: p => `A car accelerates from rest at ${n(p.a)} m/s² for ${p.t} s. How far does it travel?`,
     answer: p => 0.5 * p.a * p.t ** 2,
-    wrong: p => [p.a * p.t, 1.5 * p.a * p.t ** 2, p.a * p.t ** 2], suffix: "m" },
+    wrong: p => [p.a * p.t, 1.5 * p.a * p.t ** 2, p.a * p.t ** 2], suffix: "m",
+    diagram: p => ({
+      type: "velocity-time",
+      initialVelocity: 0,
+      finalVelocity: p.a * p.t,
+      duration: p.t,
+      showValues: true,
+      description: `A velocity-time graph showing a car accelerating uniformly from rest to ${p.a * p.t} meters per second over ${p.t} seconds.`,
+    }) },
 
   { type: "mc", id: "K-velocity-graph-displacement", unit: "K", diff: "m", replaces: 6,
     gen: r => ({ v0: r.pick([4, 6, 8]), v1: r.pick([-1, -2, -3]), t: r.pick([2, 3, 4]) }),
