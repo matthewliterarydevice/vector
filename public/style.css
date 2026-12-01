@@ -537,17 +537,30 @@ input,select,.ch,.chips label,.lobby-tabs{border-radius:12px}
   list-style:none;
 }
 .subject-choice-picker>summary::-webkit-details-marker{display:none}
-.subject-choice-picker>summary span{margin:0;color:var(--ink);font-size:14px;font-weight:600}
-.subject-choice-picker>summary::after{
-  width:8px;
-  height:8px;
-  border-right:2px solid currentColor;
-  border-bottom:2px solid currentColor;
-  content:"";
-  transform:rotate(45deg);
-  transition:transform .14s ease;
+.subject-choice-picker>summary .subject-picker-label{
+  display:flex;
+  flex:1;
+  align-items:center;
+  gap:6px;
+  min-width:0;
 }
-.subject-choice-picker[open]>summary::after{transform:rotate(225deg)}
+.subject-choice-picker>summary .subject-picker-value{margin:0;color:var(--ink);font-size:14px;font-weight:600}
+.subject-choice-picker>summary .subject-picker-chevron{
+  flex:none;
+  width:16px;
+  height:16px;
+  margin-left:12px;
+  color:var(--mute);
+  transition:transform .16s ease;
+}
+.subject-picker-chevron path{
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.subject-choice-picker[open]>summary .subject-picker-chevron{transform:rotate(180deg)}
 .subject-options{
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
