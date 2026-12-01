@@ -1,4 +1,11 @@
+import { createAuthClient } from "@neon/auth";
 import { playCorrectAnswerSound } from "./cosmetics-fx.js";
+import {
+  ALTERNATE_PHYSICS_NOTATION,
+  PHYSICS_NOTATION_KEY,
+  STANDARD_PHYSICS_NOTATION,
+} from "./physics-notation.mjs";
+import { hasLinkedGoogleAccount } from "./auth-account-utils.mjs";
 
 const $ = id => document.getElementById(id);
 const PREFERENCES = {
@@ -7,6 +14,10 @@ const PREFERENCES = {
   ticks: "vector_tick_volume",
 };
 const DEFAULTS = { sound: true, effects: 80, ticks: 55 };
+let authEnabled = false;
+let authClient = null;
+let neonSessionActive = false;
+let settingsUser = null;
 let soundEnabled = readSoundPreference();
 let effectsVolume = readVolumePreference(PREFERENCES.effects, DEFAULTS.effects);
 let tickVolume = readVolumePreference(PREFERENCES.ticks, DEFAULTS.ticks);
@@ -40,14 +51,228 @@ function readVolumePreference(key, fallback) {
   }
 }
 
-function savePreference(key, value) {
+function savePreference(key, value, successMessage = "Audio settings saved in this browser.", errorMessage = "Could not save audio settings in this browser.") {
   try {
     localStorage.setItem(key, value);
-    showMessage("Audio settings saved in this browser.");
+    showMessage(successMessage);
     return true;
   } catch {
-    showMessage("Could not save audio settings in this browser.");
+    showMessage(errorMessage);
     return false;
+  }
+}
+
+async function apiRequest(path, options = {}) {
+  const headers = new Headers({ "Content-Type": "application/json", ...(options.headers || {}) });
+  if (authEnabled && authClient) {
+    const { data, error } = await authClient.getSession();
+    if (error) throw new Error(error.message || "Could not retrieve your sign-in session.");
+    neonSessionActive = Boolean(data?.user);
+    const token = data?.session?.token;
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+  }
+  const response = await fetch(path, { ...options, headers });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || "Request failed.");
+  return body;
+}
+
+function showProfileMessage(message, success = false) {
+  const status = $("profileSettingsMessage");
+  status.textContent = message;
+  status.classList.toggle("success", success);
+}
+
+function showSettingsAvatar(user) {
+  const image = $("settingsAvatarImage");
+  const fallback = $("settingsAvatarFallback");
+  image.hidden = !user.avatar;
+  fallback.hidden = Boolean(user.avatar);
+  fallback.textContent = user.username.slice(0, 1).toUpperCase();
+  if (user.avatar) image.src = user.avatar;
+}
+
+async function loadProfileSettings() {
+  const config = await apiRequest("/api/config");
+  authEnabled = Boolean(config.authEnabled);
+  if (authEnabled) {
+    if (!config.authUrl) throw new Error("Neon Auth is enabled but its URL is missing.");
+    authClient = createAuthClient(config.authUrl);
+  }
+  const { user } = await apiRequest("/api/me");
+  if (!user || typeof user.username !== "string") {
+    throw new Error("Could not load your player profile.");
+  }
+  settingsUser = user;
+  $("settingsUsername").value = user.username;
+  showSettingsAvatar(user);
+  $("settingsUsername").disabled = false;
+  $("saveSettingsUsername").disabled = false;
+  $("chooseSettingsAvatar").hidden = Boolean(user.isGuest);
+  $("chooseSettingsAvatar").disabled = Boolean(user.isGuest);
+  $("avatarSettingsNote").textContent = user.isGuest
+    ? "Sign in to customize your profile picture."
+    : "PNG, JPEG, or WebP; up to 1.5 MB.";
+  $("settingsDeleteAccount").textContent = user.isGuest ? "Delete guest data" : "Delete account";
+  $("accountDeletionDescription").textContent = user.isGuest
+    ? "Permanently delete this guest profile and its saved progress from this browser. This cannot be undone."
+    : "Permanently delete your account, profile, and match history. This cannot be undone.";
+  $("settingsDeleteAccount").disabled = false;
+
+  if (authEnabled) {
+    $("googleLinkSettings").hidden = false;
+    const canLinkGoogle = neonSessionActive && !user.isGuest;
+    $("googleLinkSignInNote").hidden = canLinkGoogle;
+    $("googleLinkSignInLink").hidden = canLinkGoogle;
+    $("connectGoogleSettings").hidden = true;
+    $("googleLinkedStatus").hidden = true;
+    $("googleLinkMessage").textContent = "";
+    $("googleLinkMessage").classList.remove("success");
+    if (canLinkGoogle) {
+      try {
+        const { data, error } = await authClient.listAccounts();
+        if (error) throw new Error(error.message || "Could not check connected accounts.");
+        if (!Array.isArray(data)) throw new Error("Could not check connected accounts.");
+        const googleLinked = hasLinkedGoogleAccount(data);
+        $("connectGoogleSettings").hidden = googleLinked;
+        $("googleLinkedStatus").hidden = !googleLinked;
+      } catch (error) {
+        $("googleLinkMessage").textContent = error.message || "Could not check connected accounts.";
+      }
+    }
+  }
+}
+
+async function deleteSettingsAccount() {
+  const user = settingsUser;
+  if (!user) {
+    $("accountDeletionMessage").textContent = "Could not load your player profile.";
+    return;
+  }
+  const deletingGuest = Boolean(user.isGuest);
+  const confirmation = deletingGuest
+    ? "Permanently delete this guest profile and its saved progress from this browser? This cannot be undone."
+    : "Permanently delete your account, profile, and match history? This cannot be undone.";
+  if (!window.confirm(confirmation)) return;
+
+  const button = $("settingsDeleteAccount");
+  button.disabled = true;
+  $("accountDeletionMessage").textContent = "";
+  try {
+    if (authEnabled && !deletingGuest) {
+      if (!neonSessionActive) throw new Error("Please sign in again before deleting your account.");
+      await apiRequest("/api/account/deletion/execute", {
+        method: "POST",
+        body: "{}",
+      });
+      location.assign("/?accountDeleted=account");
+      return;
+    }
+
+    await apiRequest("/api/account", { method: "DELETE", body: "{}" });
+    location.assign("/?accountDeleted=guest");
+  } catch (error) {
+    $("accountDeletionMessage").textContent = error.message || "Could not delete this account.";
+    $("accountDeletionMessage").classList.remove("success");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function readPhysicsNotation() {
+  try {
+    const stored = localStorage.getItem(PHYSICS_NOTATION_KEY);
+    return stored === ALTERNATE_PHYSICS_NOTATION ? stored : STANDARD_PHYSICS_NOTATION;
+  } catch {
+    $("notationSettingsMessage").textContent = "Could not read the saved notation preference; standard notation is selected.";
+    return STANDARD_PHYSICS_NOTATION;
+  }
+}
+
+async function saveProfileUsername(event) {
+  event.preventDefault();
+  const button = $("saveSettingsUsername");
+  button.disabled = true;
+  showProfileMessage("");
+  try {
+    const { user } = await apiRequest("/api/profile/username", {
+      method: "PUT",
+      body: JSON.stringify({ username: $("settingsUsername").value.trim() }),
+    });
+    $("settingsUsername").value = user.username;
+    showSettingsAvatar(user);
+    showProfileMessage("Username saved.", true);
+  } catch (error) {
+    showProfileMessage(error.message || "Could not save your username.");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function readAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        reject(new Error("Could not read the selected picture."));
+        return;
+      }
+      resolve(reader.result);
+    };
+    reader.onerror = () => reject(new Error("Could not read the selected picture."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function saveProfileAvatar(file) {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+    showProfileMessage("Choose a PNG, JPEG, or WebP picture.");
+    return;
+  }
+  if (file.size > 1.5 * 1024 * 1024) {
+    showProfileMessage("Choose a picture smaller than 1.5 MB.");
+    return;
+  }
+  const button = $("chooseSettingsAvatar");
+  button.disabled = true;
+  showProfileMessage("");
+  try {
+    const avatar = await readAvatarFile(file);
+    const { user } = await apiRequest("/api/profile/avatar", {
+      method: "PUT",
+      body: JSON.stringify({ avatar }),
+    });
+    showSettingsAvatar(user);
+    showProfileMessage("Profile picture saved.", true);
+  } catch (error) {
+    showProfileMessage(error.message || "Could not save your profile picture.");
+  } finally {
+    button.disabled = false;
+    $("settingsAvatarFile").value = "";
+  }
+}
+
+async function connectGoogleAccount() {
+  const button = $("connectGoogleSettings");
+  button.disabled = true;
+  $("googleLinkMessage").textContent = "";
+  try {
+    if (!authClient || !neonSessionActive || typeof authClient.linkSocial !== "function") {
+      throw new Error("Sign in to your existing account before connecting Google.");
+    }
+    const result = await authClient.linkSocial({
+      provider: "google",
+      callbackURL: `${location.origin}/settings?googleLink=connected`,
+      errorCallbackURL: `${location.origin}/settings?googleLink=failed`,
+      disableRedirect: true,
+    });
+    if (result?.error) throw new Error(result.error.message || "Could not connect Google.");
+    if (!result?.data?.url) throw new Error("Google did not return a connection URL. Please try again.");
+    location.assign(result.data.url);
+  } catch (error) {
+    $("googleLinkMessage").textContent = error.message || "Could not connect Google.";
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -134,6 +359,29 @@ $("tickVolume").addEventListener("input", event => {
   applyAudioVolumes();
 });
 
+$("profileSettingsForm").addEventListener("submit", saveProfileUsername);
+$("chooseSettingsAvatar").addEventListener("click", () => $("settingsAvatarFile").click());
+$("settingsAvatarFile").addEventListener("change", event => {
+  const input = event.currentTarget;
+  const file = input.files?.[0];
+  if (file) void saveProfileAvatar(file).finally(() => { input.value = ""; });
+});
+$("connectGoogleSettings").addEventListener("click", connectGoogleAccount);
+$("settingsDeleteAccount").addEventListener("click", deleteSettingsAccount);
+
+$("physicsNotation").value = readPhysicsNotation();
+$("physicsNotation").addEventListener("change", event => {
+  const notation = event.currentTarget.value === ALTERNATE_PHYSICS_NOTATION
+    ? ALTERNATE_PHYSICS_NOTATION
+    : STANDARD_PHYSICS_NOTATION;
+  try {
+    localStorage.setItem(PHYSICS_NOTATION_KEY, notation);
+    $("notationSettingsMessage").textContent = "Notation preference saved.";
+  } catch {
+    $("notationSettingsMessage").textContent = "Could not save your notation preference in this browser.";
+  }
+});
+
 $("previewTick").addEventListener("click", async () => {
   if (!await preparePreview()) return;
   const now = audioContext.currentTime;
@@ -165,10 +413,34 @@ window.addEventListener("storage", event => {
   if (event.key === null || event.key === PREFERENCES.ticks) {
     tickVolume = readVolumePreference(PREFERENCES.ticks, DEFAULTS.ticks);
   }
+  if (event.key === null || event.key === PHYSICS_NOTATION_KEY) {
+    $("physicsNotation").value = readPhysicsNotation();
+  }
   if (event.key === null || Object.values(PREFERENCES).includes(event.key)) {
     updateControls();
     applyAudioVolumes();
   }
 });
 
+async function initializeSettings() {
+  const params = new URLSearchParams(location.search);
+  const linkStatus = params.get("googleLink");
+  const linkError = params.get("error");
+  if (linkStatus || linkError) {
+    params.delete("googleLink");
+    params.delete("error");
+    const query = params.toString();
+    history.replaceState(null, "", `${location.pathname}${query ? `?${query}` : ""}${location.hash}`);
+  }
+  try {
+    await loadProfileSettings();
+  } catch (error) {
+    showProfileMessage(error.message || "Could not load your player profile.");
+  }
+  if (linkStatus === "failed" || linkError) {
+    $("googleLinkMessage").textContent = "Google could not be connected. Sign in with your existing account and try again.";
+  }
+}
+
 updateControls();
+void initializeSettings();

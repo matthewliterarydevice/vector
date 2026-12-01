@@ -20,9 +20,34 @@ import {
 import {
   getQuestionTickIntervalMs,
 } from "../question-tick-schedule.js";
+import { defaultAuthProfileUsernames } from "./auth-profile-username.mjs";
+import {
+  formatPhysicsNotation,
+  PHYSICS_NOTATION_KEY,
+  STANDARD_PHYSICS_NOTATION,
+} from "./physics-notation.mjs";
 
 const $ = id => document.getElementById(id);
 const SVG_NS = "http://www.w3.org/2000/svg";
+function readPhysicsNotation() {
+  try {
+    return localStorage.getItem(PHYSICS_NOTATION_KEY) === "alternate" ? "alternate" : STANDARD_PHYSICS_NOTATION;
+  } catch (error) {
+    console.warn("Could not read the saved physics notation preference; standard notation is in use.", error);
+    return STANDARD_PHYSICS_NOTATION;
+  }
+}
+let physicsNotation = readPhysicsNotation();
+window.addEventListener("storage", event => {
+  if (event.key === null || event.key === PHYSICS_NOTATION_KEY) {
+    physicsNotation = readPhysicsNotation();
+    updateCurrentQuestionNotation();
+  }
+});
+window.addEventListener("pageshow", () => {
+  physicsNotation = readPhysicsNotation();
+  updateCurrentQuestionNotation();
+});
 
 function svgNode(name, attributes = {}, text) {
   const node = document.createElementNS(SVG_NS, name);
@@ -344,10 +369,10 @@ function renderQuestionDiagram(container, diagram) {
     class: "question-diagram-svg",
     viewBox: "0 0 360 186",
     role: "img",
-    "aria-label": diagram.description,
+    "aria-label": formatPhysicsNotation(diagram.description, physicsNotation),
   });
   svg.appendChild(svgNode("title", {}, titles[diagram.type]));
-  svg.appendChild(svgNode("desc", {}, diagram.description));
+  svg.appendChild(svgNode("desc", {}, formatPhysicsNotation(diagram.description, physicsNotation)));
 
   if (diagram.type === "velocity-time") renderVelocityTimeDiagram(svg, diagram);
   else if (diagram.type === "horizontal-projectile") renderProjectileDiagram(svg, diagram);
@@ -360,6 +385,9 @@ function renderQuestionDiagram(container, diagram) {
   else if (diagram.type === "oscillation") renderOscillationDiagram(svg, diagram);
   else renderFluidDepthDiagram(svg, diagram);
 
+  svg.querySelectorAll("text").forEach(node => {
+    node.textContent = formatPhysicsNotation(node.textContent, physicsNotation);
+  });
   container.replaceChildren(svg);
   container.hidden = false;
 }
@@ -1324,6 +1352,8 @@ function showAccount(user) {
   $("laughButton").textContent = getEmoteConfig(user?.equippedCosmetics?.emote).buttonLabel;
   $("signedOutView").hidden = signedIn;
   $("signedInView").hidden = !signedIn;
+  $("accountSettingsLink").hidden = !signedIn;
+  $("footerSettingsLink").hidden = !signedIn;
   $("guestAuthNotice").hidden = true;
   if (signedIn) {
     $("profileName").textContent = user.username;
@@ -1347,10 +1377,7 @@ function showAccount(user) {
     $("rankedRecord").textContent = `${user.stats.rankedWins} wins \u00b7 ${user.stats.rankedLosses} losses`;
     $("guestNote").hidden = !user.isGuest;
     $("guestLinkAccount").hidden = !user.isGuest;
-    $("editAvatar").hidden = Boolean(user.isGuest);
     $("rankedSummary").hidden = Boolean(user.isGuest);
-    $("deleteAccount").hidden = false;
-    $("deleteAccount").textContent = user.isGuest ? "Delete guest data" : "Delete account";
     $("logout").hidden = Boolean(user.isGuest);
     for (const imgId of ["avatarImage", "profileAvatar"]) {
       const img = $(imgId);
@@ -1385,15 +1412,23 @@ async function refreshAccount() {
         showAccount((await api("/api/me")).user);
       } catch (profileError) {
         if (profileError.status !== 404) throw profileError;
-        const username = String(data.user.name || "").trim();
         try {
-          if (!/^[A-Za-z0-9_-]{3,16}$/.test(username)) {
-            throw new Error("Choose a player username to finish setting up your profile.");
+          let profile;
+          let claimError;
+          for (const username of defaultAuthProfileUsernames(data.user)) {
+            try {
+              profile = await api("/api/profile/claim", {
+                method: "POST",
+                body: JSON.stringify({ username }),
+              });
+              break;
+            } catch (error) {
+              if (error.status !== 409) throw error;
+              claimError = error;
+            }
           }
-          showAccount((await api("/api/profile/claim", {
-            method: "POST",
-            body: JSON.stringify({ username }),
-          })).user);
+          if (!profile) throw claimError || new Error("Could not create your player profile.");
+          showAccount(profile.user);
           profileSetupRequired = false;
         } catch (claimError) {
           if (claimError.status !== 403 && claimError.status !== 409 && !/Choose a player username/.test(claimError.message)) {
@@ -1402,6 +1437,7 @@ async function refreshAccount() {
           profileSetupRequired = true;
           showAccount(null);
           setAuthMode("register");
+          $("username").value = defaultAuthProfileUsernames(data.user)[0];
           $("authMsg").textContent = claimError.message;
         }
       }
@@ -1707,7 +1743,7 @@ function renderQuestionReview(panel = $("reviewPanel")) {
 
     const prompt = document.createElement("p");
     prompt.className = "review-question";
-    prompt.textContent = question.prompt;
+    prompt.textContent = formatPhysicsNotation(question.prompt, physicsNotation);
     item.appendChild(prompt);
     if (question.diagram) {
       const diagramButton = document.createElement("button");
@@ -1729,7 +1765,7 @@ function renderQuestionReview(panel = $("reviewPanel")) {
       choices.className = "review-choices";
       question.choices.forEach((choice, choiceIndex) => {
         const option = document.createElement("li");
-        option.textContent = choice;
+        option.textContent = formatPhysicsNotation(choice, physicsNotation);
         if (choiceIndex === question.correctAnswer) option.className = "correct";
         choices.appendChild(option);
       });
@@ -1737,7 +1773,7 @@ function renderQuestionReview(panel = $("reviewPanel")) {
     }
 
     const formatAnswer = value => {
-      if (question.t === "m") return question.choices[value] ?? "Answer unavailable";
+      if (question.t === "m") return formatPhysicsNotation(question.choices[value] ?? "Answer unavailable", physicsNotation);
       return `${value}${question.unit ? ` ${question.unit}` : ""}`;
     };
     const splitBar = createReviewSplitBar(question, {
@@ -1770,12 +1806,12 @@ function renderQuestionReview(panel = $("reviewPanel")) {
       summary.textContent = "View step-by-step process";
       const formula = document.createElement("code");
       formula.className = "review-process-formula";
-      formula.textContent = process.formula;
+      formula.textContent = formatPhysicsNotation(process.formula, physicsNotation);
       const steps = document.createElement("ol");
       steps.className = "review-process-steps";
       for (const step of process.steps) {
         const item = document.createElement("li");
-        item.textContent = step;
+        item.textContent = formatPhysicsNotation(step, physicsNotation);
         steps.appendChild(item);
       }
       details.append(summary, formula, steps);
@@ -2090,6 +2126,8 @@ function handle(m) {
         t: m.t,
         choices: Array.isArray(m.choices) ? m.choices.slice() : [],
         diagram: m.diagram,
+        topic: m.topic,
+        unitKey: m.unitKey,
         unit: m.unit || "",
         playerAnswer: null,
         correctAnswer: null,
@@ -2099,7 +2137,7 @@ function handle(m) {
       const questionType = m.t === "m" ? "MC" : "FRQ";
       $("qt").textContent = [m.subject, questionType, m.difficulty].filter(Boolean).join(" - ");
       renderFormulaPopup(m.topic, m.unitKey);
-      $("q").textContent = m.text;
+      $("q").textContent = formatPhysicsNotation(m.text, physicsNotation);
       closeDiagramPopup();
       $("diagramToggle").hidden = !m.diagram;
       renderQuestionDiagram($("questionDiagramInline"), m.diagram);
@@ -2109,7 +2147,7 @@ function handle(m) {
       $("fv").classList.remove("ok", "no");
       if (m.t === "m") m.choices.forEach((t, i) => {
         const b = document.createElement("button");
-        b.className = "ch"; b.textContent = t; b.onclick = () => answer(i); box.appendChild(b);
+        b.className = "ch"; b.textContent = formatPhysicsNotation(t, physicsNotation); b.onclick = () => answer(i); box.appendChild(b);
       });
       else { $("fv").value = ""; $("fv").disabled = false; $("fsub").disabled = false; $("fu").textContent = m.unit; $("fv").focus(); }
       clearInterval(timer);
@@ -2431,15 +2469,27 @@ $("practiceBtn").onclick = () => {
 function renderFormulaPopup(topic, unitKey) {
   const sheet = getFormulasForQuestion(topic, unitKey);
   $("formulaTitle").textContent = sheet.label;
-  $("formulaConstants").textContent = sheet.constants || "";
+  $("formulaConstants").textContent = formatPhysicsNotation(sheet.constants || "", physicsNotation);
   $("formulaConstants").hidden = !sheet.constants;
   const list = $("formulaList");
   list.replaceChildren();
   for (const formula of sheet.formulas) {
     const code = document.createElement("code");
-    code.textContent = formula;
+    code.textContent = formatPhysicsNotation(formula, physicsNotation);
     list.append(code);
   }
+}
+
+function updateCurrentQuestionNotation() {
+  if (!currentReviewQuestion) return;
+  $("q").textContent = formatPhysicsNotation(currentReviewQuestion.prompt, physicsNotation);
+  [...$("chs").querySelectorAll(".ch")].forEach((button, index) => {
+    button.textContent = formatPhysicsNotation(currentReviewQuestion.choices[index], physicsNotation);
+  });
+  renderQuestionDiagram($("questionDiagramInline"), currentReviewQuestion.diagram);
+  renderQuestionDiagram($("diagramContent"), currentReviewQuestion.diagram);
+  renderFormulaPopup(currentReviewQuestion.topic, currentReviewQuestion.unitKey);
+  if (!$("reviewPanel").hidden) renderQuestionReview();
 }
 
 function positionPopupDefault(popup, alignRight = true) {
@@ -2826,59 +2876,6 @@ $("logout").onclick = async () => {
     await reconnectAfterAuth();
   } catch (error) { $("authMsg").textContent = error.message; }
 };
-$("deleteAccount").onclick = async () => {
-  const deletingGuest = Boolean(account?.isGuest);
-  if (!window.confirm(deletingGuest
-    ? "Permanently delete this guest profile and its saved progress from this browser? This cannot be undone."
-    : "Permanently delete your account, profile, and match history? This cannot be undone.")) return;
-  const button = $("deleteAccount");
-  button.disabled = true;
-  $("accountActionMsg").textContent = "";
-  $("accountActionMsg").classList.remove("success");
-  try {
-    if (authEnabled && !deletingGuest) {
-      if (!await getAuthToken()) throw new Error("Please sign in again before deleting your account.");
-      const { token: deletionToken } = await api("/api/account/deletion", {
-        method: "POST",
-        body: "{}",
-      });
-      const callbackURL = new URL("/", location.origin);
-      callbackURL.searchParams.set("accountDeletion", deletionToken);
-      const { data, error } = await authClient.deleteUser({ callbackURL: callbackURL.toString() });
-      if (error) throw new Error(error.message || "Could not delete the Neon Auth account.");
-      if (data?.message === "Verification email sent") {
-        $("accountActionMsg").textContent = "Check your email to confirm deletion. Your profile and history will be removed afterward.";
-        $("accountActionMsg").classList.add("success");
-        return;
-      }
-      if (!data?.success || data.message !== "User deleted") {
-        throw new Error("Neon Auth did not confirm account deletion.");
-      }
-
-      history.replaceState(null, "", callbackURL.toString());
-      await completeAccountDeletion(deletionToken);
-    } else {
-      await api("/api/account", { method: "DELETE", body: "{}" });
-    }
-
-    authSessionActive = false;
-    profileSetupRequired = false;
-    setAuthMode("login");
-    showAccount(null);
-    if (ws) ws.close();
-    await reconnectAfterAuth();
-    $("accountDropdown").hidden = false;
-    $("accountBtn").setAttribute("aria-expanded", "true");
-    $("accountActionMsg").textContent = deletingGuest
-      ? "Your guest profile and saved progress were deleted."
-      : "Your account, profile, and match history were deleted.";
-    $("accountActionMsg").classList.add("success");
-  } catch (error) {
-    $("accountActionMsg").textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-};
 $("reportForm").addEventListener("submit", submitPlayerReport);
 $("cancelReport").onclick = () => $("reportDialog").close();
 $("reportDialog").addEventListener("close", () => { reportTargetUsername = null; });
@@ -2913,59 +2910,6 @@ document.addEventListener("click", event => {
     $("accountBtn").setAttribute("aria-expanded", "false");
   }
 });
-$("editAvatar").onclick = () => $("avatarFile").click();
-$("editUsername").onclick = () => {
-  $("usernameEditInput").value = account.username;
-  $("usernameEditMessage").textContent = "";
-  $("editUsername").hidden = true;
-  $("usernameEditor").hidden = false;
-  $("usernameEditInput").focus();
-};
-$("cancelUsername").onclick = () => {
-  $("usernameEditor").hidden = true;
-  $("editUsername").hidden = false;
-};
-$("saveUsername").onclick = async () => {
-  const button = $("saveUsername");
-  button.disabled = true;
-  $("usernameEditMessage").textContent = "";
-  try {
-    const result = await api("/api/profile/username", {
-      method: "PUT",
-      body: JSON.stringify({ username: $("usernameEditInput").value.trim() }),
-    });
-    showAccount(result.user);
-    $("usernameEditor").hidden = true;
-    $("editUsername").hidden = false;
-  } catch (error) {
-    $("usernameEditMessage").textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-};
-$("usernameEditInput").onkeydown = event => {
-  if (event.key === "Enter") $("saveUsername").click();
-};
-$("avatarFile").onchange = () => {
-  const file = $("avatarFile").files[0];
-  if (!file) return;
-  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-    alert("Choose a PNG, JPEG, or WebP image.");
-    return;
-  }
-  if (file.size > 1.5 * 1024 * 1024) {
-    alert("Choose an image smaller than 1.5 MB.");
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = async () => {
-    try {
-      showAccount((await api("/api/profile/avatar", { method: "PUT", body: JSON.stringify({ avatar: reader.result }) })).user);
-    } catch (error) { alert(error.message); }
-  };
-  reader.readAsDataURL(file);
-};
-
 async function loadChallengeRunBanner() {
   if (!pendingChallengeRunId) return;
   try {
@@ -3010,7 +2954,16 @@ async function initialize() {
     }
     setAuthMode(authMode);
     updateSoundToggle();
-    const deletionToken = new URLSearchParams(location.search).get("accountDeletion");
+    const query = new URLSearchParams(location.search);
+    const authRedirectError = query.get("error");
+    const accountDeleted = query.get("accountDeleted");
+    if (authRedirectError) query.delete("error");
+    if (accountDeleted) query.delete("accountDeleted");
+    if (authRedirectError || accountDeleted) {
+      const queryString = query.toString();
+      history.replaceState(null, "", `${location.pathname}${queryString ? `?${queryString}` : ""}${location.hash}`);
+    }
+    const deletionToken = query.get("accountDeletion");
     let deletionMessage = "";
     if (deletionToken) {
       try {
@@ -3020,13 +2973,26 @@ async function initialize() {
       } catch (error) {
         deletionMessage = error.message;
       }
+    } else if (accountDeleted === "guest") {
+      deletionMessage = "Your guest profile and saved progress were deleted.";
+    } else if (accountDeleted === "account") {
+      deletionMessage = "Your account, profile, and match history were deleted.";
     }
     await Promise.all([refreshAccount(), loadChallengeRunBanner()]);
+    if (authRedirectError) {
+      $("accountDropdown").hidden = false;
+      $("accountBtn").setAttribute("aria-expanded", "true");
+      $("accountActionMsg").textContent = authRedirectError === "account_not_linked"
+        ? "Link account in settings first."
+        : "Google sign-in did not finish. Neon creates an account when no user matches; for an existing account, sign in with its current method and connect Google in Settings.";
+      $("accountActionMsg").classList.remove("success");
+    }
     if (deletionMessage) {
       $("accountDropdown").hidden = false;
       $("accountBtn").setAttribute("aria-expanded", "true");
-      $("authMsg").textContent = deletionMessage;
-      $("authMsg").classList.toggle("success", deletionMessage.startsWith("Your account,"));
+      const message = account ? $("accountActionMsg") : $("authMsg");
+      message.textContent = deletionMessage;
+      message.classList.toggle("success", deletionMessage.startsWith("Your account,") || deletionMessage.startsWith("Your guest profile"));
     }
     await connect();
   } catch (error) {

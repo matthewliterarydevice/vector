@@ -25,8 +25,50 @@
   <section class="card settings-card" aria-labelledby="settingsTitle">
     <div class="history-heading">
       <h1 id="settingsTitle">Settings</h1>
-      <span>Saved in this browser</span>
+      <span>Audio and notation saved in this browser</span>
     </div>
+    <section class="settings-section" aria-labelledby="profileSettingsTitle">
+      <h2 id="profileSettingsTitle">Player profile</h2>
+      <p>Update your player name and profile picture.</p>
+      <div class="settings-profile-row">
+        <div class="profile-avatar settings-profile-avatar" aria-hidden="true">
+          <img id="settingsAvatarImage" alt="" hidden>
+          <span id="settingsAvatarFallback">?</span>
+        </div>
+        <div class="settings-profile-upload">
+          <strong>Profile picture</strong>
+          <p id="avatarSettingsNote">PNG, JPEG, or WebP; up to 1.5 MB.</p>
+          <input id="settingsAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <button id="chooseSettingsAvatar" class="btn ghost" type="button">Choose picture</button>
+        </div>
+      </div>
+      <form id="profileSettingsForm" class="settings-profile-form">
+        <label for="settingsUsername">Username</label>
+        <input id="settingsUsername" maxlength="16" minlength="3" pattern="[A-Za-z0-9_-]{3,16}" autocomplete="username" required>
+        <button id="saveSettingsUsername" class="btn" type="submit">Save username</button>
+      </form>
+      <p id="profileSettingsMessage" class="audio-preview-message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="settings-section" id="googleLinkSettings" aria-labelledby="googleLinkSettingsTitle" hidden>
+      <h2 id="googleLinkSettingsTitle">Connected accounts</h2>
+      <p>Neon creates an account when no user matches the Google email. It only auto-links an existing account when its trusted-provider and email-verification checks pass. If linking is declined, sign in with your existing account method, then connect Google here.</p>
+      <p id="googleLinkSignInNote" hidden>Sign in to your existing account from the main page before connecting Google.</p>
+      <a id="googleLinkSignInLink" class="btn ghost" href="/" hidden>Go to sign in</a>
+      <button id="connectGoogleSettings" class="btn ghost" type="button">Connect Google</button>
+      <p id="googleLinkedStatus" class="audio-preview-message success" role="status" aria-live="polite" hidden>Google is connected to this account.</p>
+      <p id="googleLinkMessage" class="audio-preview-message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="settings-section" aria-labelledby="notationSettingsTitle">
+      <h2 id="notationSettingsTitle">Physics notation</h2>
+      <p>Choose how symbols appear in questions, formula sheets, and answer reviews. This preference is saved in this browser.</p>
+      <label for="physicsNotation">Notation style</label>
+      <select id="physicsNotation">
+        <option value="standard">Standard (v₀, Δx)</option>
+        <option value="alternate">Alternate (vᵢ, d)</option>
+      </select>
+      <p class="settings-notation-example">Alternate notation changes initial velocity from <code>v₀</code> to <code>vᵢ</code> (including x/y components), and horizontal displacement from <code>Δx</code> to <code>d</code>.</p>
+      <p id="notationSettingsMessage" class="audio-preview-message" role="status" aria-live="polite"></p>
+    </section>
     <section class="settings-section" aria-labelledby="audioSettingsTitle">
       <div class="settings-audio-heading">
         <h2 id="audioSettingsTitle">Audio</h2>
@@ -54,6 +96,12 @@
         </div>
       </div>
       <p id="audioPreviewMessage" class="audio-preview-message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="settings-section settings-danger-zone" aria-labelledby="accountDeletionTitle">
+      <h2 id="accountDeletionTitle">Account deletion</h2>
+      <p id="accountDeletionDescription">Permanently delete your account, profile, and match history. This cannot be undone.</p>
+      <button id="settingsDeleteAccount" class="btn ghost settings-delete-account" type="button" disabled>Delete account</button>
+      <p id="accountDeletionMessage" class="audio-preview-message" role="status" aria-live="polite"></p>
     </section>
   </section>
 </main>

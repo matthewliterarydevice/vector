@@ -15,7 +15,8 @@ Matches use five shared questions (three multiple-choice and two free-response):
 
 Each quiz also selects three subtopics from its subject and draws questions across
 those focus areas. The selected topics are shown before the match starts.
-Audio preferences are available at `/settings`; mute and volume choices are saved in the current browser.
+Player profile, audio, and physics-notation settings are available at `/settings`.
+Audio and notation preferences are saved in the current browser.
 
 ## Neon and Render
 
@@ -24,8 +25,11 @@ The Neon project is linked to the `production` branch. `neon.ts` enables Neon Au
 - `DATABASE_URL` — pooled Neon Postgres connection string
 - `NEON_AUTH_BASE_URL` — Neon Auth base URL
 - `NEON_AUTH_JWKS_URL` — Neon Auth JWKS URL
+- `NEON_API_KEY` — server-only Neon API key used to delete Managed Auth users
+- `NEON_PROJECT_ID` and `NEON_BRANCH_ID` — Neon project and production branch IDs for account deletion
 
 Keep `.env.local` private. The app loads it automatically for local development. Render's start command is `npm start`; use Node.js 20.19 or later. Neon Auth's trusted origins must include the deployed website origin.
+Keep `NEON_API_KEY` private and configure it only in the server environment, never in browser code.
 
 Set `ADMIN_EMAILS` to a comma-separated list of registered account emails to grant leaderboard moderation access (for example, `ADMIN_EMAILS=admin1@example.com,admin2@example.com`). Locally, put it in `vector/.env.local`; on Render, add it under the service's **Environment** settings, then restart the service. Admins can ban ranked players from the leaderboard; bans persist until an admin unbans them, disconnect active sessions, and block gameplay connections. They can also add or remove Rubies from ranked players there.
 
@@ -37,13 +41,13 @@ The app also limits block changes (30 per account per minute), match chat (8 mes
 
 `/privacy` describes the profile, gameplay, guest-cookie, report, and deletion data currently handled by the app. Set `SUPPORT_EMAIL` in the Render service environment (and local `.env.local` when testing) before publishing so the page provides a real privacy contact.
 
-Google sign-in uses the existing Neon Auth client. Google is available with Neon’s shared credentials for development; for production, configure an OAuth client that you own in Neon Auth. Register `{NEON_AUTH_BASE_URL}/callback/google` as the authorized redirect URI in Google, and add each app origin that is used as the sign-in `callbackURL` to Neon Auth’s trusted domains. Do not put the Google client secret in the repository or browser code. Each Neon branch has its own Auth URL and may need its own OAuth setup.
+Google sign-in uses the existing Neon Auth client. Google is available with Neon’s shared credentials for development; for production, configure an OAuth client that you own in Neon Auth. Register `{NEON_AUTH_BASE_URL}/callback/google` as the authorized redirect URI in Google, and add each app origin that is used as the sign-in `callbackURL` to Neon Auth’s trusted domains. Neon creates a user when no account matches the Google email. It only auto-links an existing account when its trusted-provider and email-verification checks pass; if linking is declined, sign in with the existing method and connect Google from `/settings`. Do not expose an unauthenticated email lookup or put the Google client secret in the repository or browser code. Each Neon branch has its own Auth URL and may need its own OAuth setup.
 
 Players can start as guests without signing in. Guest progress and match history are linked to a random, HttpOnly browser cookie; guests can play casual matches and bots but cannot queue Ranked. Bot matches remain in match history and total game counts, but do not affect win/loss/draw records or Ranked ratings. Creating or signing into an account links the guest's casual stats and history to that account. Neon Auth accounts use email-based sign-in; legacy username/password sessions do not transfer, and signup does not ask for a legacy Vector password.
 
 The lobby lets players browse registered profiles and challenge replayable performances to casual ghost matches. Open `/leaderboard` for the top 50 ranked players by rating; guests and players without a completed Ranked match are excluded. Public profiles also offer **Play their ghost** when a replayable match is available. Ghosts replay saved answers and response pace; older answers without timing data use an approximate delay.
 
-Players can permanently delete their account from the account menu. This removes their profile and match history and anonymizes their opponent references in other players' histories. Guest profiles can also be deleted from the same menu. See `/privacy` for the deletion flow and data-retention details.
+Players can permanently delete their account or guest data from **Settings**. Account deletion removes the Neon Auth user, profile, and match history and anonymizes opponent references in other players' histories. See `/privacy` for the deletion flow and data-retention details.
 
 ## Optional legacy profile import
 

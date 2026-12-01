@@ -81,23 +81,14 @@
         <div id="signedInView" hidden>
           <div class="profile-head"><div class="profile-avatar"><img id="profileAvatar" alt=""><span id="profileFallback"></span></div><div><strong id="profileName"></strong><span class="profile-caption" id="profileCaption">Player profile</span></div></div>
           <div class="profile-badges profile-menu-badges" id="profileMenuBadges" hidden></div>
-          <button class="dropdown-item" id="editUsername" type="button">Change username</button>
-          <div id="usernameEditor" hidden>
-            <label for="usernameEditInput">New username</label>
-            <input id="usernameEditInput" maxlength="16" autocomplete="off" placeholder="3–16 characters">
-            <p class="msg" id="usernameEditMessage" role="status" aria-live="polite"></p>
-            <div class="row"><button class="btn" id="saveUsername" type="button">Save username</button><button class="btn ghost" id="cancelUsername" type="button">Cancel</button></div>
-          </div>
-          <input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
           <a class="dropdown-item" id="profileLink">View profile</a>
-          <button class="dropdown-item" id="editAvatar" type="button">Edit profile picture</button>
           <p class="guest-note" id="guestNote" hidden>Guest progress is saved in this browser. Sign in to link your match history and unlock Ranked.</p>
-          <button class="btn guest-link" id="guestLinkAccount" type="button" hidden>Sign in or create an account</button>
           <div class="stats"><div><b id="statGames">0</b><span>Games</span></div><div><b id="statWins">0</b><span>Wins</span></div><div><b id="statLosses">0</b><span>Losses</span></div><div><b id="statDraws">0</b><span>Draws</span></div></div>
           <div class="streak-banner" id="accountStreakBanner" hidden><span class="streak-flame" aria-hidden="true">🔥</span><strong id="statWinStreak">0</strong><span>win streak</span><small id="statBestStreak"></small></div>
           <div class="ranked-summary" id="rankedSummary"><span>Ranked rating</span><strong id="statRating">1000</strong><small id="rankedRecord">0 wins · 0 losses</small></div>
-          <button class="dropdown-item delete-account" id="deleteAccount" type="button">Delete account</button>
           <p class="msg" id="accountActionMsg" role="status" aria-live="polite"></p>
+          <a class="dropdown-item" id="accountSettingsLink" href="/settings" hidden>Settings</a>
+          <button class="btn guest-link" id="guestLinkAccount" type="button" hidden>Sign in or create an account</button>
           <button class="dropdown-item signout" id="logout" type="button">Sign out</button>
         </div>
       </div>
@@ -359,7 +350,7 @@
 </dialog>
 </main>
 <footer class="foot">
-  <div class="footer-meta"><span class="footer-status" id="conn" aria-live="polite">Connecting…</span><a class="footer-link" href="/settings">Settings</a><a class="footer-link" href="/shop">The Shop</a><a class="footer-link" href="/leaderboard">Ranked leaderboard</a><a class="footer-link" href="/privacy">Privacy &amp; deletion</a></div>
+  <div class="footer-meta"><span class="footer-status" id="conn" aria-live="polite">Connecting…</span><a class="footer-link" id="footerSettingsLink" href="/settings" hidden>Settings</a><a class="footer-link" href="/shop">The Shop</a><a class="footer-link" href="/leaderboard">Ranked leaderboard</a><a class="footer-link" href="/privacy">Privacy &amp; deletion</a></div>
   <details><summary>About study1v1</summary><p>AP Physics 1 head-to-head practice. Not affiliated with or endorsed by College Board.</p></details>
 </footer>
 

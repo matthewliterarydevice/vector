@@ -16,6 +16,7 @@ const {
   createPendingAccountDeletion,
   deleteAccountData,
 } = require("./account-deletion");
+const { deleteNeonAuthUser, NeonAuthApiError } = require("./neon-auth-api");
 const { renameAccountUsername } = require("./account-username");
 const { BOT_DIFFICULTIES, createPersonalizedBotDifficulty, getBotAnswerDelay } = require("./bot-timing");
 const { recordMatchStats } = require("./match-stats");
@@ -574,6 +575,32 @@ const server = http.createServer(async (req, res) => {
       });
       return json(res, 201, { token });
     })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
+  if (url.pathname === "/api/account/deletion/execute" && req.method === "POST" && neonAuthEnabled) {
+    (async () => {
+      const subject = await authSubjectFromToken(
+        String(req.headers.authorization || "").match(/^Bearer (.+)$/i)?.[1],
+      );
+      if (!subject) return json(res, 401, { error: "Sign in to delete your account." });
+      if (rejectRateLimited(req, res, rateLimiters.deletions, subject)) return;
+
+      await deleteNeonAuthUser(subject);
+      await updateAccounts(db => {
+        deleteAccountData(db, subject);
+        return subject;
+      });
+      for (const client of wss.clients) {
+        if (client.account?.id === subject) client.close(1000, "Account deleted");
+      }
+      return json(res, 200, { ok: true });
+    })().catch(error => {
+      if (error instanceof NeonAuthApiError) {
+        return json(res, error.statusCode, { error: error.message });
+      }
+      return accountRequestError(res, error);
+    });
     return;
   }
 
