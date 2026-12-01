@@ -543,6 +543,9 @@ input,select,.ch,.chips label,.lobby-tabs{border-radius:12px}
   align-items:center;
   gap:6px;
   min-width:0;
+  color:var(--mute);
+  font-size:14px;
+  font-weight:600;
 }
 .subject-choice-picker>summary .subject-picker-value{margin:0;color:var(--ink);font-size:14px;font-weight:600}
 .subject-choice-picker>summary .subject-picker-chevron{
