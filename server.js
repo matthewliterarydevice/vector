@@ -1471,7 +1471,17 @@ function makeFRQ(index, text, answer) {
 const mcVariants = {
   0: () => {
     const distance = randInt(200, 800), time = randInt(25, 90), speed = distance / time;
-    return makeMC(0, `A runner completes one full lap around a ${distance} m circular track in ${time} s. What is her average velocity for the lap?`, 0, [speed, -speed, speed * 2], "m/s");
+    return {
+      ...makeMC(0, `A runner completes one full lap around a ${distance} m circular track in ${time} s. What is her average velocity for the lap?`, 0, [speed, -speed, speed * 2], "m/s"),
+      diagram: {
+        type: "circular-motion",
+        variant: "flat-curve",
+        radiusLabel: `1 lap = ${distance} m`,
+        speedLabel: `t = ${time} s`,
+        centerLabel: "v_avg = ?",
+        description: `A runner completing one full ${distance} m circular lap in ${time} seconds, returning to the start.`,
+      },
+    };
   },
   1: () => createCollisionTimeVariant(randChoice, makeMC),
   2: () => createTopAccelerationVariant(randInt, randChoice, (_idx, text, ans, dist, unit) => makeMC(2, text, ans, dist, unit)),

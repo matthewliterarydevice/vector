@@ -130,7 +130,15 @@
         "Horizontal"
       ],
       "answer": 1,
-      "topic": "K-projectile"
+      "topic": "K-projectile",
+      "diagram": {
+        "type": "horizontal-projectile",
+        "launchSpeed": 10,
+        "launchAngle": 45,
+        "speedLabel": "v_0 at θ_1 vs θ_2",
+        "rangeLabel": "v_rel = ?",
+        "description": "Two projectiles launched simultaneously at different angles from level ground."
+      }
     },
     {
       "unit": "F",
@@ -143,7 +151,18 @@
         "zero"
       ],
       "answer": 2,
-      "topic": "F-forces"
+      "topic": "F-forces",
+      "diagram": {
+        "type": "connected-blocks",
+        "variant": "push",
+        "masses": [
+          "truck",
+          "car"
+        ],
+        "contactLabel": "F_on car vs F_on truck",
+        "surfaceNote": "Newton's third law pair",
+        "description": "Collision contact interaction between a heavy truck and a small car."
+      }
     },
     {
       "unit": "F",
@@ -156,7 +175,20 @@
         "less than the push"
       ],
       "answer": 1,
-      "topic": "F-friction-inclines"
+      "topic": "F-friction-inclines",
+      "diagram": {
+        "type": "force-diagram",
+        "surface": "floor",
+        "massLabel": "box",
+        "muLabel": "constant velocity (a = 0)",
+        "forces": [
+          { "label": "F_push", "x": 10, "y": 0, "role": "applied" },
+          { "label": "f_k = ?", "x": -10, "y": 0, "role": "friction" },
+          { "label": "F_N", "x": 0, "y": 10, "role": "normal" },
+          { "label": "mg", "x": 0, "y": -10, "role": "gravity" }
+        ],
+        "description": "Free-body diagram of a box sliding at constant velocity under a horizontal push and friction."
+      }
     },
     {
       "unit": "F",
@@ -208,7 +240,14 @@
         "the string tension is greater than the bob's weight"
       ],
       "answer": 2,
-      "topic": "E-energy"
+      "topic": "E-energy",
+      "diagram": {
+        "type": "pendulum",
+        "angleDegrees": 45,
+        "lengthLabel": "L",
+        "massLabel": "turning point (v = 0)",
+        "description": "Pendulum bob reaching its highest turning point on a light string."
+      }
     },
     {
       "unit": "E",
@@ -260,7 +299,18 @@
         "velocity of each object"
       ],
       "answer": 1,
-      "topic": "P-collisions"
+      "topic": "P-collisions",
+      "diagram": {
+        "type": "collision-track",
+        "m1": 1,
+        "m2": 1,
+        "m1Label": "m_1",
+        "m2Label": "m_2",
+        "speed": 5,
+        "outcome": "stick",
+        "afterNote": "perfectly inelastic (stick)",
+        "description": "Isolated collision between two objects that stick together afterward."
+      }
     },
     {
       "unit": "P",
@@ -299,7 +349,15 @@
         "both zero"
       ],
       "answer": 2,
-      "topic": "R-kinematics"
+      "topic": "R-kinematics",
+      "diagram": {
+        "type": "circular-motion",
+        "variant": "flat-curve",
+        "speedLabel": "v",
+        "inwardLabel": "a_c",
+        "radiusLabel": "R",
+        "description": "Object in uniform circular motion showing tangential velocity v and inward centripetal acceleration a_c."
+      }
     },
     {
       "unit": "R",
@@ -351,7 +409,15 @@
         "Sphere and cylinder tie, ahead of the hoop"
       ],
       "answer": 0,
-      "topic": "L-rolling"
+      "topic": "L-rolling",
+      "diagram": {
+        "type": "incline-plane",
+        "shape": "sphere",
+        "angleDegrees": 30,
+        "massLabel": "sphere / cyl / hoop",
+        "muLabel": "roll without slipping",
+        "description": "Solid sphere, solid cylinder, and thin hoop rolling down the same incline from rest."
+      }
     },
     {
       "unit": "L",
@@ -403,7 +469,15 @@
         "amplitude and g only"
       ],
       "answer": 1,
-      "topic": "O-pendulum"
+      "topic": "O-pendulum",
+      "diagram": {
+        "type": "pendulum",
+        "angleDegrees": 12,
+        "lengthLabel": "L",
+        "massLabel": "m",
+        "bottomLabel": "small angles: T = ?",
+        "description": "Simple pendulum of length L and bob mass m oscillating at small angles."
+      }
     },
     {
       "unit": "O",

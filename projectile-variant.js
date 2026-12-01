@@ -38,6 +38,15 @@ function createProjectileRangeVariant(source, randChoice, shuffle) {
     q: `Projectile A is launched at ${speedA} m/s at ${angleA}°, while Projectile B is launched at ${speedB} m/s at ${angleB}°. Both launch and land at the same height, and air resistance is negligible (g = 10 m/s²). Which statement about their ranges is correct?`,
     choices,
     answer: choices.indexOf(answer),
+    diagram: {
+      type: "horizontal-projectile",
+      launchSpeed: speedA,
+      launchAngle: angleA,
+      speedLabel: `A: ${speedA} m/s @ ${angleA}°`,
+      topLabel: `B: ${speedB} m/s @ ${angleB}°`,
+      rangeLabel: "compare ranges",
+      description: `Comparing projectile ranges for Projectile A (${speedA} m/s at ${angleA}°) and Projectile B (${speedB} m/s at ${angleB}°).`,
+    },
   };
 }
 

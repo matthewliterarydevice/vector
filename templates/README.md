@@ -55,7 +55,8 @@ with the question's parameters. Supported SVG diagram types in `public/question-
 `velocity-time`, `horizontal-projectile`, `vector-addition`, `velocity-change`,
 `force-diagram`, `energy-transfer`, `collision-track`, `torque-arm`, `oscillation`,
 `fluid-depth`, `incline-plane`, `pulley-system`, `connected-blocks`,
-`circular-motion`, `elevator`, `xy-graph`, `pendulum`, and `fluid-pipe`.
+`circular-motion`, `elevator`, `xy-graph`, `pendulum`, `fluid-pipe`,
+`linear-motion`, `rotational-system`, and `fluid-system`.
 Each diagram also needs a concise `description`. Use `null` for an unknown
 projectile height or range. Do not return raw SVG or HTML, and make sure
 labels do not reveal the requested answer.

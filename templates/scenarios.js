@@ -169,6 +169,7 @@ const EXPLICIT_REWORDINGS = {
   "W-pressure-from-force": text => text.replace(/is spread uniformly over an area of/, "presses evenly against a steel plate of area"),
   "static-mc-18": () => "Two carts collide and lock together on a low-friction track. If the system is isolated, which physical quantity remains conserved?",
   "static-mc-11": () => "A solid sphere, a solid cylinder, and a thin hoop—all with the same mass and radius—roll without slipping from rest down a wooden ramp. In what order do they reach the bottom?",
+  "L-rotational-ke-rolling-cylinder": text => text.replace("along a level floor", "across a horizontal lab track"),
   "static-mc-36": () => "For a hanging brass bob swinging on a string at small angles, the oscillation period depends on:",
   "static-mc-54": () => "When two colliding gliders stick together in an isolated system (a perfectly inelastic collision), which quantity is conserved?",
 };

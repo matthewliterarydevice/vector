@@ -23,6 +23,9 @@ export const SUPPORTED_DIAGRAM_TYPES = Object.freeze([
   "xy-graph",
   "pendulum",
   "fluid-pipe",
+  "linear-motion",
+  "rotational-system",
+  "fluid-system",
 ]);
 
 const DIAGRAM_TITLES = Object.freeze({
@@ -41,9 +44,12 @@ const DIAGRAM_TITLES = Object.freeze({
   "connected-blocks": "Connected blocks diagram",
   "circular-motion": "Circular motion diagram",
   elevator: "Elevator tension diagram",
-  "xy-graph": "Physics graph",
+  "xy-graph": "Graph diagram",
   pendulum: "Pendulum diagram",
   "fluid-pipe": "Fluid flow diagram",
+  "linear-motion": "Linear motion diagram",
+  "rotational-system": "Rotational system diagram",
+  "fluid-system": "Fluid system diagram",
 });
 
 let nextDiagramUid = 1;
@@ -887,8 +893,10 @@ function renderEnergyTransferDiagram(ctx, diagram) {
 function renderCollisionDiagram(ctx, diagram) {
   const m1 = positiveDiagramNumber(diagram.m1, "m1");
   const m2 = positiveDiagramNumber(diagram.m2, "m2");
-  const speed = positiveDiagramNumber(diagram.speed, "speed");
   const outcome = diagram.outcome || "stick";
+  const speed = outcome === "explosion"
+    ? diagramNumber(diagram.speed ?? 0, "speed")
+    : positiveDiagramNumber(diagram.speed, "speed");
 
   // Subtle vertical divider between Before & After
   ctx.svg.appendChild(svgNode(ctx.doc, "line", {
@@ -902,53 +910,78 @@ function renderCollisionDiagram(ctx, diagram) {
 
   const c1x = 32, c1w = 46, cH = 30;
   const c2x = 126, c2w = 46;
-  ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: c1x, y: trackY - cH - 5, width: c1w, height: cH, rx: 5, class: "question-diagram-cart" }));
-  drawWheels(ctx, c1x, c1w, trackY);
-  svgRichText(ctx, c1x + c1w / 2, trackY - 16, `${formatDiagramNumber(m1)} kg`, "question-diagram-block-label", "middle");
+  const m1Text = diagram.m1Label || `${formatDiagramNumber(m1)} kg`;
+  const m2Text = diagram.m2Label || `${formatDiagramNumber(m2)} kg`;
 
-  ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: c2x, y: trackY - cH - 5, width: c2w, height: cH, rx: 5, class: "question-diagram-cart" }));
-  drawWheels(ctx, c2x, c2w, trackY);
-  svgRichText(ctx, c2x + c2w / 2, trackY - 16, `${formatDiagramNumber(m2)} kg`, "question-diagram-block-label", "middle");
-
-  // Initial velocity arrows
-  drawArrow(ctx, c1x + 8, trackY - cH - 16, c1x + 48, trackY - cH - 16, "primary");
-  svgRichText(ctx, c1x + 28, trackY - cH - 27, `${formatDiagramNumber(speed)} m/s`, "question-diagram-value", "middle");
-
-  if (typeof diagram.v2 === "number" && diagram.v2 !== 0) {
-    const v2 = diagram.v2;
-    const sign = v2 > 0 ? 1 : -1;
-    drawArrow(ctx, c2x + c2w / 2 - sign * 18, trackY - cH - 16, c2x + c2w / 2 + sign * 18, trackY - cH - 16, "secondary");
-    svgRichText(ctx, c2x + c2w / 2, trackY - cH - 27, `${formatDiagramNumber(Math.abs(v2))} m/s`, "question-diagram-component-label", "middle");
+  if (outcome === "explosion") {
+    const bw = 72, bx = 67;
+    ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: bx, y: trackY - cH - 5, width: bw, height: cH, rx: 5, class: "question-diagram-cart" }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "line", { x1: bx + bw / 2, y1: trackY - cH - 5, x2: bx + bw / 2, y2: trackY - 5, class: "question-diagram-dimension" }));
+    drawWheels(ctx, bx, bw, trackY);
+    svgRichText(ctx, bx + bw / 2, trackY - 16, diagram.beforeLabel || `${formatDiagramNumber(m1 + m2)} kg`, "question-diagram-block-label", "middle");
+    svgRichText(ctx, bx + bw / 2, trackY - cH - 16, "at rest (v = 0)", "question-diagram-note", "middle");
   } else {
-    svgRichText(ctx, c2x + c2w / 2, trackY - cH - 14, "v = 0", "question-diagram-note", "middle");
+    ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: c1x, y: trackY - cH - 5, width: c1w, height: cH, rx: 5, class: "question-diagram-cart" }));
+    drawWheels(ctx, c1x, c1w, trackY);
+    svgRichText(ctx, c1x + c1w / 2, trackY - 16, m1Text, "question-diagram-block-label", "middle");
+
+    ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: c2x, y: trackY - cH - 5, width: c2w, height: cH, rx: 5, class: "question-diagram-cart" }));
+    drawWheels(ctx, c2x, c2w, trackY);
+    svgRichText(ctx, c2x + c2w / 2, trackY - 16, m2Text, "question-diagram-block-label", "middle");
+
+    drawArrow(ctx, c1x + 8, trackY - cH - 16, c1x + 48, trackY - cH - 16, "primary");
+    svgRichText(ctx, c1x + 28, trackY - cH - 27, `${formatDiagramNumber(speed)} m/s`, "question-diagram-value", "middle");
+
+    if (typeof diagram.v2 === "number" && diagram.v2 !== 0) {
+      const v2 = diagram.v2;
+      const sign = v2 > 0 ? 1 : -1;
+      drawArrow(ctx, c2x + c2w / 2 - sign * 18, trackY - cH - 16, c2x + c2w / 2 + sign * 18, trackY - cH - 16, "secondary");
+      svgRichText(ctx, c2x + c2w / 2, trackY - cH - 27, `${formatDiagramNumber(Math.abs(v2))} m/s`, "question-diagram-component-label", "middle");
+    } else {
+      svgRichText(ctx, c2x + c2w / 2, trackY - cH - 14, "v = 0", "question-diagram-note", "middle");
+    }
   }
 
   // --- AFTER PANEL (right: x 212..382) ---
   svgRichText(ctx, 297, 26, "AFTER", "question-diagram-kicker", "middle");
   drawSurface(ctx, 212, trackY, 382, trackY, "below", 8);
 
-  if (outcome === "stick") {
+  if (outcome === "stick" || (outcome === "opposite" && !diagram.separateAfter)) {
     const cw = 82, cx = 256;
     ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: cx, y: trackY - cH - 5, width: cw, height: cH, rx: 5, class: "question-diagram-cart" }));
     ctx.svg.appendChild(svgNode(ctx.doc, "line", { x1: cx + cw / 2, y1: trackY - cH - 5, x2: cx + cw / 2, y2: trackY - 5, class: "question-diagram-dimension" }));
     drawWheels(ctx, cx, cw, trackY);
-    svgRichText(ctx, cx + cw * 0.25, trackY - 16, `${formatDiagramNumber(m1)}`, "question-diagram-block-label", "middle");
-    svgRichText(ctx, cx + cw * 0.75, trackY - 16, `${formatDiagramNumber(m2)} kg`, "question-diagram-block-label", "middle");
+    svgRichText(ctx, cx + cw * 0.25, trackY - 16, m1Text.replace(" kg", ""), "question-diagram-block-label", "middle");
+    svgRichText(ctx, cx + cw * 0.75, trackY - 16, m2Text, "question-diagram-block-label", "middle");
 
     drawArrow(ctx, cx + 18, trackY - cH - 16, cx + cw - 8, trackY - cH - 16, "primary");
     svgRichText(ctx, cx + cw / 2, trackY - cH - 27, diagram.afterLabel || "v = ?", "question-diagram-value", "middle");
-    svgRichText(ctx, 297, 162, "carts stick together", "question-diagram-note", "middle");
+    svgRichText(ctx, 297, 162, diagram.afterNote || "carts stick together", "question-diagram-note", "middle");
+  } else if (outcome === "explosion") {
+    const a1x = 224, a2x = 324, w = 46;
+    ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: a1x, y: trackY - cH - 5, width: w, height: cH, rx: 5, class: "question-diagram-cart" }));
+    drawWheels(ctx, a1x, w, trackY);
+    svgRichText(ctx, a1x + w / 2, trackY - 16, m1Text, "question-diagram-block-label", "middle");
+
+    ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: a2x, y: trackY - cH - 5, width: w, height: cH, rx: 5, class: "question-diagram-cart" }));
+    drawWheels(ctx, a2x, w, trackY);
+    svgRichText(ctx, a2x + w / 2, trackY - 16, m2Text, "question-diagram-block-label", "middle");
+
+    drawArrow(ctx, a1x + w - 6, trackY - cH - 16, a1x - 4, trackY - cH - 16, "danger");
+    svgRichText(ctx, a1x + w / 2, trackY - cH - 27, diagram.afterLeftLabel || "v_1 = ?", "question-diagram-change-label", "middle");
+
+    drawArrow(ctx, a2x + 6, trackY - cH - 16, a2x + w + 4, trackY - cH - 16, "primary");
+    svgRichText(ctx, a2x + w / 2, trackY - cH - 27, diagram.afterRightLabel || "v_2 = ?", "question-diagram-value", "middle");
   } else {
     const a1x = 226, a2x = 318, w = 44;
     ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: a1x, y: trackY - cH - 5, width: w, height: cH, rx: 5, class: "question-diagram-cart" }));
     drawWheels(ctx, a1x, w, trackY);
-    svgRichText(ctx, a1x + w / 2, trackY - 16, `${formatDiagramNumber(m1)} kg`, "question-diagram-block-label", "middle");
+    svgRichText(ctx, a1x + w / 2, trackY - 16, m1Text, "question-diagram-block-label", "middle");
 
     ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: a2x, y: trackY - cH - 5, width: w, height: cH, rx: 5, class: "question-diagram-cart" }));
     drawWheels(ctx, a2x, w, trackY);
-    svgRichText(ctx, a2x + w / 2, trackY - 16, `${formatDiagramNumber(m2)} kg`, "question-diagram-block-label", "middle");
+    svgRichText(ctx, a2x + w / 2, trackY - 16, m2Text, "question-diagram-block-label", "middle");
 
-    // Left object arrow (rebound left by default if outcome === "rebound")
     if (outcome === "rebound") {
       drawArrow(ctx, a1x + w - 6, trackY - cH - 16, a1x + 4, trackY - cH - 16, "danger");
       svgRichText(ctx, a1x + w / 2, trackY - cH - 27, diagram.afterLeftLabel || "rebounds", "question-diagram-change-label", "middle");
@@ -1520,10 +1553,12 @@ function renderCircularMotionDiagram(ctx, diagram) {
   const ox = cx + r, oy = cy;
   ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: ox, cy: oy, r: 6.5, class: "question-diagram-block" }));
   drawArrow(ctx, ox, oy, ox, oy - 52, "primary");
-  drawArrow(ctx, ox - 8, oy, ox - 44, oy, "danger", { headLen: 7 });
+  if (diagram.inwardLabel) {
+    drawArrow(ctx, ox - 8, oy, ox - 44, oy, "danger", { headLen: 7 });
+    svgRichText(ctx, ox - 26, oy - 12, diagram.inwardLabel, "question-diagram-change-label", "middle");
+  }
 
   if (diagram.speedLabel) svgRichText(ctx, ox + 12, oy - 36, diagram.speedLabel, "question-diagram-value", "start");
-  if (diagram.inwardLabel) svgRichText(ctx, ox - 26, oy - 12, diagram.inwardLabel, "question-diagram-change-label", "middle");
   if (diagram.radiusLabel) svgRichText(ctx, cx + r / 2 - 4, cy + 16, diagram.radiusLabel, "question-diagram-component-label", "middle");
   if (diagram.centerLabel) svgRichText(ctx, cx - 16, cy + 4, diagram.centerLabel, "question-diagram-note", "end");
 }
@@ -1757,6 +1792,411 @@ function renderFluidPipeDiagram(ctx, diagram) {
   if (diagram.rightSubLabel) svgRichText(ctx, 288, 174, diagram.rightSubLabel, "question-diagram-component-label", "middle");
 }
 
+/* ============================================================================
+ * 19. linear-motion (Horizontal tracks, vertical free-fall/toss/bounce, wall rebound)
+ * ========================================================================== */
+function renderLinearMotionDiagram(ctx, diagram) {
+  const variant = diagram.variant || "horizontal";
+
+  if (variant === "wall-rebound") {
+    const surface = diagram.surface || "wall";
+    if (surface === "floor") {
+      const floorY = 148;
+      drawSurface(ctx, 62, floorY, 338, floorY, "below", 10);
+      ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: 148, cy: floorY - 12, r: 10, class: "question-diagram-block" }));
+      drawArrow(ctx, 148, 52, 148, floorY - 26, "primary");
+      if (diagram.inLabel) svgRichText(ctx, 134, 90, diagram.inLabel, "question-diagram-value", "end");
+
+      ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: 252, cy: floorY - 12, r: 10, class: "question-diagram-block" }));
+      drawArrow(ctx, 252, floorY - 26, 252, 62, "danger");
+      if (diagram.outLabel) svgRichText(ctx, 266, 94, diagram.outLabel, "question-diagram-change-label", "start");
+      if (diagram.noteLabel) svgRichText(ctx, 200, 182, diagram.noteLabel, "question-diagram-note", "middle");
+      return;
+    }
+
+    const wallX = 304;
+    drawSurface(ctx, wallX, 38, wallX, 166, "right", 10);
+    const by = 84;
+    ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: 274, cy: by, r: 11, class: "question-diagram-block" }));
+    drawArrow(ctx, 114, by, 256, by, "primary");
+    if (diagram.inLabel) svgRichText(ctx, 184, by - 12, diagram.inLabel, "question-diagram-value", "middle");
+
+    if (diagram.outLabel) {
+      const oy = 128;
+      drawArrow(ctx, 268, oy, 126, oy, "danger");
+      svgRichText(ctx, 196, oy + 20, diagram.outLabel, "question-diagram-change-label", "middle");
+    }
+    if (diagram.noteLabel) svgRichText(ctx, 200, 186, diagram.noteLabel, "question-diagram-note", "middle");
+    return;
+  }
+
+  if (variant === "vertical") {
+    const dir = diagram.dir || "up";
+    const groundY = 166;
+    drawSurface(ctx, 56, groundY, 344, groundY, "below", 10);
+
+    if (dir === "collide") {
+      const cx = 190, topY = 44;
+      ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx, cy: topY, r: 9, class: "question-diagram-block" }));
+      drawArrow(ctx, cx, topY + 13, cx, 92, "secondary");
+      svgRichText(ctx, cx + 16, topY + 20, diagram.massLabel || "Ball A (dropped)", "question-diagram-component-label", "start");
+
+      ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx, cy: groundY - 9, r: 9, class: "question-diagram-point" }));
+      drawArrow(ctx, cx, groundY - 22, cx, 108, "primary");
+      if (diagram.initialLabel) svgRichText(ctx, cx + 16, groundY - 22, diagram.initialLabel, "question-diagram-value", "start");
+      if (diagram.heightLabel) drawDimension(ctx, 124, topY, 124, groundY, diagram.heightLabel, { labelOffset: 10, anchor: "end", tickSize: 4 });
+      if (diagram.finalLabel) svgRichText(ctx, cx - 16, 102, diagram.finalLabel, "question-diagram-value", "end");
+      return;
+    }
+
+    if (dir === "compare") {
+      const ax = 134, bx = 266;
+      const ay = 46, by = 64;
+      ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: ax, cy: ay, r: 10, class: "question-diagram-block" }));
+      drawArrow(ctx, ax, ay + 14, ax, groundY - 8, "primary");
+      svgRichText(ctx, ax, ay - 14, diagram.massLabel || "A", "question-diagram-block-label", "middle");
+      if (diagram.heightLabel) svgRichText(ctx, ax - 14, (ay + groundY) / 2, diagram.heightLabel, "question-diagram-component-label", "end");
+
+      ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: bx, cy: by, r: 12, class: "question-diagram-block" }));
+      drawArrow(ctx, bx, by + 16, bx, groundY - 8, "secondary");
+      svgRichText(ctx, bx, by - 16, diagram.secondMassLabel || "B", "question-diagram-block-label", "middle");
+      if (diagram.reboundLabel) svgRichText(ctx, bx + 16, (by + groundY) / 2, diagram.reboundLabel, "question-diagram-component-label", "start");
+      svgRichText(ctx, 200, 192, diagram.finalLabel || "no air resistance", "question-diagram-note", "middle");
+      return;
+    }
+
+    if (dir === "bounce") {
+      const x1 = 148, x2 = 252, y1 = 44, y2 = 82;
+      ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: x1, cy: y1, r: 9, class: "question-diagram-block" }));
+      drawArrow(ctx, x1, y1 + 12, x1, groundY - 6, "secondary");
+      if (diagram.heightLabel) svgRichText(ctx, x1 - 14, (y1 + groundY) / 2, diagram.heightLabel, "question-diagram-component-label", "end");
+
+      ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: x2, cy: y2, r: 9, class: "question-diagram-point" }));
+      drawArrow(ctx, x2, groundY - 8, x2, y2 + 12, "primary");
+      if (diagram.reboundLabel) svgRichText(ctx, x2 + 14, (y2 + groundY) / 2, diagram.reboundLabel, "question-diagram-value", "start");
+      if (diagram.massLabel) svgRichText(ctx, 200, 26, diagram.massLabel, "question-diagram-note", "middle");
+      return;
+    }
+
+    // "up" or "down"
+    const cx = 190, topY = 46;
+    if (dir === "down") {
+      ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx, cy: topY, r: 10, class: "question-diagram-block" }));
+      ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx, cy: groundY - 9, r: 8, class: "question-diagram-ghost" }));
+      drawArrow(ctx, cx, topY + 14, cx, groundY - 22, "primary");
+      if (diagram.massLabel) svgRichText(ctx, cx - 18, topY + 4, diagram.massLabel, "question-diagram-block-label", "end");
+      if (diagram.initialLabel) svgRichText(ctx, cx + 16, topY + 24, diagram.initialLabel, "question-diagram-value", "start");
+      if (diagram.finalLabel) svgRichText(ctx, cx + 16, groundY - 16, diagram.finalLabel, "question-diagram-value", "start");
+    } else {
+      ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx, cy: groundY - 10, r: 10, class: "question-diagram-block" }));
+      ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx, cy: topY, r: 8, class: "question-diagram-ghost" }));
+      drawArrow(ctx, cx, groundY - 24, cx, topY + 14, "primary");
+      if (diagram.massLabel) svgRichText(ctx, cx - 18, groundY - 12, diagram.massLabel, "question-diagram-block-label", "end");
+      if (diagram.initialLabel) svgRichText(ctx, cx + 16, groundY - 24, diagram.initialLabel, "question-diagram-value", "start");
+      if (diagram.finalLabel) svgRichText(ctx, cx + 16, topY + 4, diagram.finalLabel, "question-diagram-value", "start");
+    }
+    if (diagram.heightLabel) {
+      drawDimension(ctx, 118, topY, 118, groundY, diagram.heightLabel, { labelOffset: 10, anchor: "end", tickSize: 4 });
+    }
+    return;
+  }
+
+  // "horizontal"
+  const trackY = 128;
+  drawSurface(ctx, 36, trackY, 364, trackY, "below", 10);
+
+  if (Array.isArray(diagram.objects) && diagram.objects.length) {
+    const count = diagram.objects.length;
+    const xs = diagram.objects.map((obj, idx) => {
+      if (typeof obj.xFrac === "number") return 56 + clamp(obj.xFrac, 0.08, 0.92) * 288;
+      if (count === 1) return 180;
+      return 86 + (idx / (count - 1)) * 228;
+    });
+    diagram.objects.forEach((obj, idx) => {
+      const cx = xs[idx];
+      ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: roundCoord(cx - 22), y: trackY - 30, width: 44, height: 30, rx: 5, class: "question-diagram-block" }));
+      if (obj.label) svgRichText(ctx, cx, trackY - 11, obj.label, "question-diagram-block-label", "middle");
+      if (obj.subLabel) svgRichText(ctx, cx, trackY + 23, obj.subLabel, "question-diagram-tick", "middle");
+      if (obj.speedLabel && obj.dir !== "none") {
+        const sign = obj.dir === "left" ? -1 : 1;
+        drawArrow(ctx, cx - sign * 18, trackY - 46, cx + sign * 24, trackY - 46, idx === 0 ? "primary" : "secondary");
+        svgRichText(ctx, cx, trackY - 58, obj.speedLabel, idx === 0 ? "question-diagram-value" : "question-diagram-component-label", "middle");
+      } else if (obj.speedLabel) {
+        svgRichText(ctx, cx, trackY - 42, obj.speedLabel, "question-diagram-note", "middle");
+      }
+    });
+    if (diagram.distanceLabel && xs.length >= 2) {
+      drawDimension(ctx, xs[0], trackY + 34, xs[xs.length - 1], trackY + 34, diagram.distanceLabel, { labelOffset: 16, side: "below" });
+    }
+    return;
+  }
+
+  // Single-object horizontal motion
+  const xStart = 104, xEnd = 296;
+  ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: xStart - 22, y: trackY - 32, width: 44, height: 32, rx: 5, class: "question-diagram-block" }));
+  ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: xEnd - 22, y: trackY - 32, width: 44, height: 32, rx: 5, class: "question-diagram-ghost" }));
+  drawArrow(ctx, xStart + 28, trackY - 16, xEnd - 28, trackY - 16, "primary");
+
+  if (diagram.massLabel) svgRichText(ctx, xStart, trackY - 12, diagram.massLabel, "question-diagram-block-label", "middle");
+  if (diagram.initialLabel) svgRichText(ctx, xStart, trackY - 44, diagram.initialLabel, "question-diagram-value", "middle");
+  if (diagram.finalLabel) svgRichText(ctx, xEnd, trackY - 44, diagram.finalLabel, "question-diagram-value", "middle");
+  if (diagram.forceLabel) svgRichText(ctx, (xStart + xEnd) / 2, trackY - 28, diagram.forceLabel, "question-diagram-component-label", "middle");
+  if (diagram.distanceLabel) {
+    drawDimension(ctx, xStart, trackY + 26, xEnd, trackY + 26, diagram.distanceLabel, { labelOffset: 16, side: "below" });
+  }
+}
+
+/* ============================================================================
+ * 20. rotational-system (wheel, beam, coaxial, rod-collision, rolling-flat, elliptical-orbit)
+ * ========================================================================== */
+function renderRotationalSystemDiagram(ctx, diagram) {
+  const variant = diagram.variant || "wheel";
+
+  if (variant === "rolling-flat") {
+    const floorY = 152, cx = 186, r = 34;
+    const shape = diagram.shape || "disk";
+    drawSurface(ctx, 46, floorY, 354, floorY, "below", 10);
+    const cy = floorY - r;
+    ctx.svg.appendChild(svgNode(ctx.doc, "circle", {
+      cx, cy, r,
+      class: shape === "hoop" ? "question-diagram-hoop" : "question-diagram-block",
+    }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx, cy, r: 3.5, class: "question-diagram-point" }));
+    drawArrow(ctx, cx, cy, cx + 82, cy, "primary");
+    if (diagram.speedLabel) svgRichText(ctx, cx + 62, cy - 12, diagram.speedLabel, "question-diagram-value", "start");
+
+    // Clockwise rotation arc near top
+    ctx.svg.appendChild(svgNode(ctx.doc, "path", {
+      d: `M ${cx - 24} ${cy - r - 12} A 34 34 0 0 1 ${cx + 24} ${cy - r - 12}`,
+      class: "question-diagram-arc",
+    }));
+    drawArrow(ctx, cx + 18, cy - r - 15, cx + 27, cy - r - 10, "secondary", { headLen: 6, halfWidth: 2.6 });
+    if (diagram.omegaLabel) svgRichText(ctx, cx, cy - r - 28, diagram.omegaLabel, "question-diagram-component-label", "middle");
+    if (diagram.inertiaLabel) svgRichText(ctx, cx, floorY + 28, diagram.inertiaLabel, "question-diagram-note", "middle");
+    return;
+  }
+
+  if (variant === "elliptical-orbit") {
+    const cx = 200, cy = 104, rx = 128, ry = 60;
+    ctx.svg.appendChild(svgNode(ctx.doc, "ellipse", { cx, cy, rx, ry, class: "question-diagram-trajectory" }));
+    const fx = cx - 58;
+    ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: fx, cy, r: 10, class: "question-diagram-point" }));
+    if (diagram.focusLabel) svgRichText(ctx, fx, cy + 22, diagram.focusLabel, "question-diagram-note", "middle");
+
+    const px = cx - rx, ax = cx + rx;
+    ctx.svg.appendChild(svgNode(ctx.doc, "line", { x1: px, y1: cy, x2: fx, y2: cy, class: "question-diagram-guide" }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "line", { x1: fx, y1: cy, x2: ax, y2: cy, class: "question-diagram-guide" }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: px, cy, r: 5.5, class: "question-diagram-block" }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: ax, cy, r: 5.5, class: "question-diagram-block" }));
+
+    drawArrow(ctx, px, cy - 8, px, cy - 48, "primary");
+    drawArrow(ctx, ax, cy + 8, ax, cy + 40, "secondary");
+    if (diagram.r1Label) svgRichText(ctx, (px + fx) / 2, cy + 16, diagram.r1Label, "question-diagram-component-label", "middle");
+    if (diagram.r2Label) svgRichText(ctx, (fx + ax) / 2, cy - 10, diagram.r2Label, "question-diagram-component-label", "middle");
+    if (diagram.v1Label) svgRichText(ctx, px - 10, cy - 30, diagram.v1Label, "question-diagram-value", "end");
+    if (diagram.v2Label) svgRichText(ctx, ax + 10, cy + 30, diagram.v2Label, "question-diagram-component-label", "start");
+    return;
+  }
+
+  if (variant === "beam") {
+    const leftX = 76, rightX = 324, beamY = 104, beamW = rightX - leftX;
+    const pivotFrac = clamp(diagram.pivotFraction ?? 0.5, 0, 1);
+    const pivotX = leftX + pivotFrac * beamW;
+
+    if (pivotFrac === 0) {
+      drawSurface(ctx, leftX, 36, leftX, 172, "left", 10);
+    } else if (!diagram.twoSupports) {
+      ctx.svg.appendChild(svgNode(ctx.doc, "polygon", {
+        points: `${roundCoord(pivotX)},${beamY + 5} ${roundCoord(pivotX - 13)},${beamY + 26} ${roundCoord(pivotX + 13)},${beamY + 26}`,
+        class: "question-diagram-support",
+      }));
+      drawSurface(ctx, pivotX - 24, beamY + 26, pivotX + 24, beamY + 26, "below", 8);
+    }
+
+    ctx.svg.appendChild(svgNode(ctx.doc, "rect", {
+      x: leftX, y: beamY - 5, width: beamW, height: 10, rx: 4,
+      class: "question-diagram-beam",
+    }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: roundCoord(pivotX), cy: beamY, r: 4.2, class: "question-diagram-point" }));
+
+    if (diagram.cableLabel) {
+      const topWallY = 44;
+      ctx.svg.appendChild(svgNode(ctx.doc, "line", { x1: rightX, y1: beamY - 5, x2: leftX, y2: topWallY, class: "question-diagram-string" }));
+      svgRichText(ctx, (leftX + rightX) / 2 + 12, (beamY + topWallY) / 2 - 8, diagram.cableLabel, "question-diagram-value", "start");
+    }
+
+    if (Array.isArray(diagram.loads)) {
+      diagram.loads.slice(0, 4).forEach(load => {
+        const lx = leftX + clamp(load.pos, 0, 1) * beamW;
+        if (load.dir === "up") {
+          drawArrow(ctx, lx, beamY + 42, lx, beamY + 7, "success", { headLen: 7 });
+          svgRichText(ctx, lx, beamY + 56, load.label, "question-diagram-success-label", "middle");
+        } else {
+          drawArrow(ctx, lx, beamY - 42, lx, beamY - 7, "primary", { headLen: 7 });
+          svgRichText(ctx, lx, beamY - 52, load.label, "question-diagram-value", "middle");
+        }
+      });
+    }
+    if (diagram.lengthLabel) {
+      drawDimension(ctx, leftX, 172, rightX, 172, diagram.lengthLabel, { labelOffset: 15, side: "below" });
+    }
+    return;
+  }
+
+  if (variant === "coaxial") {
+    const cx = 200;
+    ctx.svg.appendChild(svgNode(ctx.doc, "line", { x1: cx, y1: 24, x2: cx, y2: 186, class: "question-diagram-guide" }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "ellipse", { cx, cy: 62, rx: 62, ry: 16, class: "question-diagram-block" }));
+    drawArrow(ctx, cx - 28, 38, cx + 28, 38, "primary", { headLen: 6.5 });
+    if (diagram.topLabel) svgRichText(ctx, cx + 74, 62, diagram.topLabel, "question-diagram-value", "start");
+    if (diagram.topSubLabel) svgRichText(ctx, cx - 74, 62, diagram.topSubLabel, "question-diagram-component-label", "end");
+
+    drawArrow(ctx, cx, 82, cx, 114, "secondary", { headLen: 6.5 });
+    ctx.svg.appendChild(svgNode(ctx.doc, "ellipse", { cx, cy: 138, rx: 74, ry: 18, class: "question-diagram-block" }));
+    if (diagram.bottomLabel) svgRichText(ctx, cx + 82, 142, diagram.bottomLabel, "question-diagram-value", "start");
+    if (diagram.bottomSubLabel) svgRichText(ctx, cx - 82, 142, diagram.bottomSubLabel, "question-diagram-component-label", "end");
+    if (diagram.noteLabel) svgRichText(ctx, cx, 184, diagram.noteLabel, "question-diagram-note", "middle");
+    return;
+  }
+
+  if (variant === "rod-collision") {
+    const px = 216, py = 30, len = 122;
+    drawSurface(ctx, px - 48, py, px + 48, py, "above", 8);
+    ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: px - 5, y: py, width: 10, height: len, rx: 4, class: "question-diagram-beam" }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: px, cy: py, r: 4.5, class: "question-diagram-point" }));
+
+    const hitY = py + len - 6;
+    ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: 112, cy: hitY, r: 9, class: "question-diagram-point" }));
+    drawArrow(ctx, 125, hitY, px - 10, hitY, "primary");
+    if (diagram.ballLabel) svgRichText(ctx, 152, hitY - 12, diagram.ballLabel, "question-diagram-value", "middle");
+    if (diagram.rodLabel) svgRichText(ctx, px + 14, (py + hitY) / 2, diagram.rodLabel, "question-diagram-component-label", "start");
+    if (diagram.omegaLabel) svgRichText(ctx, px + 14, hitY + 4, diagram.omegaLabel, "question-diagram-value", "start");
+    if (diagram.lengthLabel) drawDimension(ctx, px + 68, py, px + 68, py + len, diagram.lengthLabel, { labelOffset: 8, anchor: "start", tickSize: 4 });
+    return;
+  }
+
+  // "wheel" (front-on disk / hoop / rotor)
+  const cx = 192, cy = 104, r = 52;
+  const shape = diagram.shape || "disk";
+  ctx.svg.appendChild(svgNode(ctx.doc, "circle", {
+    cx, cy, r,
+    class: shape === "hoop" ? "question-diagram-hoop" : "question-diagram-block",
+  }));
+  ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx, cy, r: 4, class: "question-diagram-point" }));
+  ctx.svg.appendChild(svgNode(ctx.doc, "line", { x1: cx, y1: cy, x2: cx + r, y2: cy, class: "question-diagram-guide" }));
+  if (diagram.radiusLabel) svgRichText(ctx, cx + r / 2, cy + 14, diagram.radiusLabel, "question-diagram-component-label", "middle");
+
+  ctx.svg.appendChild(svgNode(ctx.doc, "path", {
+    d: `M ${cx - 32} ${cy - r - 12} A 54 54 0 0 1 ${cx + 32} ${cy - r - 12}`,
+    class: "question-diagram-arc",
+  }));
+  drawArrow(ctx, cx + 22, cy - r - 16, cx + 34, cy - r - 10, "primary", { headLen: 6.5, halfWidth: 2.8 });
+  if (diagram.omegaLabel) svgRichText(ctx, cx, cy - r - 24, diagram.omegaLabel, "question-diagram-value", "middle");
+  if (diagram.rimLabel) {
+    drawArrow(ctx, cx + r, cy, cx + r, cy - 52, "danger");
+    svgRichText(ctx, cx + r + 12, cy - 30, diagram.rimLabel, "question-diagram-change-label", "start");
+  }
+  if (diagram.inwardLabel) {
+    drawArrow(ctx, cx + r - 4, cy, cx + r - 38, cy, "secondary", { headLen: 6.5 });
+    svgRichText(ctx, cx + r + 12, cy + 6, diagram.inwardLabel, "question-diagram-component-label", "start");
+  }
+  if (diagram.inertiaLabel) svgRichText(ctx, cx, cy + r + 24, diagram.inertiaLabel, "question-diagram-note", "middle");
+}
+
+/* ============================================================================
+ * 21. fluid-system (efflux/Torricelli, u-tube manometer, pressure-surface / dam)
+ * ========================================================================== */
+function renderFluidSystemDiagram(ctx, diagram) {
+  const variant = diagram.variant || "efflux";
+
+  if (variant === "u-tube") {
+    const lX = 148, rX = 252, botY = 166, topY = 34, ifaceY = 122;
+    const armHalf = 14;
+    // Left arm & bottom mercury/base
+    ctx.svg.appendChild(svgNode(ctx.doc, "rect", {
+      x: lX - armHalf, y: ifaceY - 26, width: armHalf * 2, height: botY - (ifaceY - 26),
+      fill: `url(#${ctx.fluidId})`,
+    }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "rect", {
+      x: lX - armHalf, y: botY - 24, width: (rX - lX) + armHalf * 2, height: 24,
+      fill: `url(#${ctx.fluidId})`,
+    }));
+    // Right arm oil/water column
+    ctx.svg.appendChild(svgNode(ctx.doc, "rect", {
+      x: rX - armHalf, y: ifaceY, width: armHalf * 2, height: botY - ifaceY,
+      fill: `url(#${ctx.fluidId})`,
+    }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "rect", {
+      x: rX - armHalf, y: 66, width: armHalf * 2, height: ifaceY - 66,
+      class: "question-diagram-oil",
+    }));
+
+    // Outer & inner U-tube walls
+    ctx.svg.appendChild(svgNode(ctx.doc, "polyline", {
+      points: `${lX - armHalf},${topY} ${lX - armHalf},${botY} ${rX + armHalf},${botY} ${rX + armHalf},${topY}`,
+      class: "question-diagram-fluid-container",
+    }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "polyline", {
+      points: `${lX + armHalf},${topY} ${lX + armHalf},${botY - 24} ${rX - armHalf},${botY - 24} ${rX - armHalf},${topY}`,
+      class: "question-diagram-fluid-container",
+    }));
+    ctx.svg.appendChild(svgNode(ctx.doc, "line", { x1: lX - 30, y1: ifaceY, x2: rX + 30, y2: ifaceY, class: "question-diagram-guide" }));
+
+    if (diagram.leftColLabel) svgRichText(ctx, lX - 24, 96, diagram.leftColLabel, "question-diagram-value", "end");
+    if (diagram.rightColLabel) svgRichText(ctx, rX + 24, 92, diagram.rightColLabel, "question-diagram-value", "start");
+    if (diagram.bottomLabel) svgRichText(ctx, 200, 188, diagram.bottomLabel, "question-diagram-note", "middle");
+    return;
+  }
+
+  if (variant === "pressure-surface") {
+    if (diagram.dam) {
+      const wallX = 248, baseY = 166, waterTop = 58;
+      ctx.svg.appendChild(svgNode(ctx.doc, "rect", { x: 84, y: waterTop, width: wallX - 84, height: baseY - waterTop, fill: `url(#${ctx.fluidId})` }));
+      drawSurface(ctx, wallX, 42, wallX, baseY, "right", 12);
+      drawSurface(ctx, 72, baseY, 326, baseY, "below", 9);
+      drawArrow(ctx, 178, 90, wallX - 4, 90, "primary", { headLen: 7 });
+      drawArrow(ctx, 162, 118, wallX - 4, 118, "primary", { headLen: 7 });
+      drawArrow(ctx, 146, 146, wallX - 4, 146, "primary", { headLen: 7 });
+      if (diagram.depthLabel) drawDimension(ctx, 70, waterTop, 70, baseY, diagram.depthLabel, { labelOffset: 8, anchor: "end", tickSize: 4 });
+      if (diagram.pressureLabel) svgRichText(ctx, 304, 108, diagram.pressureLabel, "question-diagram-value", "start");
+      if (diagram.areaLabel) svgRichText(ctx, 200, 190, diagram.areaLabel, "question-diagram-note", "middle");
+      return;
+    }
+    // Flat plate / hatch with uniform perpendicular force arrows
+    const plateY = 132;
+    drawSurface(ctx, 96, plateY, 304, plateY, "below", 10);
+    for (const ax of [130, 176, 224, 270]) {
+      drawArrow(ctx, ax, 62, ax, plateY - 4, "primary", { headLen: 7 });
+    }
+    if (diagram.forceLabel) svgRichText(ctx, 200, 44, diagram.forceLabel, "question-diagram-value", "middle");
+    if (diagram.areaLabel) svgRichText(ctx, 200, 166, diagram.areaLabel, "question-diagram-component-label", "middle");
+    if (diagram.pressureLabel) svgRichText(ctx, 200, 188, diagram.pressureLabel, "question-diagram-note", "middle");
+    return;
+  }
+
+  // "efflux" (Torricelli tank & water jet)
+  const left = 84, right = 188, tankTop = 32, surfaceY = 50, bottomY = 156, holeY = 112;
+  ctx.svg.appendChild(svgNode(ctx.doc, "rect", {
+    x: left + 2, y: surfaceY, width: right - left - 4, height: bottomY - surfaceY,
+    fill: `url(#${ctx.fluidId})`,
+  }));
+  drawSurface(ctx, 56, bottomY, 344, bottomY, "below", 9);
+  ctx.svg.appendChild(svgNode(ctx.doc, "polyline", {
+    points: `${left},${tankTop} ${left},${bottomY} ${right},${bottomY} ${right},${holeY + 5}`,
+    class: "question-diagram-fluid-container",
+  }));
+  ctx.svg.appendChild(svgNode(ctx.doc, "line", { x1: right, y1: tankTop, x2: right, y2: holeY - 5, class: "question-diagram-fluid-container" }));
+  ctx.svg.appendChild(svgNode(ctx.doc, "path", {
+    d: `M ${right} ${holeY} Q 252 ${holeY} 302 ${bottomY}`,
+    class: "question-diagram-trajectory",
+  }));
+  drawArrow(ctx, right + 4, holeY, right + 44, holeY, "primary", { headLen: 7 });
+  if (diagram.speedLabel) svgRichText(ctx, right + 28, holeY - 12, diagram.speedLabel, "question-diagram-value", "start");
+  if (diagram.depthLabel) drawDimension(ctx, 64, surfaceY, 64, holeY, diagram.depthLabel, { labelOffset: 6, anchor: "end", tickSize: 4 });
+  if (diagram.totalHeightLabel) svgRichText(ctx, (left + right) / 2, 102, diagram.totalHeightLabel, "question-diagram-component-label", "middle");
+  if (diagram.rangeLabel) drawDimension(ctx, right, bottomY + 22, 302, bottomY + 22, diagram.rangeLabel, { labelOffset: 14, side: "below" });
+}
+
 const RENDERERS = {
   "velocity-time": renderVelocityTimeDiagram,
   "horizontal-projectile": renderProjectileDiagram,
@@ -1776,6 +2216,9 @@ const RENDERERS = {
   "xy-graph": renderXyGraphDiagram,
   pendulum: renderPendulumDiagram,
   "fluid-pipe": renderFluidPipeDiagram,
+  "linear-motion": renderLinearMotionDiagram,
+  "rotational-system": renderRotationalSystemDiagram,
+  "fluid-system": renderFluidSystemDiagram,
 };
 
 function appendSharedDefs(doc, svg, uid) {

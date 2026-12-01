@@ -10,7 +10,14 @@ import {
 
 const require = createRequire(import.meta.url);
 const templates = require("../templates");
+const questions = require("../questions.json");
 const { createRng, seededRandom, instantiate, fromParams } = require("../template-engine");
+const {
+  createCollisionTimeVariant,
+  createTopAccelerationVariant,
+  createFreeFallComparisonVariant,
+} = require("../kinematics-variants");
+const { createProjectileRangeVariant } = require("../projectile-variant");
 
 function createStubDocument() {
   const makeNode = (tagName, isTextNode = false) => {
@@ -87,10 +94,48 @@ function walkElements(node, visit) {
   }
 }
 
+function assertValidDiagram(diagram, label, doc) {
+  assert.ok(diagram, `${label}: missing diagram`);
+  assert.ok(
+    SUPPORTED_DIAGRAM_TYPES.includes(diagram.type),
+    `${label}: unsupported diagram type ${diagram.type}`,
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(diagram)),
+    diagram,
+    `${label}: diagram must be JSON serializable`,
+  );
+
+  for (const notation of [STANDARD_PHYSICS_NOTATION, ALTERNATE_PHYSICS_NOTATION]) {
+    const svg = createQuestionDiagramSvg(diagram, notation, doc);
+    assert.equal(svg.getAttribute("viewBox"), "0 0 400 210");
+    assert.equal(svg.getAttribute("role"), "img");
+    assert.ok(svg.getAttribute("aria-label"), `${label}: missing aria-label`);
+    assert.equal(svg.querySelectorAll("title").length, 1, `${label}: missing <title>`);
+    assert.equal(svg.querySelectorAll("desc").length, 1, `${label}: missing <desc>`);
+
+    walkElements(svg, el => {
+      for (const [key, val] of el.attributes.entries()) {
+        assert.ok(!/\bNaN\b|\bInfinity\b|\bundefined\b/i.test(val), `${label} (${el.tagName}.${key}): invalid value "${val}"`);
+      }
+      if (el.tagName === "text") {
+        const text = el.textContent;
+        assert.ok(text.length > 0, `${label}: empty <text>`);
+        assert.ok(!/[−-]0(?:\s|m\/s|$)/.test(text), `${label}: negative zero in "${text}"`);
+        assert.ok(!/_[A-Za-z0-9]+/.test(text), `${label}: raw underscore subscript left in "${text}"`);
+        const x = Number(el.getAttribute("x"));
+        const y = Number(el.getAttribute("y"));
+        assert.ok(x >= 0 && x <= 400, `${label}: text "${text}" x=${x} out of viewBox`);
+        assert.ok(y >= 8 && y <= 208, `${label}: text "${text}" y=${y} out of viewBox`);
+      }
+    });
+  }
+}
+
 test("every diagram-enabled template renders clean, valid, bounded SVG across samples and notations", () => {
   const doc = createStubDocument();
   const diagramTemplates = templates.baseList.filter(template => template.diagram !== undefined);
-  assert.ok(diagramTemplates.length >= 90, `Expected at least 90 diagram templates, got ${diagramTemplates.length}`);
+  assert.ok(diagramTemplates.length >= 400, `Expected at least 400 diagram templates, got ${diagramTemplates.length}`);
 
   for (const template of diagramTemplates) {
     const samples = [];
@@ -103,41 +148,7 @@ test("every diagram-enabled template renders clean, valid, bounded SVG across sa
     }
 
     for (const sample of samples) {
-      assert.ok(sample && sample.diagram, `${template.id}: sample missing diagram`);
-      assert.ok(
-        SUPPORTED_DIAGRAM_TYPES.includes(sample.diagram.type),
-        `${template.id}: unsupported diagram type ${sample.diagram.type}`,
-      );
-      assert.deepEqual(
-        JSON.parse(JSON.stringify(sample.diagram)),
-        sample.diagram,
-        `${template.id}: diagram must be JSON serializable`,
-      );
-
-      for (const notation of [STANDARD_PHYSICS_NOTATION, ALTERNATE_PHYSICS_NOTATION]) {
-        const svg = createQuestionDiagramSvg(sample.diagram, notation, doc);
-        assert.equal(svg.getAttribute("viewBox"), "0 0 400 210");
-        assert.equal(svg.getAttribute("role"), "img");
-        assert.ok(svg.getAttribute("aria-label"), `${template.id}: missing aria-label`);
-        assert.equal(svg.querySelectorAll("title").length, 1, `${template.id}: missing <title>`);
-        assert.equal(svg.querySelectorAll("desc").length, 1, `${template.id}: missing <desc>`);
-
-        walkElements(svg, el => {
-          for (const [key, val] of el.attributes.entries()) {
-            assert.ok(!/\bNaN\b|\bInfinity\b|\bundefined\b/i.test(val), `${template.id} (${el.tagName}.${key}): invalid value "${val}"`);
-          }
-          if (el.tagName === "text") {
-            const text = el.textContent;
-            assert.ok(text.length > 0, `${template.id}: empty <text>`);
-            assert.ok(!/[−-]0(?:\s|m\/s|$)/.test(text), `${template.id}: negative zero in "${text}"`);
-            assert.ok(!/_[A-Za-z0-9]+/.test(text), `${template.id}: raw underscore subscript left in "${text}"`);
-            const x = Number(el.getAttribute("x"));
-            const y = Number(el.getAttribute("y"));
-            assert.ok(x >= 0 && x <= 400, `${template.id}: text "${text}" x=${x} out of viewBox`);
-            assert.ok(y >= 8 && y <= 208, `${template.id}: text "${text}" y=${y} out of viewBox`);
-          }
-        });
-      }
+      assertValidDiagram(sample && sample.diagram, template.id, doc);
     }
 
     // Verify scenario sibling preserves identical diagram payload
@@ -157,10 +168,69 @@ test("diagram coverage spans Kinematics, Force & Translational Dynamics, and all
   for (const template of templates.baseList) {
     counts[template.unit] = (counts[template.unit] || 0) + (template.diagram ? 1 : 0);
   }
-  assert.ok(counts.K >= 30, `Expected >= 30 diagrams in K, got ${counts.K}`);
-  assert.ok(counts.F >= 30, `Expected >= 30 diagrams in second subject F, got ${counts.F}`);
-  for (const unit of ["E", "P", "R", "L", "O", "W"]) {
-    assert.ok(counts[unit] >= 5, `Expected >= 5 diagrams in ${unit}, got ${counts[unit]}`);
+  for (const unit of ["K", "F", "E", "P", "R", "L", "O", "W"]) {
+    assert.ok(counts[unit] >= 45, `Expected >= 45 diagrams in ${unit}, got ${counts[unit]}`);
+  }
+});
+
+test("static questions and generator variants with diagrams render clean SVG", () => {
+  const doc = createStubDocument();
+  const staticDiagrams = [
+    ...questions.mc.map((q, idx) => (q.diagram ? { label: `questions.mc[${idx}]`, diagram: q.diagram } : null)),
+    ...questions.frq.map((q, idx) => (q.diagram ? { label: `questions.frq[${idx}]`, diagram: q.diagram } : null)),
+  ].filter(Boolean);
+  assert.ok(staticDiagrams.length >= 8, `Expected >= 8 static question diagrams, got ${staticDiagrams.length}`);
+  for (const entry of staticDiagrams) {
+    assertValidDiagram(entry.diagram, entry.label, doc);
+  }
+
+  const pickFirst = values => values[0];
+  const numericBuilder = (index, q, answer, distractors, unit, extra = {}) => ({
+    index,
+    q,
+    answer,
+    distractors,
+    unit,
+    ...extra,
+  });
+  const choiceBuilder = (index, q, correct, distractors, extra = {}) => {
+    const choices = [correct, ...distractors];
+    return { index, q, choices, answer: choices.indexOf(correct), ...extra };
+  };
+  const projectileSource = questions.mc.find(q => q.q.startsWith("Projectiles launched at 30° and 60°"));
+
+  for (const [label, generated] of [
+    ["collisionTimeVariant", createCollisionTimeVariant(pickFirst, numericBuilder)],
+    ["topAccelerationVariant", createTopAccelerationVariant(() => 12, pickFirst, numericBuilder)],
+    ["freeFallComparisonVariant", createFreeFallComparisonVariant(() => 4, pickFirst, choiceBuilder)],
+    ["projectileRangeVariant", createProjectileRangeVariant(projectileSource, pickFirst, items => items)],
+  ]) {
+    assertValidDiagram(generated.diagram, label, doc);
+  }
+});
+
+test("newly parameterized replaces templates generate dynamic variations", () => {
+  const newIds = [
+    "E-kinetic-energy-speed-scaling",
+    "R-inertia-torque-scaling",
+    "L-rotational-ke-rolling-cylinder",
+    "O-pendulum-moon-period",
+    "W-bernoulli-narrowing-pressure",
+    "W-pressure-depth-scaling",
+  ];
+  const rng = createRng(seededRandom(424242));
+  for (const id of newIds) {
+    const template = templates.baseList.find(t => t.id === id);
+    assert.ok(template, `Missing template ${id}`);
+    const texts = new Set();
+    const answers = new Set();
+    for (let i = 0; i < 30; i++) {
+      const item = instantiate(template, rng);
+      texts.add(item.q);
+      answers.add(item.choices[item.answer]);
+    }
+    assert.ok(texts.size >= 3, `${id}: expected >= 3 distinct prompts, got ${texts.size}`);
+    assert.ok(answers.size >= 2, `${id}: expected >= 2 distinct answers, got ${answers.size}`);
   }
 });
 
