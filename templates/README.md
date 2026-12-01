@@ -51,13 +51,14 @@ Players are marked right when they are within `tol` of the answer, so extra deci
 ## Optional question diagrams
 
 Use `diagram: p => ({ ... })` for a small, data-only illustration that changes
-with the question's parameters. The client renders these supported types as
-accessible SVG: `velocity-time` (`initialVelocity`, `finalVelocity`, `duration`),
-`horizontal-projectile` (`launchSpeed`, `knownHeight`, `knownRange`), and
-`vector-addition` (`x`, `y`, `xLabel`, `yLabel`, `resultLabel`). Each diagram
-also needs a concise `description`. Use `null` for an unknown projectile height
-or range. Do not return raw SVG or HTML, and make sure labels do not reveal the
-requested answer.
+with the question's parameters. Supported SVG diagram types in `public/question-diagrams.mjs`:
+`velocity-time`, `horizontal-projectile`, `vector-addition`, `velocity-change`,
+`force-diagram`, `energy-transfer`, `collision-track`, `torque-arm`, `oscillation`,
+`fluid-depth`, `incline-plane`, `pulley-system`, `connected-blocks`,
+`circular-motion`, `elevator`, `xy-graph`, `pendulum`, and `fluid-pipe`.
+Each diagram also needs a concise `description`. Use `null` for an unknown
+projectile height or range. Do not return raw SVG or HTML, and make sure
+labels do not reveal the requested answer.
 
 ## Fields
 

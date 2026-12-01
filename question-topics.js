@@ -9,7 +9,8 @@ const TOPICS_BY_UNIT = {
     { id: "K-turning", label: "Turning & vector components" },
   ],
   F: [
-    { id: "F-forces", label: "Newton's laws, friction & inclines" },
+    { id: "F-forces", label: "Newton's laws" },
+    { id: "F-friction-inclines", label: "Friction & inclines" },
     { id: "F-systems", label: "Connected systems" },
     { id: "F-gravity", label: "Gravity & circular motion" },
   ],
@@ -53,9 +54,10 @@ const TEMPLATE_TOPIC_RULES = [
   { unit: "K", topic: "K-turning", pattern: /^(?:average-.*)$/ },
   { unit: "K", topic: "K-relative", pattern: /^(?:vector|catch-up|river-relative-speed|vector-displacement-magnitude|cars-meet|river-.*|plane-wind-.*)$/ },
 
-  { unit: "F", topic: "F-systems", pattern: /^(?:common-acceleration-blocks|atwood-.*|connected-blocks-.*|contact-force|table-pulley.*|bucket-tension|three-blocks|incline-pulley|two-blocks-with-friction|vertical-lift-two-blocks)$/ },
+  { unit: "F", topic: "F-systems", pattern: /^(?:common-acceleration-blocks|atwood-.*|connected-blocks-.*|contact-force|table-pulley.*|three-blocks|incline-pulley|two-blocks-with-friction|vertical-lift-two-blocks)$/ },
   { unit: "F", topic: "F-gravity", pattern: /^(?:planet-.*|grav-force-scaling|conical-pendulum-speed|orbit-speed-radius|curve-friction-force|hill-crest-normal|centripetal-force-factor|car-dip-normal-force|rotor-min-omega)$/ },
-  { unit: "F", topic: "F-forces", pattern: /^(?:net-force.*|pull-accel|elevator-.*|crate-accel|crate-acceleration-friction|kinetic-friction-force|box-acceleration-known-friction|incline-(?:constant-v|net-force|accel|hold-force)|wall-friction|static-friction-below-max|angled-pull-.*|slide-stop-distance|pull-up-incline|solve-mass-from-friction-equation|hookes-law|spring-stretch-from-mass|mass-from-accel-graph|vector-two-forces-perp)$/ },
+  { unit: "F", topic: "F-friction-inclines", pattern: /^(?:pull-accel|crate-accel|crate-acceleration-friction|kinetic-friction-force|box-acceleration-known-friction|incline-(?:constant-v|net-force|accel|hold-force)|wall-friction|static-friction-below-max|angled-pull-friction-accel|slide-stop-distance|pull-up-incline|solve-mass-from-friction-equation)$/ },
+  { unit: "F", topic: "F-forces", pattern: /^(?:net-force.*|elevator-.*|bucket-tension|angled-pull-normal-force|hookes-law|spring-stretch-from-mass|mass-from-accel-graph|vector-two-forces-perp)$/ },
 
   { unit: "E", topic: "E-work", pattern: /^(?:gravity-work-object|lift-work|power$|joule-units|work-(?:area-graph-mc|at-angle|negative-lift)|push-work|power-from-work-time|net-work-graph-linear|graph-speed-from-fx|engine-power|lifting-power.*|angled-pull-power|car-power|trapezoid-fx-work|perpendicular-force-work|gravity-satellite-work)$/ },
   { unit: "E", topic: "E-energy", pattern: /^(?:kinetic-energy.*|equal-ke-ratio|speed-from-kinetic-energy|throw-energy|spring-(?:launch|speed|energy.*|slide-distance|compression-from-ke|vertical-launch)|gravitational-potential-increase|pendulum-.*|coaster-speed|loop-top-speed|dome-slide-speed|bungee-drop-extension|speed-at-midpoint-spring|hoist-kinetic-plus-potential|solve-mass-from-kinetic-energy|atwood-speed-energy|orbit-potential-change)$/ },

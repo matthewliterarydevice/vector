@@ -14,6 +14,20 @@ test("alternate notation changes initial velocity and horizontal displacement sy
   assert.equal(formatPhysicsNotation("V₀ = 4 m/s", ALTERNATE_PHYSICS_NOTATION), "Vᵢ = 4 m/s");
 });
 
+test("simplified notation distinguishes final velocity in kinematics equations", () => {
+  assert.equal(
+    formatPhysicsNotation(
+      "v = v₀ + at; v² = v₀² + 2aΔx; Δx = ½(v₀ + v)t",
+      ALTERNATE_PHYSICS_NOTATION,
+    ),
+    "v_f = vᵢ + at; v_f² = vᵢ² + 2ad; d = ½(vᵢ + v_f)t",
+  );
+  assert.equal(
+    formatPhysicsNotation("v = √(v_x² + v_y²)", ALTERNATE_PHYSICS_NOTATION),
+    "v = √(v_x² + v_y²)",
+  );
+});
+
 test("standard notation leaves strings unchanged", () => {
   const prompt = "Given v₀ = 4 m/s and Δx = 12 m.";
   assert.equal(formatPhysicsNotation(prompt), prompt);

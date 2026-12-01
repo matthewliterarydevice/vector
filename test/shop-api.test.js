@@ -9,7 +9,7 @@ const test = require("node:test");
 const WebSocket = require("ws");
 const { TOPICS_BY_UNIT } = require("../question-topics");
 
-function createIsolatedServer(t, { adminEmails = "" } = {}) {
+function createIsolatedServer(t, { adminEmails = "", supportEmail = "" } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "vector-shop-test-"));
   const accountsFile = path.join(dataDir, "accounts.json");
   fs.writeFileSync(accountsFile, JSON.stringify({ users: {} }, null, 2));
@@ -20,12 +20,14 @@ function createIsolatedServer(t, { adminEmails = "" } = {}) {
     NEON_AUTH_BASE_URL: process.env.NEON_AUTH_BASE_URL,
     NEON_AUTH_JWKS_URL: process.env.NEON_AUTH_JWKS_URL,
     ADMIN_EMAILS: process.env.ADMIN_EMAILS,
+    SUPPORT_EMAIL: process.env.SUPPORT_EMAIL,
   };
   process.env.DATA_DIR = dataDir;
   process.env.DATABASE_URL = "";
   process.env.NEON_AUTH_BASE_URL = "";
   process.env.NEON_AUTH_JWKS_URL = "";
   process.env.ADMIN_EMAILS = adminEmails;
+  process.env.SUPPORT_EMAIL = supportEmail;
 
   const serverPath = require.resolve("../server");
   delete require.cache[serverPath];
@@ -874,7 +876,7 @@ test("blocked players cannot enter matchmaking with each other", async t => {
   assert.equal(observed.includes("matchup"), false);
 });
 
-test("privacy page is served and the public config exposes only the optional contact address", async t => {
+test("privacy page is served and the public config exposes the configured contact address", async t => {
   const { server } = createIsolatedServer(t);
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -886,5 +888,15 @@ test("privacy page is served and the public config exposes only the optional con
   const config = await invokeJson(server, "/api/config");
   assert.equal(config.status, 200);
   assert.equal(config.data.authEnabled, false);
-  assert.equal(config.data.supportEmail, null);
+  assert.equal(config.data.supportEmail, "matthew.lit12@gmail.com");
+});
+
+test("privacy contact can be overridden with SUPPORT_EMAIL", async t => {
+  const { server } = createIsolatedServer(t, { supportEmail: "privacy@example.com" });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+
+  const config = await invokeJson(server, "/api/config");
+  assert.equal(config.status, 200);
+  assert.equal(config.data.supportEmail, "privacy@example.com");
 });

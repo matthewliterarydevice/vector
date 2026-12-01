@@ -6,6 +6,7 @@ import { PROFILE_FRAMES, SHOP_ITEMS } from "../shop-items.js";
 import { applyThemeCosmetics, renderProfileBadges } from "./cosmetics-fx.js";
 import { describeQuestionProcess } from "./question-process.js";
 import { createReviewSplitBar } from "./review-splits.js";
+import { renderQuestionDiagram } from "./question-diagrams.mjs";
 
 const $ = id => document.getElementById(id);
 
@@ -222,6 +223,14 @@ function questionReview(question, index, opponentName = "Opponent") {
   prompt.className = "review-question";
   prompt.textContent = question.prompt;
   item.append(prompt);
+
+  if (question.diagram) {
+    const diagramBox = document.createElement("div");
+    diagramBox.className = "question-diagram question-diagram-inline question-diagram-review";
+    diagramBox.setAttribute("aria-label", "Question diagram");
+    renderQuestionDiagram(diagramBox, question.diagram);
+    item.append(diagramBox);
+  }
 
   if (question.t === "m") {
     const choices = document.createElement("ol");

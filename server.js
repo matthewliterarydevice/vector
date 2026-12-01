@@ -80,6 +80,7 @@ const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascrip
 const DATABASE_URL = process.env.DATABASE_URL;
 const NEON_AUTH_BASE_URL = process.env.NEON_AUTH_BASE_URL;
 const NEON_AUTH_JWKS_URL = process.env.NEON_AUTH_JWKS_URL;
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL?.trim() || "matthew.lit12@gmail.com";
 if (Boolean(NEON_AUTH_BASE_URL) !== Boolean(NEON_AUTH_JWKS_URL)) {
   throw new Error("Both NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL are required to enable Neon Auth.");
 }
@@ -455,7 +456,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, {
       authEnabled: neonAuthEnabled,
       authUrl: neonAuthEnabled ? NEON_AUTH_BASE_URL : null,
-      supportEmail: process.env.SUPPORT_EMAIL || null,
+      supportEmail: SUPPORT_EMAIL,
     });
   }
   if (url.pathname === "/api/register" && req.method === "POST") {

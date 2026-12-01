@@ -29,6 +29,28 @@ test("every template validates and has a unique id", () => {
   }
 });
 
+test("Force questions split Newton's laws from friction and inclines", () => {
+  assert.equal(TOPIC_BY_ID.get("F-forces").label, "Newton's laws");
+  assert.equal(TOPIC_BY_ID.get("F-friction-inclines").label, "Friction & inclines");
+  assert.equal(TEMPLATE_TOPIC_BY_ID.get("F-net-force"), "F-forces");
+  assert.equal(TEMPLATE_TOPIC_BY_ID.get("F-bucket-tension"), "F-forces");
+  assert.equal(TEMPLATE_TOPIC_BY_ID.get("F-table-pulley-tension"), "F-systems");
+  assert.equal(TEMPLATE_TOPIC_BY_ID.get("F-pull-accel"), "F-friction-inclines");
+  assert.equal(TEMPLATE_TOPIC_BY_ID.get("F-incline-accel"), "F-friction-inclines");
+
+  const bank = freshBank();
+  const frqVariants = {};
+  attachTemplates({ bank, mcVariants: {}, frqVariants });
+  for (const id of ["F-crate-acceleration-friction", "F-box-acceleration-known-friction"]) {
+    const template = templates.list.find(candidate => candidate.id === id);
+    assert.equal(frqVariants[template.replaces]().topic, "F-friction-inclines");
+  }
+  assert.equal(
+    bank.mc.find(question => question.q.startsWith("A box slides at constant velocity")).topic,
+    "F-friction-inclines",
+  );
+});
+
 test("every AP Physics 1 subtopic covers MC and FRQ at every difficulty", () => {
   const difficulties = ["e", "m", "h"];
   const unitCounts = Object.keys(TOPICS_BY_UNIT).map(unit =>
@@ -260,7 +282,7 @@ test("Kinematics acceleration-rearrangement scenario is grammatical", () => {
   const generated = fromParams(template, { vi: 4, t: 3, a: 2, dx: 21 });
   assert.equal(
     generated.q,
-    "Using Δx = vᵢt + ½at², solve for acceleration a when a glider has a displacement of 21 m over 3 s, given an initial velocity of 4 m/s.",
+    "Using Δx = v₀t + ½at², solve for acceleration a when a glider has a displacement of 21 m over 3 s, given an initial velocity of 4 m/s.",
   );
 });
 

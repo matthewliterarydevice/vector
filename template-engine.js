@@ -229,8 +229,8 @@ function attachTemplates({ bank, mcVariants, frqVariants, templates = require(".
       const g = instantiate(t, rng);
       const diagramFields = t.diagram === undefined ? {} : { diagram: g.diagram };
       return t.type === "frq"
-        ? { ...base, q: g.q, answer: g.answer, unitLabel: t.label, tolerance: t.tol ?? 0.02, ...diagramFields }
-        : { ...base, q: g.q, choices: g.choices, answer: g.answer, ...diagramFields };
+        ? { ...base, topic, q: g.q, answer: g.answer, unitLabel: t.label, tolerance: t.tol ?? 0.02, ...diagramFields }
+        : { ...base, topic, q: g.q, choices: g.choices, answer: g.answer, ...diagramFields };
     };
   }
 

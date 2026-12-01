@@ -32,7 +32,16 @@ module.exports = [
     gen: r => ({ a: r.pick([2, 4, 5, 8]), v: r.pick([20, 30, 40]) }),
     ok: p => isInt(p.v * p.v / (2 * p.a)), example: { a: 5, v: 30 },
     text: p => `A car brakes uniformly from ${p.v} m/s to rest over a distance of ${n(p.v * p.v / (2 * p.a))} m. The magnitude of its acceleration is:`,
-    answer: p => p.a, wrong: p => [p.a / 2, 2 * p.a, 3 * p.a], suffix: "m/s²" },
+    answer: p => p.a, wrong: p => [p.a / 2, 2 * p.a, 3 * p.a], suffix: "m/s²",
+    diagram: p => ({
+      type: "velocity-time",
+      initialVelocity: p.v,
+      finalVelocity: 0,
+      duration: p.v / p.a,
+      durationLabel: `Δx = ${n(p.v * p.v / (2 * p.a))} m`,
+      showValues: true,
+      description: `A velocity-time graph of a car braking uniformly from ${p.v} meters per second to rest.`,
+    }) },
 
   { type: "mc", id: "K-up-time", unit: "K", diff: "e",
     gen: r => ({ v: r.pick([10, 15, 20, 25, 30]) }), example: { v: 20 },
@@ -43,6 +52,7 @@ module.exports = [
       initialVelocity: p.v,
       finalVelocity: -p.v,
       duration: p.v / 5,
+      durationLabel: "t = ?",
       showValues: true,
       description: `A velocity-time graph for a ball thrown upward at ${p.v} meters per second and returning to its launch height.`,
     }) },
@@ -63,7 +73,15 @@ module.exports = [
     gen: r => ({ deg: r.pick([30, 45, 60]) }), example: { deg: 45 },
     text: p => `A projectile is launched at speed v at ${p.deg}° above the horizontal from level ground. Its speed at the highest point of its path is (ignore air resistance):`,
     correct: p => ({ 30: "(√3/2)v", 45: "v/√2", 60: "v/2" })[p.deg],
-    wrong: p => (p.deg === 60 ? ["zero", "v", "v/√2"] : ["zero", "v", "v/2"]) },
+    wrong: p => (p.deg === 60 ? ["zero", "v", "v/√2"] : ["zero", "v", "v/2"]),
+    diagram: p => ({
+      type: "horizontal-projectile",
+      launchSpeed: 10,
+      speedLabel: "v",
+      launchAngle: p.deg,
+      topLabel: "v_top = ?",
+      description: `A projectile launched from level ground at ${p.deg} degrees above horizontal with speed v; speed at the peak is requested.`,
+    }) },
 
   { type: "mc", id: "K-catch-up", unit: "K", diff: "h",
     gen: r => ({ a: r.pick([1, 2, 3, 4, 5]), v: r.pick([10, 15, 20, 24, 30]) }),
@@ -79,7 +97,15 @@ module.exports = [
     ok: p => isInt(p.ts) && p.ts >= 2, example: { a: 2, v1: 6, tau: 1, ts: 3, v2: 2, T: 4 },
     text: p => `An object’s velocity changes uniformly from +${n(p.v1)} m/s to −${n(p.v2)} m/s in ${f1(p.T)} s. What total distance does it travel during those ${f1(p.T)} s?`,
     answer: p => 0.5 * p.v1 * p.ts + 0.5 * p.v2 * p.tau,
-    wrong: p => [0.5 * p.v1 * p.ts - 0.5 * p.v2 * p.tau, p.v1 - p.v2, (p.v1 + p.v2) * p.T / 2], suffix: "m" },
+    wrong: p => [0.5 * p.v1 * p.ts - 0.5 * p.v2 * p.tau, p.v1 - p.v2, (p.v1 + p.v2) * p.T / 2], suffix: "m",
+    diagram: p => ({
+      type: "velocity-time",
+      initialVelocity: p.v1,
+      finalVelocity: -p.v2,
+      duration: p.T,
+      showValues: true,
+      description: `Velocity-time graph decreasing linearly from +${n(p.v1)} m/s to −${n(p.v2)} m/s over ${f1(p.T)} seconds.`,
+    }) },
 
   { type: "mc", id: "K-last-second-fall-height", unit: "K", diff: "h",
     gen: r => {
@@ -121,7 +147,16 @@ module.exports = [
     example: { east: 30, north: 40, t: 10 },
     text: p => `A runner travels ${p.east} m east, then turns north and travels ${p.north} m. The trip takes ${p.t} s. What is the magnitude of the average velocity?`,
     answer: p => Math.hypot(p.east, p.north) / p.t,
-    wrong: p => [(p.east + p.north) / p.t, p.east / p.t, p.north / p.t], suffix: "m/s" },
+    wrong: p => [(p.east + p.north) / p.t, p.east / p.t, p.north / p.t], suffix: "m/s",
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.east,
+      y: p.north,
+      xLabel: `east ${p.east} m`,
+      yLabel: `north ${p.north} m`,
+      resultLabel: "Δr = ?",
+      description: `Displacement components of ${p.east} meters east and ${p.north} meters north over ${p.t} seconds.`,
+    }) },
 
   { type: "mc", id: "K-average-acceleration-turn-mc", unit: "K", diff: "h",
     gen: r => r.pick([
@@ -149,7 +184,24 @@ module.exports = [
   { type: "frq", id: "K-cyclist", unit: "K", diff: "h", label: "m",
     gen: r => ({ a: r.pick([1, 1.5, 2, 2.5, 3]), t1: r.pick([4, 5, 6, 8]), t2: r.pick([3, 4, 5, 6]) }), example: { a: 1.5, t1: 6, t2: 5 },
     text: p => `A cyclist starts from rest and accelerates uniformly at ${n(p.a)} m/s² for ${f1(p.t1)} s, then coasts at constant speed for another ${f1(p.t2)} s. What total distance does she travel?`,
-    answer: p => 0.5 * p.a * p.t1 ** 2 + p.a * p.t1 * p.t2 },
+    answer: p => 0.5 * p.a * p.t1 ** 2 + p.a * p.t1 * p.t2,
+    diagram: p => {
+      const vmax = p.a * p.t1;
+      const total = p.t1 + p.t2;
+      return {
+        type: "xy-graph",
+        yLabel: "v (m/s)",
+        xLabel: "time t (s)",
+        points: [
+          { x: 0, y: 0 },
+          { x: p.t1, y: vmax, label: `a = ${n(p.a)} m/s²` },
+          { x: total, y: vmax },
+        ],
+        xTicks: [{ value: 0, label: "0" }, { value: p.t1, label: `${n(p.t1)} s` }, { value: total, label: `${n(total)} s` }],
+        areaLabel: "Δx = ?",
+        description: `Two-stage velocity-time graph: constant acceleration ${n(p.a)} m/s² from rest for ${f1(p.t1)} s, then constant speed for ${f1(p.t2)} s.`,
+      };
+    } },
 
   { type: "frq", id: "K-train-slow", unit: "K", diff: "h", label: "m/s²",
     gen: r => {
@@ -158,7 +210,16 @@ module.exports = [
     },
     ok: p => p.v2 < p.v1 && isInt(p.d) && p.d <= 600, example: { v1: 25, v2: 15, a: 1, d: 200 },
     text: p => `A train slows uniformly from ${p.v1} m/s to ${p.v2} m/s while covering ${p.d} m. What is the magnitude of its acceleration?`,
-    answer: p => p.a },
+    answer: p => p.a,
+    diagram: p => ({
+      type: "velocity-time",
+      initialVelocity: p.v1,
+      finalVelocity: p.v2,
+      duration: (p.v1 - p.v2) / p.a,
+      durationLabel: `Δx = ${p.d} m`,
+      showValues: true,
+      description: `Velocity-time graph of a train slowing uniformly from ${p.v1} m/s to ${p.v2} m/s over ${p.d} meters.`,
+    }) },
 
   { type: "frq", id: "K-throw-up-height", unit: "K", diff: "e", label: "m",
     gen: r => ({ v: r.pick([15, 20, 25, 30]) }), example: { v: 25 },
@@ -168,7 +229,14 @@ module.exports = [
   { type: "frq", id: "K-plane-package", unit: "K", diff: "h", label: "m",
     gen: r => ({ vx: r.pick([30, 40, 45, 50, 60]), t: r.pick([3, 4, 5, 6]) }), example: { vx: 45, t: 5 },
     text: p => `A plane flying horizontally at ${p.vx} m/s at an altitude of ${5 * p.t * p.t} m releases a package (g = 10 m/s², no air resistance). How far horizontally from the release point does the package land?`,
-    answer: p => p.vx * p.t },
+    answer: p => p.vx * p.t,
+    diagram: p => ({
+      type: "horizontal-projectile",
+      launchSpeed: p.vx,
+      knownHeight: 5 * p.t * p.t,
+      knownRange: null,
+      description: `A package released horizontally at ${p.vx} m/s from altitude ${5 * p.t * p.t} m; horizontal landing distance is unknown.`,
+    }) },
 
   { type: "frq", id: "K-kick-range", unit: "K", diff: "h", label: "m",
     gen: r => ({ v0: r.pick([10, 15, 20, 25, 30]), ...r.pick(TRI) }), example: { v0: 20, deg: 37, s: 0.6, c: 0.8 },
@@ -178,9 +246,10 @@ module.exports = [
       type: "vector-addition",
       x: p.v0 * p.c,
       y: p.v0 * p.s,
-      xLabel: `horizontal ${f1(p.v0 * p.c)} m/s`,
-      yLabel: `vertical ${f1(p.v0 * p.s)} m/s`,
-      resultLabel: `launch speed ${p.v0} m/s`,
+      xLabel: `v_x = ${f1(p.v0 * p.c)} m/s`,
+      yLabel: `v_y = ${f1(p.v0 * p.s)} m/s`,
+      resultLabel: `v_0 = ${p.v0} m/s`,
+      angleLabel: `${p.deg}°`,
       description: `The launch velocity of ${p.v0} meters per second is resolved into horizontal and vertical components at ${p.deg} degrees.`,
     }) },
 
@@ -194,7 +263,15 @@ module.exports = [
     gen: r => ({ v1: r.pick([0, 5, 10, 15]), v2: r.pick([20, 25, 30]), t: r.pick([4, 5, 8, 10]) }),
     ok: p => p.v2 > p.v1 && dp((p.v2 - p.v1) / p.t, 2),
     text: p => `A car speeds up uniformly from ${p.v1 === 0 ? "rest" : `${p.v1} m/s`} to ${p.v2} m/s in ${p.t} s. What is the magnitude of its acceleration?`,
-    answer: p => (p.v2 - p.v1) / p.t },
+    answer: p => (p.v2 - p.v1) / p.t,
+    diagram: p => ({
+      type: "velocity-time",
+      initialVelocity: p.v1,
+      finalVelocity: p.v2,
+      duration: p.t,
+      showValues: true,
+      description: `Velocity-time graph increasing uniformly from ${p.v1} m/s to ${p.v2} m/s over ${p.t} seconds.`,
+    }) },
 
   { type: "frq", id: "K-projectile-horizontal-component", unit: "K", diff: "e", label: "m/s",
     gen: r => ({ v0: r.pick([10, 15, 20, 25]), ...r.pick(TRI) }),
@@ -205,9 +282,10 @@ module.exports = [
       type: "vector-addition",
       x: p.v0 * p.c,
       y: p.v0 * p.s,
-      xLabel: "vₓ = ?",
-      yLabel: "vᵧ",
-      resultLabel: `v₀ = ${p.v0} m/s · ${p.deg}°`,
+      xLabel: "v_x = ?",
+      yLabel: "v_y",
+      resultLabel: `v_0 = ${p.v0} m/s`,
+      angleLabel: `${p.deg}°`,
       description: `Velocity components for a ${p.v0} meters per second launch at ${p.deg} degrees above horizontal.`,
     }) },
 
@@ -289,7 +367,15 @@ module.exports = [
   { type: "frq", id: "K-max-height-angle", unit: "K", diff: "h", label: "m",
     gen: r => ({ v0: r.pick([10, 15, 20, 25, 30]), ...r.pick(TRI) }),
     text: p => `A ball is launched from level ground at ${p.v0} m/s at ${p.deg}° above the horizontal (sin ${p.deg}° = ${f2(p.s)}, g = 10 m/s²). What maximum height above the ground does it reach?`,
-    answer: p => (p.v0 * p.s) ** 2 / 20 },
+    answer: p => (p.v0 * p.s) ** 2 / 20,
+    diagram: p => ({
+      type: "horizontal-projectile",
+      launchSpeed: p.v0,
+      speedLabel: `v_0 = ${p.v0} m/s`,
+      launchAngle: p.deg,
+      heightLabel: "H = ?",
+      description: `Projectile launched at ${p.v0} m/s at ${p.deg} degrees above horizontal; maximum height H is unknown.`,
+    }) },
 
   { type: "frq", id: "K-speed-at-height", unit: "K", diff: "h", label: "m/s",
     gen: r => {
@@ -304,7 +390,24 @@ module.exports = [
     gen: r => ({ a1: r.pick([1, 2, 3, 4]), t1: r.pick([4, 5, 6, 8, 10]), a2: r.pick([2, 4, 5]) }),
     ok: p => dp(0.5 * p.a1 * p.t1 ** 2 + (p.a1 * p.t1) ** 2 / (2 * p.a2), 1),
     text: p => `A car starts from rest and accelerates uniformly at ${n(p.a1)} m/s² for ${p.t1} s. The driver then brakes with a constant deceleration of ${n(p.a2)} m/s² until the car stops. What total distance does the car travel?`,
-    answer: p => 0.5 * p.a1 * p.t1 ** 2 + (p.a1 * p.t1) ** 2 / (2 * p.a2) },
+    answer: p => 0.5 * p.a1 * p.t1 ** 2 + (p.a1 * p.t1) ** 2 / (2 * p.a2),
+    diagram: p => {
+      const vmax = p.a1 * p.t1;
+      const total = p.t1 + vmax / p.a2;
+      return {
+        type: "xy-graph",
+        yLabel: "v (m/s)",
+        xLabel: "time t (s)",
+        points: [
+          { x: 0, y: 0 },
+          { x: p.t1, y: vmax, label: `a_1 = ${n(p.a1)} m/s²` },
+          { x: total, y: 0, label: `stops` },
+        ],
+        xTicks: [{ value: 0, label: "0" }, { value: p.t1, label: `${p.t1} s` }],
+        areaLabel: "Δx = ?",
+        description: `Two-stage velocity-time graph: car accelerates at ${n(p.a1)} m/s² for ${p.t1} s, then brakes at ${n(p.a2)} m/s² to rest.`,
+      };
+    } },
 
   // ------------------------------------------------------------------ average vectors during a turn
   { type: "frq", id: "K-average-velocity-turn", unit: "K", diff: "h", label: "m/s", tol: 0.03,
@@ -449,19 +552,48 @@ module.exports = [
     gen: r => ({ v: r.pick([5, 6, 8, 10]), current: r.pick([1, 1.5, 2, 2.5, 3]), width: r.pick([100, 150, 200, 250]) }),
     example: { v: 8, current: 2, width: 160 },
     text: p => `A boat moves at ${f1(p.v)} m/s relative to the water and points straight across a ${p.width} m wide river. The river flows downstream at ${f1(p.current)} m/s. How far downstream does the boat land?`,
-    answer: p => p.current * p.width / p.v },
+    answer: p => p.current * p.width / p.v,
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.current,
+      y: p.v,
+      xLabel: `current ${f1(p.current)} m/s`,
+      yLabel: `across ${f1(p.v)} m/s`,
+      resultLabel: "net velocity",
+      description: `Boat velocity ${f1(p.v)} m/s across combined with river current ${f1(p.current)} m/s downstream.`,
+    }) },
 
   { type: "frq", id: "K-river-direct-track-angle", unit: "K", diff: "h", label: "°",
     gen: r => ({ v: r.pick([5, 6, 8, 10]), current: r.pick([1, 1.5, 2, 2.5, 3]) }),
     example: { v: 8, current: 2 },
     text: p => `A boat points straight across a river at ${f1(p.v)} m/s relative to the water while the river flows downstream at ${f1(p.current)} m/s. At what angle downstream from straight across does the boat actually move?`,
-    answer: p => Math.atan2(p.current, p.v) * 180 / Math.PI },
+    answer: p => Math.atan2(p.current, p.v) * 180 / Math.PI,
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.v,
+      y: p.current,
+      xLabel: `across ${f1(p.v)} m/s`,
+      yLabel: `current ${f1(p.current)} m/s`,
+      resultLabel: "actual path",
+      angleLabel: "θ = ?",
+      description: `Right-angle boat speed ${f1(p.v)} m/s across and downstream current ${f1(p.current)} m/s.`,
+    }) },
 
   { type: "frq", id: "K-river-straight-crossing-angle", unit: "K", diff: "h", label: "°",
     gen: r => ({ v: r.pick([8, 10, 12, 15]), current: r.pick([3, 4, 5, 6]) }),
     example: { v: 10, current: 6 },
     text: p => `A river flows downstream at ${f1(p.current)} m/s, and a boat moves at ${p.v} m/s relative to the water. At what angle upstream from straight across must the boat point to travel straight across?`,
-    answer: p => Math.asin(p.current / p.v) * 180 / Math.PI },
+    answer: p => Math.asin(p.current / p.v) * 180 / Math.PI,
+    diagram: p => ({
+      type: "vector-addition",
+      x: Math.sqrt(p.v * p.v - p.current * p.current),
+      y: p.current,
+      xLabel: "net across",
+      yLabel: `current ${f1(p.current)} m/s`,
+      resultLabel: `boat ${p.v} m/s`,
+      angleLabel: "θ = ?",
+      description: `Boat headed upstream at speed ${p.v} m/s to cancel a ${f1(p.current)} m/s current and cross straight.`,
+    }) },
 
   { type: "frq", id: "K-river-compensated-cross-time", unit: "K", diff: "h", label: "s",
     gen: r => ({ v: r.pick([8, 10, 12, 15]), current: r.pick([3, 4, 5, 6]), width: r.pick([120, 180, 240, 300]) }),
@@ -483,13 +615,32 @@ module.exports = [
     gen: r => ({ air: r.pick([120, 160, 200, 240]), wind: r.pick([20, 30, 40, 50]) }),
     example: { air: 200, wind: 40 },
     text: p => `An airplane points due north with an airspeed of ${p.air} m/s while a wind blows ${p.wind} m/s due east. At what angle east of north is its ground track?`,
-    answer: p => Math.atan2(p.wind, p.air) * 180 / Math.PI },
+    answer: p => Math.atan2(p.wind, p.air) * 180 / Math.PI,
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.air,
+      y: p.wind,
+      xLabel: `north ${p.air} m/s`,
+      yLabel: `east ${p.wind} m/s`,
+      resultLabel: "ground track",
+      angleLabel: "θ = ?",
+      description: `Airspeed ${p.air} m/s north combined with crosswind ${p.wind} m/s east.`,
+    }) },
 
   { type: "frq", id: "K-plane-wind-crosswind-speed", unit: "K", diff: "h", label: "m/s",
     gen: r => ({ air: r.pick([120, 150, 180, 200]), wind: r.pick([20, 30, 40, 50]) }),
     example: { air: 150, wind: 40 },
     text: p => `An airplane points due north at ${p.air} m/s through the air while a ${p.wind} m/s wind blows due east. What is the airplane's ground speed?`,
-    answer: p => Math.sqrt(p.air * p.air + p.wind * p.wind) },
+    answer: p => Math.sqrt(p.air * p.air + p.wind * p.wind),
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.wind,
+      y: p.air,
+      xLabel: `east ${p.wind} m/s`,
+      yLabel: `north ${p.air} m/s`,
+      resultLabel: "ground speed = ?",
+      description: `Airspeed ${p.air} m/s north combined with ${p.wind} m/s east wind.`,
+    }) },
 
   { type: "frq", id: "K-plane-wind-corrected-heading", unit: "K", diff: "h", label: "°",
     gen: r => ({ air: r.pick([200, 250, 300]), wind: r.pick([30, 40, 50, 60]) }),
@@ -515,7 +666,7 @@ module.exports = [
       return { vi, t, a, dx: vi * t + 0.5 * a * t * t };
     },
     example: { vi: 4, t: 3, a: 2, dx: 21 },
-    text: p => `Using Δx = vᵢt + ½at², solve for acceleration a when an object has a displacement of ${n(p.dx)} m over ${p.t} s, given an initial velocity of ${p.vi} m/s.`,
+    text: p => `Using Δx = v₀t + ½at², solve for acceleration a when an object has a displacement of ${n(p.dx)} m over ${p.t} s, given an initial velocity of ${p.vi} m/s.`,
     answer: p => 2 * (p.dx - p.vi * p.t) / (p.t * p.t) },
 
   // ---------------------------------------------------------- static replacements
@@ -583,7 +734,16 @@ module.exports = [
     gen: r => ({ a: r.pick([1.5, 2, 2.5, 3]), t: r.pick([4, 5, 6, 8, 10]) }),
     example: { a: 2.5, t: 8 },
     text: p => `A car starts from rest and accelerates uniformly at ${n(p.a)} m/s² for ${p.t} s. How far does it travel?`,
-    answer: p => 0.5 * p.a * p.t ** 2 },
+    answer: p => 0.5 * p.a * p.t ** 2,
+    diagram: p => ({
+      type: "velocity-time",
+      initialVelocity: 0,
+      finalVelocity: p.a * p.t,
+      duration: p.t,
+      finalLabel: `a = ${n(p.a)} m/s²`,
+      showValues: true,
+      description: `Velocity-time graph of a car accelerating uniformly from rest at ${n(p.a)} m/s² for ${p.t} seconds.`,
+    }) },
 
   { type: "frq", id: "K-horizontal-projectile-frq-range", unit: "K", diff: "m", replaces: 2, label: "m",
     gen: r => {

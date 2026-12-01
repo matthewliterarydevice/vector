@@ -7,5 +7,8 @@ export function formatPhysicsNotation(text, notation = STANDARD_PHYSICS_NOTATION
   return text
     .replace(/[vV]₀/g, symbol => `${symbol[0]}ᵢ`)
     .replace(/\b([vV])_0\b/g, "$1_i")
+    .replace(/\bv(?=\s*=\s*vᵢ)/g, "v_f")
+    .replace(/\bv(?=²\s*=\s*vᵢ²)/g, "v_f")
+    .replace(/(\+\s*)v(?=\)t\b)/g, "$1v_f")
     .replace(/Δx/g, "d");
 }

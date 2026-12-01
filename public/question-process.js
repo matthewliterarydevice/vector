@@ -22,9 +22,14 @@ export const SUBUNIT_FORMULAS = {
     formulas: ["v_AC = v_AB + v_BC", "v = √(v_x² + v_y²)", "tan θ = v_y / v_x", "v_avg = Δr / Δt", "a_avg = Δv / Δt"],
   },
   "F-forces": {
-    label: "Newton's Laws, Friction & Inclines",
+    label: "Newton's laws",
     constants: "g ≈ 10 m/s²",
-    formulas: ["ΣF = ma", "F_g = mg", "F_N − mg = ma (vertical)", "F_AB = −F_BA", "|f_s| ≤ μ_s|F_N|", "f_k = μ_k F_N", "F_∥ = mg sin θ", "F_N = mg cos θ", "|F_s| = k|Δx|"],
+    formulas: ["ΣF = ma", "F_g = mg", "F_N − mg = ma (vertical)", "F_AB = −F_BA", "|F_s| = k|Δx|"],
+  },
+  "F-friction-inclines": {
+    label: "Friction & inclines",
+    constants: "g ≈ 10 m/s²",
+    formulas: ["|f_s| ≤ μ_s|F_N|", "f_k = μ_k F_N", "F_∥ = mg sin θ", "F_N = mg cos θ"],
   },
   "F-systems": {
     label: "Connected Systems",
