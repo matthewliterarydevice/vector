@@ -6,11 +6,17 @@ function compareUsernames(first, second) {
     String(first.id).localeCompare(String(second.id));
 }
 
-function browsePlayers(users, { search = "", offset = 0, limit = 30, getStats = user => user.stats || {} } = {}) {
+function browsePlayers(users, {
+  search = "",
+  offset = 0,
+  limit = 30,
+  getStats = user => user.stats || {},
+  isVisible = () => true,
+} = {}) {
   const query = search.trim().toLowerCase();
   return Object.values(users || {})
     .filter(user => !user.isGuest && typeof user.username === "string" &&
-      user.username.toLowerCase().includes(query))
+      user.username.toLowerCase().includes(query) && isVisible(user))
     .sort(compareUsernames)
     .slice(offset, offset + limit)
     .map(user => ({ user, stats: getStats(user) }));

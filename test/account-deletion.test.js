@@ -14,9 +14,11 @@ test("deleting an account removes its profile and anonymizes opponent history", 
       deleted: {
         username: "VectorPlayer",
         history: [{ opponent: "OtherPlayer" }],
+        blockedUserIds: ["other"],
       },
       other: {
         username: "OtherPlayer",
+        blockedUserIds: ["deleted", "another"],
         history: [
           { opponent: "VectorPlayer", opponentUsername: "VectorPlayer", opponentId: "deleted" },
           { opponent: "vectorplayer", opponentUsername: "VectorPlayer" },
@@ -24,14 +26,23 @@ test("deleting an account removes its profile and anonymizes opponent history", 
         ],
       },
     },
+    reports: [
+      { reporterId: "deleted", reporterUsername: "VectorPlayer", targetId: "other", targetUsername: "OtherPlayer" },
+      { reporterId: "other", reporterUsername: "OtherPlayer", targetId: "deleted", targetUsername: "VectorPlayer" },
+    ],
   };
 
   assert.equal(deleteAccountData(db, "deleted"), true);
   assert.equal(db.users.deleted, undefined);
+  assert.deepEqual(db.users.other.blockedUserIds, ["another"]);
   assert.deepEqual(db.users.other.history, [
     { opponent: "Deleted player", opponentUsername: null },
     { opponent: "Deleted player", opponentUsername: null },
     { opponent: "Unrelated", opponentUsername: "Unrelated", opponentId: "unrelated" },
+  ]);
+  assert.deepEqual(db.reports, [
+    { reporterUsername: "Deleted player", targetId: "other", targetUsername: "OtherPlayer", reporterDeleted: true },
+    { reporterId: "other", reporterUsername: "OtherPlayer", targetUsername: "Deleted player", targetDeleted: true },
   ]);
 });
 

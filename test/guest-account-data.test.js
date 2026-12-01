@@ -19,12 +19,14 @@ test("linking a guest merges casual stats and history without changing Ranked da
   const account = {
     stats: { games: 4, wins: 3, losses: 1, draws: 0, rubies: 2, rankedGames: 2, rankedWins: 1, rating: 1080 },
     history: [{ playedAt: "2025-02-01T00:00:00Z", id: "registered-match" }],
+    blockedUserIds: ["registered-block"],
     ownedFrames: ["mint"],
     equippedFrame: "mint",
   };
   const guest = {
     stats: { games: 2, wins: 1, losses: 1, draws: 0, rubies: 5, rankedGames: 99, rankedWins: 99, rating: 9999 },
     history: [{ playedAt: "2025-03-01T00:00:00Z", id: "guest-match" }],
+    blockedUserIds: ["guest-block", "registered-block"],
     ownedFrames: ["solar", "mint"],
     equippedFrame: "solar",
   };
@@ -36,6 +38,7 @@ test("linking a guest merges casual stats and history without changing Ranked da
     rankedGames: 2, rankedWins: 1, rating: 1080,
   });
   assert.deepEqual(merged.history.map(match => match.id), ["guest-match", "registered-match"]);
+  assert.deepEqual(merged.blockedUserIds, ["registered-block", "guest-block"]);
   assert.deepEqual(merged.ownedFrames, ["mint", "solar"]);
   assert.equal(merged.equippedFrame, "mint");
 });

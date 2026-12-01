@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const bank = require("../questions.json");
-const { createQuestionSelector, questionKey } = require("../question-selection");
+const { createQuestionSelector, InsufficientTopicQuestionsError, questionKey } = require("../question-selection");
 const { TOPICS_BY_UNIT, TOPIC_BY_ID } = require("../question-topics");
 const { attachTemplates } = require("../template-engine");
 
@@ -124,6 +124,32 @@ test("selected subtopics are prioritized while preserving quiz balance", () => {
   assert.equal(questions.filter(question => question.t === "f").length, 2);
   assert.ok(selectedQuestions.some(question => question.topic === selectedTopicIds[0]));
   assert.deepEqual(topics.map(topic => topic.id), selectedTopicIds);
+});
+
+test("scoped quizzes exclude unselected subtopics", () => {
+  const questionBank = structuredClone(bank);
+  const mcVariants = {};
+  const frqVariants = {};
+  attachTemplates({ bank: questionBank, mcVariants, frqVariants });
+  const selector = selectorFor(questionBank, mcVariants, frqVariants);
+  const selectedTopicIds = ["F-forces", "F-systems"];
+  const { questions, topics } = selector.pickWithinTopics("F", "casual", selectedTopicIds);
+
+  assert.equal(questions.length, 5);
+  assert.ok(questions.every(question => selectedTopicIds.includes(question.topic)));
+  assert.deepEqual(topics.map(topic => topic.id), selectedTopicIds);
+});
+
+test("scoped quizzes reject topic pools that cannot fill a full match", () => {
+  const selector = selectorFor({
+    mc: [{ unit: "K", diff: "e", topic: "K-motion" }],
+    frq: [{ unit: "K", diff: "h", topic: "K-motion" }],
+  });
+
+  assert.throws(
+    () => selector.pickWithinTopics("K", "casual", ["K-motion"]),
+    InsufficientTopicQuestionsError,
+  );
 });
 
 test("selected subtopics must belong to the requested subject and be unique", () => {

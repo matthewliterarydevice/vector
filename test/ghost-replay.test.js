@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { findReplayableRunById, ghostAnswerDelay, isValidRunId, replayableMatches, selectGhostMatch } = require("../ghost-replay");
+const { findReplayableRunById, ghostAnswerDelay, ghostableMatches, isValidRunId, replayableMatches, selectGhostMatch } = require("../ghost-replay");
 
 function question(index, overrides = {}) {
   return {
@@ -17,8 +17,8 @@ function question(index, overrides = {}) {
   };
 }
 
-test("ghost selection requires recorded timing, chooses randomly from the 5 most recent matches, and skips 0-score matches", () => {
-  const recent = Array.from({ length: 7 }, (_, idx) => ({
+test("ghost selection requires recorded timing, chooses randomly from the 8 most recent matches, and skips weak performances", () => {
+  const recent = Array.from({ length: 10 }, (_, idx) => ({
     id: idx,
     questions: Array.from({ length: 5 }, (_, q) =>
       question(idx * 5 + q, { playerAnswer: idx === 1 ? 0 : 1 })),
@@ -27,15 +27,43 @@ test("ghost selection requires recorded timing, chooses randomly from the 5 most
     questions: Array.from({ length: 5 }, (_, q) => question(q, { responseTimeMs: undefined })),
   };
   const invalid = { questions: [question(99)] };
-  const legacyAp = { questions: Array.from({ length: 5 }, (_, index) => question(index, { difficulty: "a" })) };
+  const legacyAp = { questions: Array.from({ length: 5 }, (_, index) =>
+    question(index, { difficulty: "a", playerAnswer: 1 })) };
 
   assert.equal(replayableMatches([recent[0], untimedLegacy, invalid, recent[1], legacyAp]).length, 3);
   assert.equal(selectGhostMatch([untimedLegacy]), null);
-  // Only the 5 most recent timed matches (indices 0..4) are eligible, and 0-score index 1 is skipped -> pool is [0, 2, 3, 4]
+  // Only the 8 most recent timed matches (indices 0..7) are considered, and weak index 1 is skipped.
+  assert.deepEqual(ghostableMatches([recent[0], untimedLegacy, invalid, ...recent.slice(1)]).map(match => match.id),
+    [0, 2, 3, 4, 5, 6, 7]);
   assert.equal(selectGhostMatch([recent[0], untimedLegacy, invalid, ...recent.slice(1)], () => 0).match, recent[0]);
   assert.equal(selectGhostMatch([recent[0], untimedLegacy, invalid, ...recent.slice(1)], () => 0.25).match, recent[2]);
-  assert.equal(selectGhostMatch([recent[0], untimedLegacy, invalid, ...recent.slice(1)], () => 0.99).match, recent[4]);
+  assert.equal(selectGhostMatch([recent[0], untimedLegacy, invalid, ...recent.slice(1)], () => 0.99).match, recent[7]);
   assert.ok(selectGhostMatch([legacyAp], () => 0).questions.every(item => item.difficulty === "h"));
+});
+
+test("ghost eligibility requires 3 of the first 5 correct, excluding the tiebreaker", () => {
+  const weak = {
+    id: "weak",
+    questions: Array.from({ length: 5 }, (_, idx) =>
+      question(idx, { playerAnswer: idx < 2 ? 1 : 0 })),
+  };
+  const weakWithCorrectTiebreaker = {
+    id: "weak-tiebreaker",
+    questions: [
+      ...Array.from({ length: 5 }, (_, idx) =>
+        question(idx, { playerAnswer: idx < 2 ? 1 : 0 })),
+      question(5, { playerAnswer: 1 }),
+    ],
+  };
+  const qualifying = {
+    id: "qualifying",
+    questions: Array.from({ length: 5 }, (_, idx) =>
+      question(idx, { playerAnswer: idx < 3 ? 1 : 0 })),
+  };
+
+  assert.deepEqual(ghostableMatches([weak, weakWithCorrectTiebreaker, qualifying]), [qualifying]);
+  assert.equal(selectGhostMatch([weak, weakWithCorrectTiebreaker]), null);
+  assert.equal(selectGhostMatch([weak, qualifying], () => 0).match, qualifying);
 });
 
 test("ghost replay uses exact recorded timing and unanswered questions wait out the limit", () => {

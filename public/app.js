@@ -375,6 +375,9 @@ const PRACTICE_TIMER_PRESETS = Object.freeze([
 ]);
 let ws, role = null, names = {}, units = {}, topics = {}, modes = {}, mine = null, questionIndex = null, deadlineAt = null, graceEndsAt = null, timer = null, ready = false;
 let account = null, authMode = "login", queued = false, countdownTimer = null;
+let reportTargetUsername = null, endOpponentUsername = null, endOpponentBlocked = false;
+let onlineTopicPickerUnit = null;
+const onlineTopicSelections = new Map();
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
 let audioMasterGain = null, effectsAudioGain = null, tickAudioGain = null;
 let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, matchAvatarFrames = {}, matchPlayerCosmetics = {}, opponentFinished = false, lastAnswerMessage = "";
@@ -631,7 +634,10 @@ function setLobbySection(section) {
   }
   $("matchUnitControls").hidden = section === "bot" || section === "practice";
   $("matchUnitControls").open = section === "online";
-  if (section === "players") void loadPlayers(true);
+  if (section === "players") {
+    void loadPlayers(true);
+    void loadBlockedPlayers();
+  }
 }
 function msg(t) { $("msg").textContent = t || ""; }
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
@@ -1026,6 +1032,8 @@ function updateMatchControls() {
   $("queueBtn").disabled = !canPlay;
   $("botMatchBtn").disabled = !canPlay || queued;
   $("practiceBtn").disabled = !canPlay || queued;
+  document.querySelectorAll("#units input, #onlineTopics input")
+    .forEach(input => { input.disabled = queued; });
   if ($("acceptChallengeBtn")) {
     $("acceptChallengeBtn").disabled = !canPlay || queued || !pendingChallengeRunId;
   }
@@ -1056,6 +1064,7 @@ function updateSelectedModeInfo() {
       ? `Your Ranked rating: ${account.stats.rating} Elo`
       : "Sign in to see your Ranked rating.";
   }
+  updateOnlineTopicPicker();
 }
 
 function renderDirectoryPlayer(player) {
@@ -1101,13 +1110,97 @@ function renderDirectoryPlayer(player) {
   const challenge = document.createElement("button");
   challenge.className = "btn ghost directory-challenge";
   challenge.type = "button";
-  challenge.dataset.ghostUsername = player.username;
-  challenge.dataset.canGhost = String(player.canGhost);
-  challenge.textContent = player.canGhost ? "Play their ghost" : "No replay yet";
-  challenge.disabled = !player.canGhost || !ready || !account || queued;
+  const canInteract = !player.blockedByMe && !player.blockedByThem && !player.isSelf;
+  challenge.textContent = canInteract && player.canGhost ? "Play their ghost" :
+    player.blockedByMe || player.blockedByThem ? "Blocked" : player.isSelf ? "Your profile" : "Ghost unavailable";
+  challenge.disabled = !canInteract || !player.canGhost || !ready || !account || queued;
   challenge.onclick = () => challengeGhost(player.username);
-  row.append(identity, challenge);
+  const actions = document.createElement("div");
+  actions.className = "directory-actions";
+  actions.append(challenge);
+
+  const block = document.createElement("button");
+  block.className = "btn ghost directory-safety-button";
+  block.type = "button";
+  block.hidden = player.isSelf;
+  const updateBlockButton = () => {
+    block.textContent = player.blockedByMe ? "Unblock" : "Block";
+    block.disabled = !account;
+  };
+  updateBlockButton();
+  block.addEventListener("click", async () => {
+    block.disabled = true;
+    try {
+      const result = await togglePlayerBlock(player.username, player.blockedByMe);
+      player.blockedByMe = result.blocked;
+      updateBlockButton();
+      challenge.textContent = player.blockedByMe || player.blockedByThem
+        ? "Blocked"
+        : player.canGhost ? "Play their ghost" : "Ghost unavailable";
+      challenge.disabled = player.blockedByMe || player.blockedByThem ||
+        !player.canGhost || !ready || !account || queued;
+      $("playersMessage").textContent = player.blockedByMe
+        ? `${player.username} is blocked. They cannot match or chat with you.`
+        : `${player.username} is unblocked.`;
+      void loadBlockedPlayers();
+    } catch (error) {
+      $("playersMessage").textContent = error.message;
+    } finally {
+      updateBlockButton();
+    }
+  });
+
+  const report = document.createElement("button");
+  report.className = "btn ghost directory-safety-button";
+  report.type = "button";
+  report.textContent = "Report";
+  report.disabled = !account || player.isSelf;
+  report.onclick = () => openReportDialog(player.username);
+  actions.append(block, report);
+  row.append(identity, actions);
   return row;
+}
+
+function openReportDialog(username) {
+  reportTargetUsername = username;
+  $("reportTargetLabel").textContent = `Reporting ${username}`;
+  $("reportStatus").textContent = "";
+  $("reportDetails").value = "";
+  $("reportReason").value = "harassment";
+  $("reportDialog").showModal();
+}
+
+async function submitPlayerReport(event) {
+  event.preventDefault();
+  if (!reportTargetUsername) return;
+  const submitButton = $("submitReport");
+  submitButton.disabled = true;
+  $("reportStatus").textContent = "Submitting report…";
+  try {
+    await api("/api/reports", {
+      method: "POST",
+      body: JSON.stringify({
+        username: reportTargetUsername,
+        reason: $("reportReason").value,
+        details: $("reportDetails").value,
+      }),
+    });
+    $("reportStatus").textContent = "Thank you. Your report was sent to the moderation team.";
+    $("playersMessage").textContent = "Report submitted.";
+    window.setTimeout(() => $("reportDialog").close(), 900);
+    reportTargetUsername = null;
+  } catch (error) {
+    $("reportStatus").textContent = error.message || "Could not submit your report.";
+  } finally {
+    submitButton.disabled = false;
+  }
+}
+
+async function togglePlayerBlock(username, currentlyBlocked) {
+  return api("/api/blocks", {
+    method: "POST",
+    body: JSON.stringify({ username, blocked: !currentlyBlocked }),
+  });
 }
 
 async function loadPlayers(reset = true) {
@@ -1136,6 +1229,45 @@ async function loadPlayers(reset = true) {
     }
   } finally {
     if (requestId === playerRequestId) $("playerLoadMore").disabled = false;
+  }
+}
+
+async function loadBlockedPlayers() {
+  const list = $("blockedPlayerList");
+  list.replaceChildren();
+  if (!account) {
+    $("blockedPlayersMessage").textContent = "Create a player profile to manage blocked players.";
+    return;
+  }
+  $("blockedPlayersMessage").textContent = "Loading blocked players…";
+  try {
+    const result = await api("/api/blocks");
+    result.players.forEach(player => {
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = player.username;
+      const unblock = document.createElement("button");
+      unblock.className = "btn ghost";
+      unblock.type = "button";
+      unblock.textContent = "Unblock";
+      unblock.addEventListener("click", async () => {
+        unblock.disabled = true;
+        try {
+          await togglePlayerBlock(player.username, true);
+          await Promise.all([loadBlockedPlayers(), loadPlayers(true)]);
+        } catch (error) {
+          $("blockedPlayersMessage").textContent = error.message || "Could not unblock this player.";
+          unblock.disabled = false;
+        }
+      });
+      item.append(name, unblock);
+      list.append(item);
+    });
+    $("blockedPlayersMessage").textContent = result.players.length
+      ? `${result.players.length} blocked player${result.players.length === 1 ? "" : "s"}`
+      : "You have not blocked any players.";
+  } catch (error) {
+    $("blockedPlayersMessage").textContent = error.message || "Could not load blocked players.";
   }
 }
 
@@ -1217,7 +1349,8 @@ function showAccount(user) {
     $("guestLinkAccount").hidden = !user.isGuest;
     $("editAvatar").hidden = Boolean(user.isGuest);
     $("rankedSummary").hidden = Boolean(user.isGuest);
-    $("deleteAccount").hidden = Boolean(user.isGuest);
+    $("deleteAccount").hidden = false;
+    $("deleteAccount").textContent = user.isGuest ? "Delete guest data" : "Delete account";
     $("logout").hidden = Boolean(user.isGuest);
     for (const imgId of ["avatarImage", "profileAvatar"]) {
       const img = $(imgId);
@@ -1395,6 +1528,68 @@ function buildChips() {
   updateSelectedModeInfo();
 }
 
+function updateOnlineTopicSummary() {
+  const container = $("onlineTopics");
+  const summary = $("onlineTopicSummary");
+  const selectedIds = [...container.querySelectorAll("input:checked")].map(input => input.value);
+  const availableCount = container.querySelectorAll("input").length;
+  summary.textContent = !selectedIds.length
+    ? "All topics"
+    : selectedIds.length === availableCount
+      ? `All ${availableCount}`
+      : `${selectedIds.length} selected`;
+  if (onlineTopicPickerUnit) onlineTopicSelections.set(onlineTopicPickerUnit, selectedIds);
+}
+
+function renderOnlineTopicPicker(unit) {
+  const container = $("onlineTopics");
+  const selectedIds = new Set(onlineTopicSelections.get(unit) || []);
+  onlineTopicPickerUnit = unit;
+  container.replaceChildren();
+  for (const topic of topics[unit] || []) {
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = topic.id;
+    checkbox.checked = selectedIds.has(topic.id);
+    checkbox.addEventListener("change", updateOnlineTopicSummary);
+    label.append(checkbox, document.createTextNode(topic.label));
+    container.append(label);
+  }
+  updateOnlineTopicSummary();
+}
+
+function updateOnlineTopicPicker() {
+  const selectedUnits = [...$("units").querySelectorAll("input:checked")].map(input => input.value);
+  const picker = $("onlineTopicPicker");
+  const hint = $("onlineTopicHint");
+  if (onlineTopicPickerUnit) updateOnlineTopicSummary();
+  const selectedMode = document.querySelector("#modes input:checked")?.value;
+  if (selectedMode === "ranked") {
+    picker.hidden = true;
+    hint.hidden = selectedUnits.length === 0;
+    hint.textContent = "Topic filters are available in Casual matches only.";
+    return;
+  }
+  if (selectedUnits.length !== 1) {
+    picker.hidden = true;
+    hint.hidden = selectedUnits.length <= 1;
+    hint.textContent = "Choose one subject to limit a match to topics you’ve covered.";
+    return;
+  }
+  hint.hidden = true;
+  picker.hidden = false;
+  if (selectedUnits[0] !== onlineTopicPickerUnit) renderOnlineTopicPicker(selectedUnits[0]);
+}
+
+function getOnlineTopicScope() {
+  const selectedUnits = [...$("units").querySelectorAll("input:checked")];
+  if (document.querySelector("#modes input:checked")?.value !== "casual" ||
+      selectedUnits.length !== 1 ||
+      selectedUnits[0].value !== onlineTopicPickerUnit) return [];
+  return [...$("onlineTopics").querySelectorAll("input:checked")].map(input => input.value);
+}
+
 const TOPIC_PICKER_CONFIG = {
   practice: {
     subjectId: "practiceSubject",
@@ -1498,6 +1693,7 @@ function updateSubjectSummary() {
   const selected = [...$("units").querySelectorAll("input:checked")]
     .map(input => input.closest("label").textContent.trim());
   $("selectedSubjectSummary").textContent = selected.length ? selected.join(" · ") : "None selected";
+  updateOnlineTopicPicker();
 }
 
 function renderQuestionReview(panel = $("reviewPanel")) {
@@ -1655,11 +1851,16 @@ function handle(m) {
         setPlayerBanner($("gameAvatarBreak2").closest(".round-transition-player"), matchPlayerCosmetics[opp()]?.banner || null);
       }
       break;
-    case "queued":
+    case "queued": {
       queued = true;
-      $("queueStatus").textContent = `Searching for a ${modes[m.mode]} opponent…`;
+      const selectedTopicCount = (m.topics || []).length;
+      const queueScope = m.units
+        ? `${units[m.units]}${selectedTopicCount ? ` · ${selectedTopicCount} topics` : ""}`
+        : "your selected subjects";
+      $("queueStatus").textContent = `Searching for a ${modes[m.mode]} opponent · ${queueScope}…`;
       updateMatchControls();
       break;
+    }
     case "queue_cancelled":
       queued = false;
       $("queueStatus").textContent = "";
@@ -1842,6 +2043,7 @@ function handle(m) {
     case "laugh_result":
       break;
     case "chat":
+      $("chatStatus").textContent = "";
       chatMessages.push({ senderRole: m.senderRole, name: m.name, text: m.text });
       if (chatMessages.length > 60) chatMessages.shift();
       renderChatMessages();
@@ -1849,6 +2051,9 @@ function handle(m) {
         unreadChatCount++;
         updateChatUnread();
       }
+      break;
+    case "chat_error":
+      $("chatStatus").textContent = m.message;
       break;
     case "question": {
       hideRoundTransition();
@@ -2127,6 +2332,10 @@ function handle(m) {
       $("endStreakPill").textContent = endStreak >= 1 ? `🔥 ${endStreak} win streak` : "";
       $("endOpponentCard").hidden = endedPractice;
       $("endChatToggle").hidden = endedPractice;
+      endOpponentUsername = m.opponentUsername || null;
+      endOpponentBlocked = Boolean(m.opponentBlockedByMe);
+      $("endSafetyActions").hidden = endedPractice || !endOpponentUsername || !account;
+      $("blockOpponentBtn").textContent = endOpponentBlocked ? "Unblock player" : "Block player";
       if (endedPractice) setChatOpen(false);
       $("rematchBtn").hidden = !m.rematchAllowed;
       $("rematchBtn").disabled = false;
@@ -2183,7 +2392,13 @@ $("create").onclick = () => {
   msg();
   const u = [...document.querySelectorAll("#units input:checked")].map(x => x.value).join("");
   if (!u) return msg("Pick at least one unit.");
-  send({ type: "create", name: playerName(), units: u, mode: document.querySelector("#modes input:checked").value });
+  send({
+    type: "create",
+    name: playerName(),
+    units: u,
+    mode: document.querySelector("#modes input:checked").value,
+    topics: getOnlineTopicScope(),
+  });
 };
 $("modes").onchange = updateSelectedModeInfo;
 $("units").addEventListener("change", updateSubjectSummary);
@@ -2361,6 +2576,7 @@ function renderChatMessages() {
 function resetMatchChat() {
   chatMessages = [];
   unreadChatCount = 0;
+  $("chatStatus").textContent = "";
   updateChatUnread();
   renderChatMessages();
   setChatOpen(false);
@@ -2395,6 +2611,7 @@ function setChatOpen(open) {
 function sendChatMessage(rawText) {
   const text = String(rawText ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
   if (!text) return;
+  $("chatStatus").textContent = "";
   send({ type: "chat", text });
   if ($("chatInput")) $("chatInput").value = "";
 }
@@ -2457,7 +2674,12 @@ $("queueBtn").onclick = () => {
   }
   const u = [...document.querySelectorAll("#units input:checked")].map(x => x.value).join("");
   if (!u) return msg("Pick at least one unit.");
-  send({ type: "queue", units: u, mode: document.querySelector("#modes input:checked").value });
+  send({
+    type: "queue",
+    units: u,
+    mode: document.querySelector("#modes input:checked").value,
+    topics: getOnlineTopicScope(),
+  });
 };
 $("botMatchBtn").onclick = () => {
   if (!ready || !account) return;
@@ -2554,6 +2776,8 @@ function setAuthMode(mode) {
   $("usernameLabel").hidden = authEnabled && mode === "login" && !profileSetupRequired;
   $("emailLabel").hidden = !authEnabled || profileSetupRequired;
   $("passwordLabel").hidden = profileSetupRequired;
+  $("googleAuthDivider").hidden = !authEnabled || profileSetupRequired;
+  $("googleSignIn").hidden = !authEnabled || profileSetupRequired;
   $("username").required = !authEnabled || mode === "register" || profileSetupRequired;
   $("email").required = authEnabled && !profileSetupRequired;
   $("password").minLength = authEnabled ? 8 : 6;
@@ -2563,6 +2787,23 @@ function setAuthMode(mode) {
 $("loginTab").onclick = () => setAuthMode("login");
 $("registerTab").onclick = () => setAuthMode("register");
 $("authSubmit").onclick = submitAuth;
+$("googleSignIn").onclick = async () => {
+  const button = $("googleSignIn");
+  button.disabled = true;
+  $("authMsg").textContent = "";
+  try {
+    if (!authEnabled || !authClient) throw new Error("Google sign-in is unavailable.");
+    const result = await authClient.signIn.social({
+      provider: "google",
+      callbackURL: location.origin,
+    });
+    if (result?.error) throw new Error(result.error.message || "Google sign-in failed.");
+  } catch (error) {
+    $("authMsg").textContent = error.message || "Google sign-in failed.";
+  } finally {
+    button.disabled = false;
+  }
+};
 $("guestLinkAccount").onclick = () => {
   $("signedInView").hidden = true;
   $("signedOutView").hidden = false;
@@ -2586,13 +2827,16 @@ $("logout").onclick = async () => {
   } catch (error) { $("authMsg").textContent = error.message; }
 };
 $("deleteAccount").onclick = async () => {
-  if (!window.confirm("Permanently delete your account, profile, and match history? This cannot be undone.")) return;
+  const deletingGuest = Boolean(account?.isGuest);
+  if (!window.confirm(deletingGuest
+    ? "Permanently delete this guest profile and its saved progress from this browser? This cannot be undone."
+    : "Permanently delete your account, profile, and match history? This cannot be undone.")) return;
   const button = $("deleteAccount");
   button.disabled = true;
-  $("authMsg").textContent = "";
-  $("authMsg").classList.remove("success");
+  $("accountActionMsg").textContent = "";
+  $("accountActionMsg").classList.remove("success");
   try {
-    if (authEnabled) {
+    if (authEnabled && !deletingGuest) {
       if (!await getAuthToken()) throw new Error("Please sign in again before deleting your account.");
       const { token: deletionToken } = await api("/api/account/deletion", {
         method: "POST",
@@ -2603,8 +2847,8 @@ $("deleteAccount").onclick = async () => {
       const { data, error } = await authClient.deleteUser({ callbackURL: callbackURL.toString() });
       if (error) throw new Error(error.message || "Could not delete the Neon Auth account.");
       if (data?.message === "Verification email sent") {
-        $("authMsg").textContent = "Check your email to confirm deletion. Your profile and history will be removed afterward.";
-        $("authMsg").classList.add("success");
+        $("accountActionMsg").textContent = "Check your email to confirm deletion. Your profile and history will be removed afterward.";
+        $("accountActionMsg").classList.add("success");
         return;
       }
       if (!data?.success || data.message !== "User deleted") {
@@ -2625,10 +2869,35 @@ $("deleteAccount").onclick = async () => {
     await reconnectAfterAuth();
     $("accountDropdown").hidden = false;
     $("accountBtn").setAttribute("aria-expanded", "true");
-    $("authMsg").textContent = "Your account, profile, and match history were deleted.";
-    $("authMsg").classList.add("success");
+    $("accountActionMsg").textContent = deletingGuest
+      ? "Your guest profile and saved progress were deleted."
+      : "Your account, profile, and match history were deleted.";
+    $("accountActionMsg").classList.add("success");
   } catch (error) {
-    $("authMsg").textContent = error.message;
+    $("accountActionMsg").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+$("reportForm").addEventListener("submit", submitPlayerReport);
+$("cancelReport").onclick = () => $("reportDialog").close();
+$("reportDialog").addEventListener("close", () => { reportTargetUsername = null; });
+$("reportOpponentBtn").onclick = () => {
+  if (endOpponentUsername) openReportDialog(endOpponentUsername);
+};
+$("blockOpponentBtn").onclick = async () => {
+  if (!endOpponentUsername) return;
+  const button = $("blockOpponentBtn");
+  button.disabled = true;
+  try {
+    const result = await togglePlayerBlock(endOpponentUsername, endOpponentBlocked);
+    endOpponentBlocked = result.blocked;
+    button.textContent = endOpponentBlocked ? "Unblock player" : "Block player";
+    $("rematchStatus").textContent = endOpponentBlocked
+      ? `${endOpponentUsername} is blocked. They cannot match or chat with you.`
+      : `${endOpponentUsername} is unblocked.`;
+  } catch (error) {
+    $("rematchStatus").textContent = error.message;
   } finally {
     button.disabled = false;
   }

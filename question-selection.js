@@ -150,6 +150,23 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
     return null;
   }
 
+  function resolveRequestedTopics(unit, requestedTopicIds) {
+    const availableTopics = TOPICS_BY_UNIT[unit];
+    if (!availableTopics) throw new Error(`Unknown subject: ${unit}`);
+    if (!Array.isArray(requestedTopicIds) || requestedTopicIds.length === 0) {
+      throw new TypeError("Choose at least one subtopic when specifying a subtopic filter.");
+    }
+    if (new Set(requestedTopicIds).size !== requestedTopicIds.length) {
+      throw new TypeError("Subtopic selections must be unique.");
+    }
+    const topicsById = new Map(availableTopics.map(topic => [topic.id, topic]));
+    const selectedTopics = requestedTopicIds.map(topicId => topicsById.get(topicId));
+    if (selectedTopics.some(topic => !topic)) {
+      throw new RangeError(`Unknown subtopic selected for ${unit}.`);
+    }
+    return selectedTopics;
+  }
+
   function pickWithTopics(units, mode, requestedTopicIds = null) {
     const levels = modeLevels[mode];
     if (!levels) throw new Error(`Unknown game mode: ${mode}`);
@@ -160,17 +177,7 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
     if (!availableTopics) throw new Error(`Unknown subject: ${unit}`);
 
     if (requestedTopicIds !== null) {
-      if (!Array.isArray(requestedTopicIds) || requestedTopicIds.length === 0) {
-        throw new TypeError("Choose at least one subtopic when specifying a subtopic filter.");
-      }
-      if (new Set(requestedTopicIds).size !== requestedTopicIds.length) {
-        throw new TypeError("Subtopic selections must be unique.");
-      }
-      const topicsById = new Map(availableTopics.map(topic => [topic.id, topic]));
-      const focusTopics = requestedTopicIds.map(topicId => topicsById.get(topicId));
-      if (focusTopics.some(topic => !topic)) {
-        throw new RangeError(`Unknown subtopic selected for ${unit}.`);
-      }
+      const focusTopics = resolveRequestedTopics(unit, requestedTopicIds);
       const allTopicIds = availableTopics.map(topic => topic.id);
       const questions = selectQuestions(unit, levels, allTopicIds, requestedTopicIds);
       if (!questions) throw new InsufficientTopicQuestionsError(unit);
@@ -192,6 +199,21 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
     }
     const topicCount = Math.min(3, availableTopics.length);
     throw new Error(`Not enough questions across ${topicCount} subtopics for a 2 Easy, 3 Hard quiz in ${unit} (${mode} mode).`);
+  }
+
+  function pickWithinTopics(units, mode, topicIds) {
+    const levels = modeLevels[mode];
+    if (!levels) throw new Error(`Unknown game mode: ${mode}`);
+    const unitKeys = [...new Set(String(units))];
+    if (unitKeys.length !== 1) throw new Error("Quiz selection requires exactly one subject.");
+    const unit = unitKeys[0];
+    const selectedTopics = resolveRequestedTopics(unit, topicIds);
+    const questions = selectQuestions(unit, levels, topicIds, []);
+    if (!questions) throw new InsufficientTopicQuestionsError(unit);
+    return {
+      questions: questions.map(({ t, i, question }) => ({ t, i, topic: question.topic })),
+      topics: selectedTopics,
+    };
   }
 
   function pick(units, mode) {
@@ -219,7 +241,7 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
       .map(({ t, i, question }) => ({ t, i, topic: question.topic }))[0] || null;
   }
 
-  return { pick, pickWithTopics, pickTiebreaker };
+  return { pick, pickWithTopics, pickWithinTopics, pickTiebreaker };
 }
 
 module.exports = { createQuestionSelector, InsufficientTopicQuestionsError, questionKey };

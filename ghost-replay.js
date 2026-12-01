@@ -1,7 +1,8 @@
 "use strict";
 
 const DIFFICULTIES = new Set(["e", "m", "h", "a"]);
-const RECENT_GHOST_MATCH_LIMIT = 5;
+const RECENT_GHOST_MATCH_LIMIT = 8;
+const MIN_GHOST_MATCH_SCORE = 3;
 const RUN_ID_RE = /^[A-Za-z0-9_-]{6,24}$/;
 
 function isValidRunId(runId) {
@@ -42,11 +43,15 @@ function replayableMatches(history) {
     match.questions.every(isReplayableQuestion));
 }
 
+function ghostableMatches(history) {
+  return replayableMatches(history)
+    .slice(0, RECENT_GHOST_MATCH_LIMIT)
+    .filter(match => match.questions.slice(0, 5).filter(isCorrectReplayAnswer).length >= MIN_GHOST_MATCH_SCORE)
+}
+
 function selectGhostMatch(history, random = Math.random) {
-  const recent = replayableMatches(history).slice(0, RECENT_GHOST_MATCH_LIMIT);
-  if (!recent.length) return null;
-  const active = recent.filter(match => match.questions.some(isCorrectReplayAnswer));
-  const pool = active.length ? active : recent;
+  const pool = ghostableMatches(history);
+  if (!pool.length) return null;
   const selection = Math.floor(random() * pool.length);
   const match = pool[Math.min(Math.max(selection, 0), pool.length - 1)];
   return {
@@ -107,6 +112,7 @@ module.exports = {
   RECENT_GHOST_MATCH_LIMIT,
   findReplayableRunById,
   ghostAnswerDelay,
+  ghostableMatches,
   isValidRunId,
   replayableMatches,
   selectGhostMatch,

@@ -164,6 +164,113 @@ function renderPlayer(player, index, isAdmin) {
   return row;
 }
 
+function renderReport(report) {
+  const row = document.createElement("li");
+  row.className = "admin-report";
+  const heading = document.createElement("div");
+  heading.className = "admin-report-heading";
+  const target = document.createElement(report.targetDeleted ? "span" : "a");
+  if (!report.targetDeleted) target.href = `/profile/${encodeURIComponent(report.targetUsername)}`;
+  target.textContent = report.targetUsername;
+  const status = document.createElement("span");
+  status.className = `admin-report-status admin-report-status-${report.status}`;
+  status.textContent = report.status;
+  heading.append(target, status);
+
+  const summary = document.createElement("p");
+  const reporter = report.reporterDeleted ? "Deleted player" : report.reporterUsername || "Deleted player";
+  const reason = {
+    harassment: "Harassment or bullying",
+    "inappropriate-content": "Inappropriate content",
+    cheating: "Cheating or abuse",
+    other: "Something else",
+  }[report.reason] || "Other";
+  summary.textContent = `${reporter} reported ${report.targetUsername} · ${reason}`;
+
+  const details = document.createElement("p");
+  details.className = "admin-report-details";
+  details.textContent = report.details || "No additional details.";
+  const date = document.createElement("time");
+  date.dateTime = report.createdAt;
+  date.textContent = new Date(report.createdAt).toLocaleString();
+  row.append(heading, summary, details, date);
+
+  if (report.status === "open") {
+    const actions = document.createElement("div");
+    actions.className = "admin-report-actions";
+    if (!report.targetDeleted) {
+      const banButton = document.createElement("button");
+      banButton.className = "btn ghost admin-report-ban";
+      banButton.type = "button";
+      banButton.textContent = "Ban player";
+      banButton.addEventListener("click", async () => {
+        if (!window.confirm(
+          `Ban ${report.targetUsername}? They will be disconnected and cannot play until an admin unbans them.`,
+        )) return;
+        banButton.disabled = true;
+        try {
+          const response = await fetch("/api/admin/leaderboard-ban", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...await getAuthHeaders() },
+            body: JSON.stringify({ username: report.targetUsername, banned: true }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Could not ban this player.");
+          banButton.textContent = result.changed ? "Player banned" : "Already banned";
+          $("adminReportMessage").textContent = `${report.targetUsername} is banned.`;
+        } catch (error) {
+          $("adminReportMessage").textContent = error.message || "Could not ban this player.";
+          banButton.disabled = false;
+        }
+      });
+      actions.append(banButton);
+    }
+    for (const [nextStatus, label] of [["resolved", "Resolve"], ["dismissed", "Dismiss"]]) {
+      const button = document.createElement("button");
+      button.className = "btn ghost";
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          const response = await fetch(`/api/admin/reports/${encodeURIComponent(report.id)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...await getAuthHeaders() },
+            body: JSON.stringify({ status: nextStatus }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Could not update this report.");
+          await loadReports();
+        } catch (error) {
+          $("adminReportMessage").textContent = error.message || "Could not update this report.";
+        } finally {
+          button.disabled = false;
+        }
+      });
+      actions.append(button);
+    }
+    row.append(actions);
+  }
+  return row;
+}
+
+async function loadReports() {
+  $("adminReportList").replaceChildren();
+  $("adminReportMessage").textContent = "Loading reports…";
+  try {
+    const response = await fetch("/api/admin/reports", { headers: await getAuthHeaders() });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Could not load reports.");
+    result.reports.forEach(report => $("adminReportList").append(renderReport(report)));
+    const openCount = result.reports.filter(report => report.status === "open").length;
+    $("adminReportMessage").textContent = result.reports.length
+      ? `${openCount} open · ${result.reports.length - openCount} recently closed`
+      : "No reports.";
+  } catch (error) {
+    $("adminReportMessage").textContent = error.message || "Could not load reports.";
+  }
+}
+
 async function loadLeaderboard() {
   try {
     const response = await fetch("/api/leaderboard", { headers: await getAuthHeaders() });
@@ -178,6 +285,8 @@ async function loadLeaderboard() {
     $("leaderboardMessage").textContent = result.players.length
       ? `${result.isAdmin ? "Showing all " : ""}${result.players.length} ranked player${result.players.length === 1 ? "" : "s"} · sorted by rating`
       : "No ranked matches recorded yet.";
+    $("adminReports").hidden = !result.isAdmin;
+    if (result.isAdmin) await loadReports();
   } catch (error) {
     $("leaderboardMessage").textContent = error.message || "Could not load the leaderboard.";
   }

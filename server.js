@@ -47,9 +47,18 @@ const {
   visibleMatchHistory,
 } = require("./match-history");
 const { findGuestAccountBySessionHash, mergeGuestAccountData } = require("./guest-account-data");
-const { findReplayableRunById, ghostAnswerDelay, replayableMatches, selectGhostMatch } = require("./ghost-replay");
+const { findReplayableRunById, ghostAnswerDelay, ghostableMatches, replayableMatches, selectGhostMatch } = require("./ghost-replay");
 const { aggregateTopicPerformance } = require("./topic-performance");
 const { browsePlayers, rankedLeaderboard } = require("./player-directory");
+const { createRateLimiter } = require("./rate-limiter");
+const {
+  hasBlockedUser,
+  pruneClosedReports,
+  REPORT_REASONS,
+  sanitizeReportDetails,
+  setBlockedUser,
+  usersBlockEachOther,
+} = require("./moderation");
 const {
   createCollisionTimeVariant,
   createFreeFallComparisonVariant,
@@ -98,6 +107,18 @@ const MODE_LEVELS = { casual: ["e", "m", "h"], ranked: ["e", "m", "h"] };
 const DEFAULT_STATS = { games: 0, wins: 0, losses: 0, draws: 0, winStreak: 0, bestWinStreak: 0, rubies: 0, rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000 };
 const PLAYER_PAGE_SIZE = 30;
 const LEADERBOARD_SIZE = 50;
+const MAX_BLOCKED_USERS = 500;
+const rateLimiters = {
+  auth: createRateLimiter({ limit: 8, windowMs: 15 * 60 * 1000 }),
+  playerSearch: createRateLimiter({ limit: 120, windowMs: 60 * 1000 }),
+  reports: createRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 }),
+  blocks: createRateLimiter({ limit: 30, windowMs: 60 * 1000 }),
+  blockList: createRateLimiter({ limit: 120, windowMs: 60 * 1000 }),
+  adminReports: createRateLimiter({ limit: 60, windowMs: 60 * 1000 }),
+  deletions: createRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 }),
+  chat: createRateLimiter({ limit: 8, windowMs: 10 * 1000 }),
+  socketMessages: createRateLimiter({ limit: 120, windowMs: 10 * 1000 }),
+};
 const ADMIN_EMAILS = new Set(
   String(process.env.ADMIN_EMAILS || "")
     .split(",")
@@ -232,15 +253,19 @@ function publicUser(user) {
   };
 }
 
-function publicDirectoryUser(user, stats) {
+function publicDirectoryUser(user, stats, viewer = null) {
   const cosmetics = getCosmeticsState(user);
+  const blocked = usersBlockEachOther(viewer, user);
   return {
     username: user.username,
     avatar: user.avatar || null,
     avatarFrame: cosmetics.equipped.frame,
     badges: cosmetics.equippedBadges,
     stats,
-    canGhost: replayableMatches(user.history).length > 0,
+    canGhost: !blocked && ghostableMatches(user.history).length > 0,
+    isSelf: viewer?.id === user.id,
+    blockedByMe: hasBlockedUser(viewer, user.id),
+    blockedByThem: hasBlockedUser(user, viewer?.id),
   };
 }
 
@@ -397,6 +422,16 @@ function json(res, status, body, headers = {}) {
   res.end(JSON.stringify(body));
 }
 
+function rejectRateLimited(req, res, limiter, key = req.socket?.remoteAddress || "unknown") {
+  const result = limiter.consume(key);
+  if (result.allowed) return false;
+  const retryAfterSeconds = Math.max(1, Math.ceil(result.retryAfterMs / 1000));
+  json(res, 429, { error: "Too many requests. Please try again shortly." }, {
+    "Retry-After": String(retryAfterSeconds),
+  });
+  return true;
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let body = "";
@@ -416,10 +451,15 @@ function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (url.pathname === "/api/config" && req.method === "GET") {
-    return json(res, 200, { authEnabled: neonAuthEnabled, authUrl: neonAuthEnabled ? NEON_AUTH_BASE_URL : null });
+    return json(res, 200, {
+      authEnabled: neonAuthEnabled,
+      authUrl: neonAuthEnabled ? NEON_AUTH_BASE_URL : null,
+      supportEmail: process.env.SUPPORT_EMAIL || null,
+    });
   }
   if (url.pathname === "/api/register" && req.method === "POST") {
     if (neonAuthEnabled) return json(res, 404, { error: "Use Neon Auth to create an account." });
+    if (rejectRateLimited(req, res, rateLimiters.auth)) return;
     readBody(req).then(async body => {
       const username = String(body.username || "").trim().slice(0, 16);
       const email = normalizeEmail(body.email);
@@ -452,6 +492,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === "/api/login" && req.method === "POST") {
     if (neonAuthEnabled) return json(res, 404, { error: "Use Neon Auth to sign in." });
+    if (rejectRateLimited(req, res, rateLimiters.auth)) return;
     readBody(req).then(async body => {
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
@@ -494,10 +535,10 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === "/api/account" && req.method === "DELETE") {
     (async () => {
-      if (neonAuthEnabled) return json(res, 404, { error: "Use Neon Auth to delete your account." });
       const user = await sessionUser(req);
       if (!user) return json(res, 401, { error: "Sign in to delete your account." });
-      if (user.isGuest) return json(res, 403, { error: "Sign in before deleting your account." });
+      if (neonAuthEnabled && !user.isGuest) return json(res, 404, { error: "Use Neon Auth to delete your account." });
+      if (rejectRateLimited(req, res, rateLimiters.deletions, user.id)) return;
       const userId = user.id;
 
       await updateAccounts(db => deleteAccountData(db, userId) ? true : NO_ACCOUNT_WRITE);
@@ -524,6 +565,7 @@ const server = http.createServer(async (req, res) => {
         String(req.headers.authorization || "").match(/^Bearer (.+)$/i)?.[1],
       );
       if (!subject) return json(res, 401, { error: "Sign in to delete your account." });
+      if (rejectRateLimited(req, res, rateLimiters.deletions, subject)) return;
 
       const token = crypto.randomBytes(32).toString("base64url");
       await updateAccounts(db => {
@@ -542,6 +584,8 @@ const server = http.createServer(async (req, res) => {
       if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
         return json(res, 400, { error: "Invalid account deletion confirmation." });
       }
+      const tokenKey = crypto.createHash("sha256").update(token).digest("hex");
+      if (rejectRateLimited(req, res, rateLimiters.deletions, `completion:${tokenKey}`)) return;
 
       const userId = await updateAccounts(db =>
         completePendingAccountDeletion(db, token) || NO_ACCOUNT_WRITE,
@@ -557,10 +601,11 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === "/api/profile/claim" && req.method === "POST" && neonAuthEnabled) {
     try {
-      const body = await readBody(req);
       const identity = await authIdentityFromToken(String(req.headers.authorization || "").match(/^Bearer (.+)$/i)?.[1]);
       const subject = identity?.sub || null;
       if (!subject) return json(res, 401, { error: "Sign in to create your profile." });
+      if (rejectRateLimited(req, res, rateLimiters.auth, subject)) return;
+      const body = await readBody(req);
       const username = String(body.username || "").trim().slice(0, 16);
       if (!/^[A-Za-z0-9_-]{3,16}$/.test(username)) {
         return json(res, 400, { error: "Username must be 3-16 letters, numbers, _ or -." });
@@ -594,6 +639,143 @@ const server = http.createServer(async (req, res) => {
     } catch (error) { return accountRequestError(res, error); }
   }
 
+  if (url.pathname === "/api/reports" && req.method === "POST") {
+    (async () => {
+      const reporter = await sessionUser(req);
+      if (!reporter) return json(res, 401, { error: "Sign in or create a guest profile to report a player." });
+      if (rejectRateLimited(req, res, rateLimiters.reports, reporter.id)) return;
+
+      const body = await readBody(req);
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return json(res, 400, { error: "Provide a valid player report." });
+      }
+      const username = String(body.username || "").trim();
+      if (!/^[A-Za-z0-9_-]{3,16}$/.test(username) ||
+          !REPORT_REASONS.includes(body.reason) ||
+          (body.details !== undefined && typeof body.details !== "string")) {
+        return json(res, 400, { error: "Provide a valid player, report reason, and optional details." });
+      }
+
+      let outcome;
+      const report = await updateAccounts(db => {
+        const target = Object.values(db.users).find(user =>
+          user.username.toLowerCase() === username.toLowerCase());
+        if (!target) {
+          outcome = "not-found";
+          return NO_ACCOUNT_WRITE;
+        }
+        if (target.id === reporter.id) {
+          outcome = "self";
+          return NO_ACCOUNT_WRITE;
+        }
+        pruneClosedReports(db);
+        const created = {
+          id: crypto.randomUUID(),
+          reporterId: reporter.id,
+          reporterUsername: reporter.username,
+          targetId: target.id,
+          targetUsername: target.username,
+          reason: body.reason,
+          details: sanitizeReportDetails(body.details),
+          status: "open",
+          createdAt: new Date().toISOString(),
+        };
+        db.reports.unshift(created);
+        outcome = "created";
+        return { id: created.id, status: created.status };
+      });
+
+      if (!report) {
+        if (outcome === "not-found") return json(res, 404, { error: "Player not found." });
+        if (outcome === "self") return json(res, 400, { error: "You cannot report your own profile." });
+      }
+      return json(res, 201, report);
+    })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
+  if (url.pathname === "/api/blocks" && req.method === "GET") {
+    (async () => {
+      const actor = await sessionUser(req);
+      if (!actor) return json(res, 401, { error: "Create a player profile to manage blocked players." });
+      if (rejectRateLimited(req, res, rateLimiters.blockList, actor.id)) return;
+      const db = await readAccounts();
+      const user = db.users[actor.id];
+      if (!user) return json(res, 404, { error: "Profile not found." });
+      const players = (Array.isArray(user.blockedUserIds) ? user.blockedUserIds : [])
+        .map(id => db.users[id])
+        .filter(Boolean)
+        .map(blockedUser => ({ username: blockedUser.username }));
+      return json(res, 200, { players });
+    })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
+  if (url.pathname === "/api/blocks" && req.method === "POST") {
+    (async () => {
+      const actor = await sessionUser(req);
+      if (!actor) return json(res, 401, { error: "Sign in or create a guest profile to block a player." });
+      if (rejectRateLimited(req, res, rateLimiters.blocks, actor.id)) return;
+
+      const body = await readBody(req);
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return json(res, 400, { error: "Provide a valid block request." });
+      }
+      const username = String(body.username || "").trim();
+      if (!/^[A-Za-z0-9_-]{3,16}$/.test(username) || typeof body.blocked !== "boolean") {
+        return json(res, 400, { error: "Provide a valid player and block status." });
+      }
+
+      let outcome;
+      const updated = await updateAccounts(db => {
+        const user = db.users[actor.id];
+        const target = Object.values(db.users).find(candidate =>
+          candidate.username.toLowerCase() === username.toLowerCase());
+        if (!user || !target) {
+          outcome = "not-found";
+          return NO_ACCOUNT_WRITE;
+        }
+        if (user.id === target.id) {
+          outcome = "self";
+          return NO_ACCOUNT_WRITE;
+        }
+        const alreadyBlocked = hasBlockedUser(user, target.id);
+        if (body.blocked && !alreadyBlocked &&
+            (Array.isArray(user.blockedUserIds) ? user.blockedUserIds.length : 0) >= MAX_BLOCKED_USERS) {
+          outcome = "limit";
+          return NO_ACCOUNT_WRITE;
+        }
+        const changed = setBlockedUser(user, target.id, body.blocked);
+        outcome = "updated";
+        return {
+          id: user.id,
+          blockedUserIds: user.blockedUserIds,
+          username: target.username,
+          blocked: body.blocked,
+          changed,
+        };
+      });
+
+      if (!updated) {
+        if (outcome === "not-found") return json(res, 404, { error: "Player not found." });
+        if (outcome === "self") return json(res, 400, { error: "You cannot block your own profile." });
+        if (outcome === "limit") return json(res, 409, { error: "Your block list is full. Unblock someone before adding another player." });
+      }
+      for (const client of wss.clients) {
+        if (client.account?.id === updated.id) {
+          client.account.blockedUserIds = updated.blockedUserIds;
+        }
+      }
+      while (matchQueuedPlayers()) {}
+      return json(res, 200, {
+        username: updated.username,
+        blocked: updated.blocked,
+        changed: updated.changed,
+      });
+    })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
   if (url.pathname === "/api/players" && req.method === "GET") {
     const search = String(url.searchParams.get("search") || "").trim();
     const offsetValue = url.searchParams.get("offset") || "0";
@@ -603,16 +785,24 @@ const server = http.createServer(async (req, res) => {
     }
     try {
       const db = await readAccounts();
+      const viewer = await sessionUser(req);
+      if (rejectRateLimited(
+        req,
+        res,
+        rateLimiters.playerSearch,
+        viewer?.id || req.socket?.remoteAddress || "unknown",
+      )) return;
       const players = browsePlayers(db.users, {
         search,
         offset: Number(offsetValue),
         limit: PLAYER_PAGE_SIZE + 1,
         getStats: userStats,
+        isVisible: user => !hasBlockedUser(user, viewer?.id),
       });
       const hasMore = players.length > PLAYER_PAGE_SIZE;
       return json(res, 200, {
         players: players.slice(0, PLAYER_PAGE_SIZE)
-          .map(({ user, stats }) => publicDirectoryUser(user, stats)),
+          .map(({ user, stats }) => publicDirectoryUser(user, stats, viewer)),
         hasMore,
       });
     } catch (error) { return accountRequestError(res, error); }
@@ -637,6 +827,88 @@ const server = http.createServer(async (req, res) => {
         })),
       });
     } catch (error) { return accountRequestError(res, error); }
+  }
+
+  if (url.pathname === "/api/admin/reports" && req.method === "GET") {
+    (async () => {
+      const actor = await sessionUser(req);
+      if (!isAdmin(actor)) return json(res, 403, { error: "Admin access is required." });
+      if (rejectRateLimited(req, res, rateLimiters.adminReports, actor.id)) return;
+
+      const db = await readAccounts();
+      const oldCount = Array.isArray(db.reports) ? db.reports.length : 0;
+      pruneClosedReports(db);
+      if (db.reports.length !== oldCount) {
+        await updateAccounts(currentDb => {
+          pruneClosedReports(currentDb);
+          return true;
+        });
+      }
+      const sortedReports = [...db.reports]
+        .sort((first, second) => Date.parse(second.createdAt) - Date.parse(first.createdAt));
+      const reports = [
+        ...sortedReports.filter(report => report.status === "open"),
+        ...sortedReports.filter(report => report.status !== "open").slice(0, 100),
+      ]
+        .map(report => ({
+          id: report.id,
+          reporterUsername: report.reporterUsername,
+          reporterDeleted: Boolean(report.reporterDeleted),
+          targetUsername: report.targetUsername,
+          targetDeleted: Boolean(report.targetDeleted),
+          reason: report.reason,
+          details: report.details,
+          status: report.status,
+          createdAt: report.createdAt,
+          closedAt: report.closedAt || null,
+        }));
+      return json(res, 200, { reports });
+    })().catch(error => accountRequestError(res, error));
+    return;
+  }
+
+  if (url.pathname.startsWith("/api/admin/reports/") && req.method === "POST") {
+    (async () => {
+      const actor = await sessionUser(req);
+      if (!isAdmin(actor)) return json(res, 403, { error: "Admin access is required." });
+      if (rejectRateLimited(req, res, rateLimiters.adminReports, actor.id)) return;
+
+      let reportId;
+      try {
+        reportId = decodeURIComponent(url.pathname.slice("/api/admin/reports/".length));
+      } catch {
+        return json(res, 400, { error: "Invalid report identifier." });
+      }
+      const body = await readBody(req);
+      if (!body || typeof body !== "object" || Array.isArray(body) ||
+          !reportId || !["resolved", "dismissed"].includes(body.status)) {
+        return json(res, 400, { error: "Choose resolved or dismissed for this report." });
+      }
+
+      let outcome;
+      const updated = await updateAccounts(db => {
+        const report = (Array.isArray(db.reports) ? db.reports : [])
+          .find(candidate => candidate.id === reportId);
+        if (!report) {
+          outcome = "not-found";
+          return NO_ACCOUNT_WRITE;
+        }
+        if (report.status === body.status) {
+          outcome = "unchanged";
+          return NO_ACCOUNT_WRITE;
+        }
+        report.status = body.status;
+        report.closedAt = new Date().toISOString();
+        outcome = "updated";
+        return { id: report.id, status: report.status, closedAt: report.closedAt };
+      });
+      if (!updated) {
+        if (outcome === "not-found") return json(res, 404, { error: "Report not found." });
+        if (outcome === "unchanged") return json(res, 200, { id: reportId, status: body.status, changed: false });
+      }
+      return json(res, 200, { ...updated, changed: true });
+    })().catch(error => accountRequestError(res, error));
+    return;
   }
 
   if (url.pathname === "/api/admin/leaderboard-ban" && req.method === "POST") {
@@ -787,10 +1059,14 @@ const server = http.createServer(async (req, res) => {
       const user = Object.values(db.users).find(candidate => candidate.username.toLowerCase() === username.toLowerCase());
       if (!user) return json(res, 404, { error: "Profile not found." });
       const viewer = await sessionUser(req);
+      if (hasBlockedUser(user, viewer?.id)) return json(res, 404, { error: "Profile not found." });
       const canReviewQuestions = viewer?.id === user.id;
+      const blocked = usersBlockEachOther(viewer, user);
       return json(res, 200, {
         canReviewQuestions,
-        canGhost: replayableMatches(user.history).length > 0,
+        canGhost: !blocked && ghostableMatches(user.history).length > 0,
+        blockedByMe: hasBlockedUser(viewer, user.id),
+        blockedByThem: hasBlockedUser(user, viewer?.id),
         user: {
           ...publicUser(user),
           history: visibleMatchHistory(Array.isArray(user.history) ? user.history : [], canReviewQuestions),
@@ -1064,6 +1340,7 @@ const server = http.createServer(async (req, res) => {
   if (p === "/shop" || p === "/shop/") p = "/shop.html";
   if (p === "/settings" || p === "/settings/") p = "/settings.html";
   if (p === "/leaderboard" || p === "/leaderboard/") p = "/leaderboard.html";
+  if (p === "/privacy" || p === "/privacy/") p = "/privacy.html";
   if (/^\/profile\/[A-Za-z0-9_-]{3,16}\/?$/.test(p)) p = "/profile.html";
   const file = path.join(PUB, path.normalize(p));
   if (!file.startsWith(PUB)) { res.writeHead(403); return res.end(); }
@@ -1076,6 +1353,7 @@ const server = http.createServer(async (req, res) => {
 
 const wss = new WebSocketServer({
   server,
+  maxPayload: 16 * 1024,
   handleProtocols: protocols => protocols.has("vector") ? "vector" : false,
 });
 const rooms = new Map();
@@ -1507,13 +1785,21 @@ async function endMatch(r) {
         practice: r.practice,
         practiceTimer: r.practiceTimer,
         focusTopics,
+        topicScope: r.topicScope,
         accepted: new Set(),
       }
     : null;
   for (const role of ["host", "guest"]) {
     if (r.players[role].ws) r.players[role].ws.rematch = rematch;
+    const opponent = r.players[role === "host" ? "guest" : "host"];
+    const playerAccount = r.players[role].ws?.account;
+    const opponentUsername = !r.practice && !r.bot && !opponent.isGhost && opponent.accountId
+      ? opponent.name
+      : null;
     send(r.players[role].ws, {
       ...result,
+      opponentUsername,
+      opponentBlockedByMe: Boolean(opponentUsername && hasBlockedUser(playerAccount, opponent.accountId)),
       winStreak: updatedStreaks[role] || 0,
       runId: runIds[role] || null,
       questions: questionsForPlayer(r.questionHistory, role, {
@@ -1766,11 +2052,18 @@ function onChat(ws, rawText) {
   if (ws.lastChatAt && now - ws.lastChatAt < CHAT_COOLDOWN_MS) return;
   const text = sanitizeChatText(rawText);
   if (!text) return;
+  if (!rateLimiters.chat.consume(ws.chatRateKey || ws.account?.id || "unknown").allowed) {
+    return send(ws, { type: "chat_error", message: "Chat is limited to 8 messages every 10 seconds." });
+  }
   ws.lastChatAt = now;
 
   if (ws.room) {
     const r = ws.room;
     if (r.practice || !r.players[ws.role]) return;
+    const opponent = r.players[ws.role === "host" ? "guest" : "host"];
+    if (usersBlockEachOther(ws.account, opponent?.ws?.account)) {
+      return send(ws, { type: "chat_error", message: "Chat is unavailable because one player has blocked the other." });
+    }
     both(r, {
       type: "chat",
       senderRole: ws.role,
@@ -1849,18 +2142,21 @@ function newCode() {
   return c;
 }
 
-function makeRoom(units, mode, host, guest = null, replayItems = null, replayTiebreaker = null) {
+function makeRoom(units, mode, host, guest = null, replayItems = null, replayTiebreaker = null, topicScope = null) {
   clearRematch(host.ws);
   if (guest && guest.ws && guest.ws !== host.ws) clearRematch(guest.ws);
-  const { pickWithTopics, pickTiebreaker } = questionSelector;
+  const { pickWithTopics, pickWithinTopics, pickTiebreaker } = questionSelector;
   const requestedTopics = guest?.focusTopics || guest?.practiceTopics || null;
-  const selection = replayItems ? null : pickWithTopics(units, mode, requestedTopics);
+  const selection = replayItems ? null : topicScope
+    ? pickWithinTopics(units, mode, topicScope)
+    : pickWithTopics(units, mode, requestedTopics);
   const items = replayItems || selection.questions.map(instantiateQuestion);
   const candidate = (replayItems || (guest && guest.isPractice)) ? null : pickTiebreaker(units, mode, selection.questions, selection.topics);
   const tiebreakerItem = replayItems ? replayTiebreaker : (candidate ? instantiateQuestion(candidate) : null);
   const r = {
     code: newCode(), units, mode, items, total: items.length, phase: guest ? "q" : "lobby",
     focusTopics: selection ? selection.topics : [],
+    topicScope,
     baseTotal: items.length,
     tiebreakerItem,
     tiebreakerActive: false,
@@ -2004,21 +2300,43 @@ function chooseSubject(units) {
   return units[Math.floor(Math.random() * units.length)];
 }
 
+function compatibleTopicScope(unit, mode, first, second) {
+  const constrainedEntries = [first, second]
+    .filter(entry => entry.units === unit && entry.topicScope);
+  if (!constrainedEntries.length) return { compatible: true, topicScope: null };
+  const topicScope = constrainedEntries[0].topicScope
+    .filter(topicId => constrainedEntries.every(entry => entry.topicScope.includes(topicId)));
+  if (!topicScope.length) return { compatible: false, topicScope: null };
+  try {
+    questionSelector.pickWithinTopics(unit, mode, topicScope);
+  } catch (error) {
+    if (error instanceof InsufficientTopicQuestionsError) return { compatible: false, topicScope: null };
+    throw error;
+  }
+  return { compatible: true, topicScope };
+}
+
 function matchQueuedPlayers() {
   for (let i = 0; i < matchmakingQueue.length; i++) {
     for (let j = i + 1; j < matchmakingQueue.length; j++) {
       const host = matchmakingQueue[i];
       const guest = matchmakingQueue[j];
       if (host.ws.account.id === guest.ws.account.id) continue;
+      if (usersBlockEachOther(host.ws.account, guest.ws.account)) continue;
       if (host.mode !== guest.mode) continue;
       const sharedUnits = [...host.units].filter(unit => guest.units.includes(unit));
-      if (!sharedUnits.length) continue;
+      const compatibleUnits = sharedUnits
+        .map(unit => ({ unit, ...compatibleTopicScope(unit, host.mode, host, guest) }))
+        .filter(candidate => candidate.compatible);
+      if (!compatibleUnits.length) continue;
 
       matchmakingQueue.splice(j, 1);
       matchmakingQueue.splice(i, 1);
-      const r = makeRoom(chooseSubject(sharedUnits), host.mode,
+      const match = chooseSubject(compatibleUnits);
+      const r = makeRoom(match.unit, host.mode,
         { ws: host.ws, name: host.ws.account.username, accountId: host.ws.account.id },
-        { ws: guest.ws, name: guest.ws.account.username, accountId: guest.ws.account.id });
+        { ws: guest.ws, name: guest.ws.account.username, accountId: guest.ws.account.id },
+        null, null, match.topicScope);
       startMatchSafely(r);
       return true;
     }
@@ -2047,7 +2365,13 @@ async function initializeSocket(ws, req) {
     ws.close(1008, "Account banned.");
     return;
   }
-  ws.account = account ? { id: account.id, username: account.username, isGuest: Boolean(account.isGuest) } : null;
+  ws.account = account ? {
+    id: account.id,
+    username: account.username,
+    isGuest: Boolean(account.isGuest),
+    blockedUserIds: Array.isArray(account.blockedUserIds) ? [...account.blockedUserIds] : [],
+  } : null;
+  ws.chatRateKey = ws.account?.id || crypto.randomUUID();
   ws.isAlive = true;
   ws.on("pong", () => { ws.isAlive = true; });
   send(ws, {
@@ -2062,6 +2386,19 @@ async function initializeSocket(ws, req) {
 
   ws.on("message", raw => {
     if (ws.account?.banned) return;
+    const now = Date.now();
+    if (!ws.messageRateWindow || now - ws.messageRateWindow.startedAt >= 10_000) {
+      ws.messageRateWindow = { startedAt: now, count: 0 };
+    }
+    ws.messageRateWindow.count++;
+    if (ws.messageRateWindow.count > 60) {
+      ws.close(1008, "Too many messages. Please reconnect shortly.");
+      return;
+    }
+    if (!rateLimiters.socketMessages.consume(ws.account?.id || ws.chatRateKey).allowed) {
+      ws.close(1008, "Too many messages. Please reconnect shortly.");
+      return;
+    }
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     const name = ws.account ? ws.account.username : String(m.name || "Player").trim().slice(0, 16) || "Player";
@@ -2143,19 +2480,24 @@ async function initializeSocket(ws, req) {
         clearRematch(ws);
         return send(ws, { type: "rematch_unavailable" });
       }
+      if (usersBlockEachOther(ws.account, opponent.account)) {
+        clearRematch(ws);
+        return send(ws, { type: "error", message: "You cannot rematch with a blocked player." });
+      }
       rematch.accepted.add(ws);
       if (rematch.accepted.size < 2) {
         send(ws, { type: "rematch_waiting" });
         send(opponent, { type: "rematch_requested" });
         return;
       }
-      const { units, mode, players } = rematch;
+      const { units, mode, players, topicScope } = rematch;
       players.host.ws.rematch = null;
       players.guest.ws.rematch = null;
       rematch.accepted.clear();
       const next = makeRoom(units, mode,
         { ws: players.host.ws, name: players.host.name, accountId: players.host.accountId },
-        { ws: players.guest.ws, name: players.guest.name, accountId: players.guest.accountId });
+        { ws: players.guest.ws, name: players.guest.name, accountId: players.guest.accountId },
+        null, null, topicScope);
       startMatchSafely(next);
       return;
     }
@@ -2174,10 +2516,12 @@ async function initializeSocket(ws, req) {
       if (mode === "ranked" && ws.account.isGuest) {
         return send(ws, { type: "error", message: "Sign in to play Ranked matches." });
       }
-      matchmakingQueue.push({ ws, units, mode });
+      const parsedScope = parseMatchTopicScope(units, mode, m.topics);
+      if (!parsedScope.ok) return send(ws, { type: "error", message: parsedScope.message });
+      matchmakingQueue.push({ ws, units, mode, topicScope: parsedScope.topicScope });
       ws.queued = true;
       if (!matchQueuedPlayers()) {
-        send(ws, { type: "queued", mode });
+        send(ws, { type: "queued", mode, units, topics: parsedScope.topicScope || [] });
         broadcastQueueActivity(ws, mode);
       }
       return;
@@ -2267,8 +2611,11 @@ async function initializeSocket(ws, req) {
       if (mode === "ranked" && ws.account.isGuest) {
         return send(ws, { type: "error", message: "Sign in to play Ranked matches." });
       }
+      const parsedScope = parseMatchTopicScope(units, mode, m.topics);
+      if (!parsedScope.ok) return send(ws, { type: "error", message: parsedScope.message });
       const unit = chooseSubject(units);
-      const r = makeRoom(unit, mode, { ws, name, accountId: ws.account.id });
+      const r = makeRoom(unit, mode, { ws, name, accountId: ws.account.id },
+        null, null, null, parsedScope.topicScope);
       send(ws, { type: "created", code: r.code, units: unit, mode, total: r.total, multipleChoice: 3, freeResponse: 2, focusTopics: r.focusTopics });
     }
 
@@ -2280,6 +2627,9 @@ async function initializeSocket(ws, req) {
       if (r.players.guest || r.phase !== "lobby") return send(ws, { type: "error", message: "That match already started." });
       if (r.mode === "ranked" && ws.account.isGuest) return send(ws, { type: "error", message: "Sign in to play Ranked matches." });
       if (r.players.host.accountId === ws.account.id) return send(ws, { type: "error", message: "Join with a different account." });
+      if (usersBlockEachOther(r.players.host.ws?.account, ws.account)) {
+        return send(ws, { type: "error", message: "You cannot join a match hosted by a player who has blocked you or whom you have blocked." });
+      }
       r.players.guest = { ws, name, accountId: ws.account && ws.account.id };
       ws.room = r; ws.role = "guest";
       startMatchSafely(r);
@@ -2338,6 +2688,33 @@ function parseRequestedTopics(unit, rawTopics) {
     return { ok: false, topics: [] };
   }
   return { ok: true, topics: requestedTopics };
+}
+
+function parseMatchTopicScope(units, mode, rawTopics) {
+  const requestedTopics = rawTopics === undefined || rawTopics === null ? [] : rawTopics;
+  if (!Array.isArray(requestedTopics)) {
+    return { ok: false, topicScope: null, message: "Choose valid subtopics for this subject." };
+  }
+  if (!requestedTopics.length) return { ok: true, topicScope: null };
+  if (mode === "ranked") {
+    return { ok: false, topicScope: null, message: "Topic filters are available in Casual matches only." };
+  }
+  if (units.length !== 1) {
+    return { ok: false, topicScope: null, message: "Choose one subject to limit a match to subtopics." };
+  }
+  const parsed = parseRequestedTopics(units, requestedTopics);
+  if (!parsed.ok) {
+    return { ok: false, topicScope: null, message: "Choose valid subtopics for this subject." };
+  }
+  try {
+    questionSelector.pickWithinTopics(units, mode, parsed.topics);
+  } catch (error) {
+    if (error instanceof InsufficientTopicQuestionsError) {
+      return { ok: false, topicScope: null, message: "Not enough questions in those subtopics. Choose more." };
+    }
+    throw error;
+  }
+  return { ok: true, topicScope: parsed.topics };
 }
 
 async function startTailoredBotMatch(ws, units, focusTopics = null) {
@@ -2420,8 +2797,14 @@ async function startGhostMatch(ws, message) {
   const target = Object.values(db.users).find(user =>
     user.username.toLowerCase() === username.toLowerCase());
   if (!target) return send(ws, { type: "error", message: "No player found with that username." });
+  if (usersBlockEachOther(ws.account, target)) {
+    return send(ws, { type: "error", message: "You cannot challenge a player who has blocked you or whom you have blocked." });
+  }
   const replay = selectGhostMatch(target.history);
-  if (!replay) return send(ws, { type: "error", message: "That player has no replayable matches yet." });
+  if (!replay) return send(ws, {
+    type: "error",
+    message: "That player has no recent match with at least 3 of 5 correct to replay.",
+  });
   launchGhostReplayRoom(ws, target, replay, units);
 }
 
@@ -2432,6 +2815,9 @@ async function startChallengeRunMatch(ws, message) {
   const db = await readAccounts();
   const found = findReplayableRunById(db.users, runId);
   if (!found) return send(ws, { type: "error", message: "That challenge run could not be found." });
+  if (usersBlockEachOther(ws.account, found.user)) {
+    return send(ws, { type: "error", message: "You cannot challenge a player who has blocked you or whom you have blocked." });
+  }
   const defaultUnit = Object.keys(bank.units)[0];
   launchGhostReplayRoom(ws, found.user, found, defaultUnit, found.summary.runId);
 }
@@ -2444,6 +2830,12 @@ const heartbeat = setInterval(() => {
   });
 }, 30000);
 heartbeat.unref();
+
+const reportCleanup = setInterval(() => {
+  void updateAccounts(db => pruneClosedReports(db) ? true : NO_ACCOUNT_WRITE)
+    .catch(error => console.error("Failed to expire old moderation reports:", error));
+}, 60 * 60 * 1000);
+reportCleanup.unref();
 
 const PORT = process.env.PORT || 3000;
 if (require.main === module) {

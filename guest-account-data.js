@@ -55,6 +55,10 @@ function mergeGuestAccountData(account, guest) {
     ...account,
     stats,
     history,
+    blockedUserIds: [...new Set([
+      ...(Array.isArray(account.blockedUserIds) ? account.blockedUserIds : []),
+      ...(Array.isArray(guest.blockedUserIds) ? guest.blockedUserIds : []),
+    ])],
     ownedFrames,
     equippedFrame,
     ownedCosmetics,

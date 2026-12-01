@@ -10,6 +10,9 @@ function deleteAccountData(db, userId) {
   delete db.users[userId];
 
   for (const otherUser of Object.values(db.users)) {
+    if (Array.isArray(otherUser.blockedUserIds)) {
+      otherUser.blockedUserIds = otherUser.blockedUserIds.filter(id => id !== userId);
+    }
     if (!Array.isArray(otherUser.history)) continue;
     for (const match of otherUser.history) {
       const legacyUsernameMatch = !match.opponentId && username && [
@@ -21,6 +24,19 @@ function deleteAccountData(db, userId) {
       match.opponent = "Deleted player";
       match.opponentUsername = null;
       delete match.opponentId;
+    }
+  }
+
+  for (const report of Array.isArray(db.reports) ? db.reports : []) {
+    if (report.reporterId === userId) {
+      delete report.reporterId;
+      report.reporterUsername = "Deleted player";
+      report.reporterDeleted = true;
+    }
+    if (report.targetId === userId) {
+      delete report.targetId;
+      report.targetUsername = "Deleted player";
+      report.targetDeleted = true;
     }
   }
 

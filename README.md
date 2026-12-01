@@ -29,11 +29,21 @@ Keep `.env.local` private. The app loads it automatically for local development.
 
 Set `ADMIN_EMAILS` to a comma-separated list of registered account emails to grant leaderboard moderation access (for example, `ADMIN_EMAILS=admin1@example.com,admin2@example.com`). Locally, put it in `vector/.env.local`; on Render, add it under the service's **Environment** settings, then restart the service. Admins can ban ranked players from the leaderboard; bans persist until an admin unbans them, disconnect active sessions, and block gameplay connections. They can also add or remove Rubies from ranked players there.
 
+## Player safety and privacy
+
+Players can report or block profiles from the player directory and report or block a real opponent from the match results. Blocking prevents new matchmaking, private-match joins, ghost challenges, chat, and rematches between those accounts; a match already in progress is not forcibly ended. Admins can ban a reported player and review, resolve, or dismiss reports in the **Player reports** section of `/leaderboard`. Reports are limited to five per account per hour. Closed reports are removed after 180 days; deleting either account anonymizes its report references. Configure `ADMIN_EMAILS` as above to access the moderation queue.
+
+The app also limits block changes (30 per account per minute), match chat (8 messages per account per 10 seconds), and WebSocket messages (60 per connection and 120 per account per 10 seconds); individual WebSocket messages are capped at 16 KB. These limits are held in process memory, so they apply per running server process and are not shared across multiple instances. If the service is scaled horizontally, move the counters to a shared store such as Upstash Redis.
+
+`/privacy` describes the profile, gameplay, guest-cookie, report, and deletion data currently handled by the app. Set `SUPPORT_EMAIL` in the Render service environment (and local `.env.local` when testing) before publishing so the page provides a real privacy contact.
+
+Google sign-in uses the existing Neon Auth client. Google is available with Neon’s shared credentials for development; for production, configure an OAuth client that you own in Neon Auth. Register `{NEON_AUTH_BASE_URL}/callback/google` as the authorized redirect URI in Google, and add each app origin that is used as the sign-in `callbackURL` to Neon Auth’s trusted domains. Do not put the Google client secret in the repository or browser code. Each Neon branch has its own Auth URL and may need its own OAuth setup.
+
 Players can start as guests without signing in. Guest progress and match history are linked to a random, HttpOnly browser cookie; guests can play casual matches and bots but cannot queue Ranked. Bot matches remain in match history and total game counts, but do not affect win/loss/draw records or Ranked ratings. Creating or signing into an account links the guest's casual stats and history to that account. Neon Auth accounts use email-based sign-in; legacy username/password sessions do not transfer, and signup does not ask for a legacy Vector password.
 
 The lobby lets players browse registered profiles and challenge replayable performances to casual ghost matches. Open `/leaderboard` for the top 50 ranked players by rating; guests and players without a completed Ranked match are excluded. Public profiles also offer **Play their ghost** when a replayable match is available. Ghosts replay saved answers and response pace; older answers without timing data use an approximate delay.
 
-Players can permanently delete their account from the account menu. This removes their profile and match history and anonymizes their opponent references in other players' histories.
+Players can permanently delete their account from the account menu. This removes their profile and match history and anonymizes their opponent references in other players' histories. Guest profiles can also be deleted from the same menu. See `/privacy` for the deletion flow and data-retention details.
 
 ## Optional legacy profile import
 

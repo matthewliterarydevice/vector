@@ -104,6 +104,44 @@ function invokeJson(server, pathname, { method = "GET", body, cookies = {} } = {
   });
 }
 
+function waitForWebSocketMessage(socket, type, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timeout);
+      socket.off("message", onMessage);
+      socket.off("error", onError);
+    };
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error(`Timed out waiting for WebSocket message: ${type}`));
+    }, timeoutMs);
+    const onMessage = raw => {
+      const message = JSON.parse(raw);
+      if (message.type === "error" && type !== "error") {
+        cleanup();
+        reject(new Error(message.message));
+      } else if (message.type === type) {
+        cleanup();
+        resolve(message);
+      }
+    };
+    const onError = error => {
+      cleanup();
+      reject(error);
+    };
+    socket.on("message", onMessage);
+    socket.on("error", onError);
+  });
+}
+
+function closeWebSocket(socket) {
+  if (socket.readyState === WebSocket.CLOSED) return Promise.resolve();
+  return new Promise(resolve => {
+    socket.once("close", resolve);
+    socket.close();
+  });
+}
+
 test("WebSocket hello exposes subtopics for Practice", async t => {
   const { server } = createIsolatedServer(t);
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -118,6 +156,121 @@ test("WebSocket hello exposes subtopics for Practice", async t => {
   const closed = new Promise(resolve => socket.once("close", resolve));
   socket.close();
   await closed;
+});
+
+test("quick matches use the overlapping selected subtopics for both players", async t => {
+  const { server } = createIsolatedServer(t);
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const sockets = [];
+  t.after(async () => {
+    await Promise.all(sockets.map(closeWebSocket));
+    await new Promise(resolve => server.close(resolve));
+  });
+  const address = server.address();
+  const firstProfile = await invokeJson(server, "/api/me");
+  const secondProfile = await invokeJson(server, "/api/me");
+  assert.notEqual(firstProfile.data.user.id, secondProfile.data.user.id);
+
+  const connectGuest = async cookies => {
+    const cookieHeader = Object.entries(cookies).map(([name, value]) => `${name}=${value}`).join("; ");
+    const socket = new WebSocket(`ws://127.0.0.1:${address.port}`, {
+      headers: { Cookie: cookieHeader },
+    });
+    sockets.push(socket);
+    await waitForWebSocketMessage(socket, "hello");
+    return socket;
+  };
+  const first = await connectGuest(firstProfile.cookies);
+  const second = await connectGuest(secondProfile.cookies);
+
+  const firstQueued = waitForWebSocketMessage(first, "queued");
+  first.send(JSON.stringify({
+    type: "queue",
+    units: "F",
+    mode: "casual",
+    topics: ["F-forces", "F-systems"],
+  }));
+  await firstQueued;
+
+  const firstMatch = waitForWebSocketMessage(first, "matchup");
+  const secondMatch = waitForWebSocketMessage(second, "matchup");
+  second.send(JSON.stringify({
+    type: "queue",
+    units: "F",
+    mode: "casual",
+    topics: ["F-systems", "F-gravity"],
+  }));
+  const [firstMatchup, secondMatchup] = await Promise.all([firstMatch, secondMatch]);
+
+  assert.deepEqual(firstMatchup.focusTopics.map(topic => topic.id), ["F-systems"]);
+  assert.deepEqual(secondMatchup.focusTopics, firstMatchup.focusTopics);
+  const firstQuestion = waitForWebSocketMessage(first, "question");
+  const secondQuestion = waitForWebSocketMessage(second, "question");
+  const [questionOne, questionTwo] = await Promise.all([firstQuestion, secondQuestion]);
+  assert.equal(questionOne.topic, "F-systems");
+  assert.equal(questionTwo.topic, questionOne.topic);
+});
+
+test("ranked queues reject subtopic filters", async t => {
+  const { server } = createIsolatedServer(t);
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  let socket;
+  t.after(async () => {
+    if (socket) await closeWebSocket(socket);
+    await new Promise(resolve => server.close(resolve));
+  });
+  const address = server.address();
+  const guest = await invokeJson(server, "/api/me");
+  const registered = await invokeJson(server, "/api/register", {
+    method: "POST",
+    cookies: guest.cookies,
+    body: { username: "TopicRanked", password: "password123" },
+  });
+  assert.equal(registered.status, 200);
+  const cookieHeader = Object.entries(registered.cookies)
+    .map(([name, value]) => `${name}=${value}`)
+    .join("; ");
+  socket = new WebSocket(`ws://127.0.0.1:${address.port}`, {
+    headers: { Cookie: cookieHeader },
+  });
+  await waitForWebSocketMessage(socket, "hello");
+
+  const rejected = waitForWebSocketMessage(socket, "error");
+  socket.send(JSON.stringify({
+    type: "queue",
+    units: "F",
+    mode: "ranked",
+    topics: ["F-forces"],
+  }));
+  assert.match((await rejected).message, /Casual matches only/);
+});
+
+test("private matches keep the host's selected topic scope", async t => {
+  const { server } = createIsolatedServer(t);
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  let socket;
+  t.after(async () => {
+    if (socket) await closeWebSocket(socket);
+    await new Promise(resolve => server.close(resolve));
+  });
+  const address = server.address();
+  const guest = await invokeJson(server, "/api/me");
+  const cookieHeader = Object.entries(guest.cookies)
+    .map(([name, value]) => `${name}=${value}`)
+    .join("; ");
+  socket = new WebSocket(`ws://127.0.0.1:${address.port}`, {
+    headers: { Cookie: cookieHeader },
+  });
+  await waitForWebSocketMessage(socket, "hello");
+
+  const created = waitForWebSocketMessage(socket, "created");
+  socket.send(JSON.stringify({
+    type: "create",
+    units: "F",
+    mode: "casual",
+    topics: ["F-forces", "F-systems"],
+  }));
+  assert.deepEqual((await created).focusTopics.map(topic => topic.id), ["F-forces", "F-systems"]);
 });
 
 test("shop HTTP routes enforce server-authoritative prices, validation, and guest-to-account merging", async t => {
@@ -562,4 +715,176 @@ test("/api/me exposes topicPerformance and /api/runs/:runId returns safe challen
   assert.equal(runRes.data.run.total, 5);
   assert.equal(runRes.data.run.totalTimeMs, 20000);
   assert.equal(runRes.data.run.questions, undefined);
+});
+
+test("players can report and block profiles, and admins can review reports", async t => {
+  const { server, accountsFile } = createIsolatedServer(t, {
+    adminEmails: "admin@example.com",
+  });
+  const admin = await invokeJson(server, "/api/register", {
+    method: "POST",
+    body: { username: "SafetyAdmin", email: "admin@example.com", password: "admin-password" },
+  });
+  const target = await invokeJson(server, "/api/register", {
+    method: "POST",
+    body: { username: "SafetyTarget", password: "target-password" },
+  });
+  assert.equal(admin.status, 200);
+  assert.equal(target.status, 200);
+
+  const anonymousReport = await invokeJson(server, "/api/reports", {
+    method: "POST",
+    body: { username: "SafetyTarget", reason: "harassment" },
+  });
+  assert.equal(anonymousReport.status, 401);
+
+  const report = await invokeJson(server, "/api/reports", {
+    method: "POST",
+    cookies: admin.cookies,
+    body: {
+      username: "SafetyTarget",
+      reason: "harassment",
+      details: "Repeated rude\u0000 messages.",
+    },
+  });
+  assert.equal(report.status, 201);
+  const stored = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
+  assert.equal(stored.reports[0].details, "Repeated rude messages.");
+  assert.equal(stored.reports[0].reporterId, admin.data.user.id);
+  assert.equal(stored.reports[0].targetId, target.data.user.id);
+
+  const forbiddenQueue = await invokeJson(server, "/api/admin/reports");
+  assert.equal(forbiddenQueue.status, 403);
+  const adminQueue = await invokeJson(server, "/api/admin/reports", { cookies: admin.cookies });
+  assert.equal(adminQueue.status, 200);
+  assert.equal(adminQueue.data.reports[0].targetUsername, "SafetyTarget");
+  const resolved = await invokeJson(server, `/api/admin/reports/${report.data.id}`, {
+    method: "POST",
+    cookies: admin.cookies,
+    body: { status: "resolved" },
+  });
+  assert.equal(resolved.status, 200);
+  assert.equal(resolved.data.status, "resolved");
+
+  const block = await invokeJson(server, "/api/blocks", {
+    method: "POST",
+    cookies: admin.cookies,
+    body: { username: "SafetyTarget", blocked: true },
+  });
+  assert.equal(block.status, 200);
+  assert.equal(block.data.blocked, true);
+  const blockList = await invokeJson(server, "/api/blocks", { cookies: admin.cookies });
+  assert.deepEqual(blockList.data.players, [{ username: "SafetyTarget" }]);
+  const players = await invokeJson(server, "/api/players?search=SafetyTarget", {
+    cookies: admin.cookies,
+  });
+  assert.equal(players.data.players[0].blockedByMe, true);
+  assert.equal(players.data.players[0].canGhost, false);
+  const blockedProfile = await invokeJson(server, "/api/profiles/SafetyAdmin", {
+    cookies: target.cookies,
+  });
+  assert.equal(blockedProfile.status, 404);
+
+  const unblocked = await invokeJson(server, "/api/blocks", {
+    method: "POST",
+    cookies: admin.cookies,
+    body: { username: "SafetyTarget", blocked: false },
+  });
+  assert.equal(unblocked.status, 200);
+  assert.equal(unblocked.data.blocked, false);
+  const clearedBlockList = await invokeJson(server, "/api/blocks", { cookies: admin.cookies });
+  assert.deepEqual(clearedBlockList.data.players, []);
+});
+
+test("report submissions are rate limited and guest data can be deleted", async t => {
+  const { server } = createIsolatedServer(t);
+  const reporter = await invokeJson(server, "/api/register", {
+    method: "POST",
+    body: { username: "RateReporter", password: "reporter-password" },
+  });
+  await invokeJson(server, "/api/register", {
+    method: "POST",
+    body: { username: "RateTarget", password: "target-password" },
+  });
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const response = await invokeJson(server, "/api/reports", {
+      method: "POST",
+      cookies: reporter.cookies,
+      body: { username: "RateTarget", reason: "other" },
+    });
+    assert.equal(response.status, 201);
+  }
+  const limited = await invokeJson(server, "/api/reports", {
+    method: "POST",
+    cookies: reporter.cookies,
+    body: { username: "RateTarget", reason: "other" },
+  });
+  assert.equal(limited.status, 429);
+
+  const guest = await invokeJson(server, "/api/me");
+  const deletion = await invokeJson(server, "/api/account", {
+    method: "DELETE",
+    cookies: guest.cookies,
+  });
+  assert.equal(deletion.status, 200);
+  assert.equal(deletion.cookies.study1v1_guest, undefined);
+});
+
+test("blocked players cannot enter matchmaking with each other", async t => {
+  const { server } = createIsolatedServer(t);
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const sockets = [];
+  t.after(async () => {
+    await Promise.all(sockets.map(closeWebSocket));
+    await new Promise(resolve => server.close(resolve));
+  });
+  const firstProfile = await invokeJson(server, "/api/me");
+  const secondProfile = await invokeJson(server, "/api/me");
+  const blocked = await invokeJson(server, "/api/blocks", {
+    method: "POST",
+    cookies: firstProfile.cookies,
+    body: { username: secondProfile.data.user.username, blocked: true },
+  });
+  assert.equal(blocked.status, 200);
+
+  const address = server.address();
+  const connectGuest = async cookies => {
+    const cookieHeader = Object.entries(cookies).map(([name, value]) => `${name}=${value}`).join("; ");
+    const socket = new WebSocket(`ws://127.0.0.1:${address.port}`, {
+      headers: { Cookie: cookieHeader },
+    });
+    sockets.push(socket);
+    await waitForWebSocketMessage(socket, "hello");
+    return socket;
+  };
+  const first = await connectGuest(firstProfile.cookies);
+  const second = await connectGuest(secondProfile.cookies);
+  const observed = [];
+  for (const socket of [first, second]) {
+    socket.on("message", raw => observed.push(JSON.parse(raw).type));
+  }
+
+  const firstQueued = waitForWebSocketMessage(first, "queued");
+  first.send(JSON.stringify({ type: "queue", units: "F", mode: "casual" }));
+  await firstQueued;
+  const secondQueued = waitForWebSocketMessage(second, "queued");
+  second.send(JSON.stringify({ type: "queue", units: "F", mode: "casual" }));
+  await secondQueued;
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(observed.includes("matchup"), false);
+});
+
+test("privacy page is served and the public config exposes only the optional contact address", async t => {
+  const { server } = createIsolatedServer(t);
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const address = server.address();
+  const response = await fetch(`http://127.0.0.1:${address.port}/privacy`);
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Privacy and account deletion/);
+
+  const config = await invokeJson(server, "/api/config");
+  assert.equal(config.status, 200);
+  assert.equal(config.data.authEnabled, false);
+  assert.equal(config.data.supportEmail, null);
 });

@@ -74,6 +74,8 @@
           <label id="emailLabel" hidden>Email<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
           <label id="passwordLabel">Password<input id="password" type="password" minlength="6" autocomplete="current-password" placeholder="Password"></label>
           <button class="btn" id="authSubmit" type="button">Sign in</button>
+          <div class="auth-divider" id="googleAuthDivider" hidden><span>or</span></div>
+          <button class="btn ghost google-sign-in" id="googleSignIn" type="button" hidden>Sign in with Google</button>
           <p class="msg" id="authMsg"></p>
         </div>
         <div id="signedInView" hidden>
@@ -95,6 +97,7 @@
           <div class="streak-banner" id="accountStreakBanner" hidden><span class="streak-flame" aria-hidden="true">🔥</span><strong id="statWinStreak">0</strong><span>win streak</span><small id="statBestStreak"></small></div>
           <div class="ranked-summary" id="rankedSummary"><span>Ranked rating</span><strong id="statRating">1000</strong><small id="rankedRecord">0 wins · 0 losses</small></div>
           <button class="dropdown-item delete-account" id="deleteAccount" type="button">Delete account</button>
+          <p class="msg" id="accountActionMsg" role="status" aria-live="polite"></p>
           <button class="dropdown-item signout" id="logout" type="button">Sign out</button>
         </div>
       </div>
@@ -137,6 +140,12 @@
     <summary>Choose subjects <span id="selectedSubjectSummary">None selected</span></summary>
     <p>Each match uses one subject.</p>
     <div class="chips" id="units"></div>
+    <details id="onlineTopicPicker" class="subject-picker practice-topic-picker" hidden>
+      <summary>Limit by topic <span id="onlineTopicSummary">All topics</span></summary>
+      <p>Choose topics you’ve covered. Matches use the overlap; leave empty for any topic.</p>
+      <div class="chips" id="onlineTopics"></div>
+    </details>
+    <p class="subject-picker-hint" id="onlineTopicHint" hidden>Choose one subject to limit a match to topics you’ve covered.</p>
   </details>
   <section id="onlineSection" role="tabpanel" aria-labelledby="onlineTab">
     <p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Mode</p><div class="chips" id="modes"></div>
@@ -179,6 +188,11 @@
     <div class="player-list" id="playerList"></div>
     <button class="btn ghost" id="playerLoadMore" type="button" hidden>Load more players</button>
     <p class="bot-note">Replay a player’s past match · Casual only</p>
+    <details class="blocked-players-manager" id="blockedPlayersManager">
+      <summary>Manage blocked players</summary>
+      <p class="directory-message" id="blockedPlayersMessage" role="status" aria-live="polite"></p>
+      <ul class="blocked-player-list" id="blockedPlayerList"></ul>
+    </details>
   </section>
   <section id="practiceSection" role="tabpanel" aria-labelledby="practiceTab" hidden>
     <div class="bot-match">
@@ -288,6 +302,10 @@
   <button class="btn ghost" id="reviewToggle" type="button" aria-expanded="false" aria-controls="reviewPanel" hidden>Review questions</button>
   <button class="btn ghost" id="shareRunBtn" type="button" hidden>Challenge a friend · Beat my run</button>
   <p class="share-run-status" id="shareRunStatus" role="status" aria-live="polite" hidden></p>
+  <div class="end-safety-actions" id="endSafetyActions" hidden>
+    <button class="btn ghost" id="reportOpponentBtn" type="button">Report player</button>
+    <button class="btn ghost" id="blockOpponentBtn" type="button">Block player</button>
+  </div>
   <div class="review-list" id="reviewPanel" hidden></div>
   <button class="btn" id="rematchBtn" type="button" hidden>Rematch</button>
   <p class="queue-status" id="rematchStatus" aria-live="polite"></p>
@@ -308,6 +326,7 @@
     <button class="formula-close-btn" id="chatClose" type="button" aria-label="Close match chat">×</button>
   </div>
   <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+  <p class="chat-status" id="chatStatus" role="status" aria-live="polite"></p>
   <div class="chat-quick-row">
     <button class="chat-quick-btn" type="button" data-chat="L">L</button>
     <button class="chat-quick-btn" type="button" data-chat="Nice solve!">Nice!</button>
@@ -318,9 +337,29 @@
     <button class="chat-send-btn" id="chatSend" type="submit">Send</button>
   </form>
 </aside>
+<dialog class="report-dialog" id="reportDialog" aria-labelledby="reportTitle">
+  <form id="reportForm">
+    <h2 id="reportTitle">Report player</h2>
+    <p id="reportTargetLabel"></p>
+    <label for="reportReason">Reason</label>
+    <select id="reportReason" required>
+      <option value="harassment">Harassment or bullying</option>
+      <option value="inappropriate-content">Inappropriate content</option>
+      <option value="cheating">Cheating or abuse</option>
+      <option value="other">Something else</option>
+    </select>
+    <label for="reportDetails">Details <span>(optional, 500 characters max)</span></label>
+    <textarea id="reportDetails" maxlength="500" rows="4"></textarea>
+    <p class="report-status" id="reportStatus" role="status" aria-live="polite"></p>
+    <div class="row">
+      <button class="btn ghost" id="cancelReport" type="button">Cancel</button>
+      <button class="btn" id="submitReport" type="submit">Submit report</button>
+    </div>
+  </form>
+</dialog>
 </main>
 <footer class="foot">
-  <div class="footer-meta"><span class="footer-status" id="conn" aria-live="polite">Connecting…</span><a class="footer-link" href="/settings">Settings</a><a class="footer-link" href="/shop">The Shop</a><a class="footer-link" href="/leaderboard">Ranked leaderboard</a></div>
+  <div class="footer-meta"><span class="footer-status" id="conn" aria-live="polite">Connecting…</span><a class="footer-link" href="/settings">Settings</a><a class="footer-link" href="/shop">The Shop</a><a class="footer-link" href="/leaderboard">Ranked leaderboard</a><a class="footer-link" href="/privacy">Privacy &amp; deletion</a></div>
   <details><summary>About study1v1</summary><p>AP Physics 1 head-to-head practice. Not affiliated with or endorsed by College Board.</p></details>
 </footer>
 
