@@ -90,7 +90,7 @@ test("all cosmetic categories support server-authoritative purchase and category
     COSMETIC_CATEGORIES.map(c => c.id),
     ["frame", "badge", "banner", "sound", "questionEffect", "opponentEffect", "background", "card", "winAnimation", "defeatTaunt", "emote"],
   );
-  assert.equal(SHOP_ITEMS.length, 43);
+  assert.equal(SHOP_ITEMS.length, 44);
   assert.equal(PROFILE_BADGES.length, 8);
   assert.equal(MAX_EQUIPPED_BADGES, 3);
 
@@ -109,6 +109,8 @@ test("all cosmetic categories support server-authoritative purchase and category
   assert.equal(user.stats.rubies, 7500);
   assert.equal(purchaseCosmetic(user, "emote-skull").status, "purchased");
   assert.equal(user.stats.rubies, 4000);
+  assert.equal(purchaseCosmetic(user, "card-liquid-glass").status, "purchased");
+  assert.equal(user.stats.rubies, 800);
 
   // Category mismatch is rejected.
   assert.deepEqual(equipCosmetic(user, "background", "sound-chime"), { status: "unknown-item" });
@@ -122,6 +124,7 @@ test("all cosmetic categories support server-authoritative purchase and category
   assert.equal(equipCosmetic(user, "winAnimation", "win-confetti").status, "equipped");
   assert.equal(equipCosmetic(user, "defeatTaunt", "defeat-chalk").status, "equipped");
   assert.equal(equipCosmetic(user, "emote", "emote-skull").status, "equipped");
+  assert.equal(equipCosmetic(user, "card", "card-liquid-glass").status, "equipped");
   assert.deepEqual(getCosmeticsState(user).equipped, {
     frame: null,
     banner: "banner-circuit",
@@ -129,7 +132,7 @@ test("all cosmetic categories support server-authoritative purchase and category
     questionEffect: null,
     opponentEffect: "opp-lightning",
     background: "bg-aurora",
-    card: null,
+    card: "card-liquid-glass",
     winAnimation: "win-confetti",
     defeatTaunt: "defeat-chalk",
     emote: "emote-skull",

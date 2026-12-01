@@ -5,7 +5,11 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
-const { createQuestionSelector } = require("./question-selection");
+const {
+  createQuestionSelector,
+  InsufficientTopicQuestionsError,
+} = require("./question-selection");
+const { TOPICS_BY_UNIT } = require("./question-topics");
 const { attachTemplates } = require("./template-engine");
 const {
   completePendingAccountDeletion,
@@ -43,7 +47,8 @@ const {
   visibleMatchHistory,
 } = require("./match-history");
 const { findGuestAccountBySessionHash, mergeGuestAccountData } = require("./guest-account-data");
-const { ghostAnswerDelay, replayableMatches, selectGhostMatch } = require("./ghost-replay");
+const { findReplayableRunById, ghostAnswerDelay, replayableMatches, selectGhostMatch } = require("./ghost-replay");
+const { aggregateTopicPerformance } = require("./topic-performance");
 const { browsePlayers, rankedLeaderboard } = require("./player-directory");
 const {
   createCollisionTimeVariant,
@@ -217,6 +222,7 @@ function publicUser(user) {
     avatar: user.avatar || (user.isGuest ? "/default-avatar.svg" : null),
     isGuest: Boolean(user.isGuest),
     stats: userStats(user),
+    topicPerformance: aggregateTopicPerformance(user.history),
     ownedFrames,
     equippedFrame,
     ownedCosmetics,
@@ -752,6 +758,26 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname.startsWith("/api/runs/") && req.method === "GET") {
+    let runId;
+    try { runId = decodeURIComponent(url.pathname.slice("/api/runs/".length)); }
+    catch { return json(res, 400, { error: "Invalid run link." }); }
+    try {
+      const db = await readAccounts();
+      const found = findReplayableRunById(db.users, runId);
+      if (!found) return json(res, 404, { error: "That challenge run could not be found." });
+      return json(res, 200, {
+        run: {
+          ...found.summary,
+          subject: bank.units[found.summary.unitKey] || "AP Physics 1",
+          avatar: found.user.avatar || (found.user.isGuest ? "/default-avatar.svg" : null),
+          avatarFrame: getProfileFrameState(found.user).equippedFrame,
+          badges: getCosmeticsState(found.user).equippedBadges,
+        },
+      });
+    } catch (error) { return accountRequestError(res, error); }
+  }
+
   if (url.pathname.startsWith("/api/profiles/") && req.method === "GET") {
     let username;
     try { username = decodeURIComponent(url.pathname.slice("/api/profiles/".length)); }
@@ -1036,6 +1062,7 @@ const server = http.createServer(async (req, res) => {
   let p = decodeURIComponent(req.url.split("?")[0]);
   if (p === "/") p = "/index.html";
   if (p === "/shop" || p === "/shop/") p = "/shop.html";
+  if (p === "/settings" || p === "/settings/") p = "/settings.html";
   if (p === "/leaderboard" || p === "/leaderboard/") p = "/leaderboard.html";
   if (/^\/profile\/[A-Za-z0-9_-]{3,16}\/?$/.test(p)) p = "/profile.html";
   const file = path.join(PUB, path.normalize(p));
@@ -1141,175 +1168,12 @@ const mcVariants = {
     return makeMC(0, `A runner completes one full lap around a ${distance} m circular track in ${time} s. What is her average velocity for the lap?`, 0, [speed, -speed, speed * 2], "m/s");
   },
   1: () => createCollisionTimeVariant(randChoice, makeMC),
-  22: () => {
-    const waterDensity = 1000, woodFraction = randChoice([60, 65, 70, 75, 80]), oilFraction = randChoice([85, 90, 95]);
-    const density = waterDensity * woodFraction / oilFraction;
-    return makeMC(22, `A block of wood floats in water with ${woodFraction}% of its volume submerged. In an unknown oil, ${oilFraction}% is submerged. What is the oil's density? (ρ_water = ${waterDensity} kg/m³)`, density, [waterDensity * woodFraction / 100, waterDensity * oilFraction / 100, waterDensity * oilFraction / woodFraction], "kg/m³");
-  },
-  26: () => {
-    const a = randInt(2, 6), t = randInt(2, 8), distance = a * t * t / 2;
-    return makeMC(26, `A car accelerates from rest at ${a} m/s² for ${t} s. How far does it travel?`, distance, [a * t, a * t * t, distance / 2], "m");
-  },
-  27: () => {
-    const mass = randInt(2, 8), acceleration = randInt(2, 9), force = mass * acceleration;
-    return makeMC(27, `A net force of ${force} N acts on a ${mass} kg object. What is its acceleration?`, acceleration, [force, force * mass, acceleration / 2], "m/s²");
-  },
-  28: () => {
-    const mass = randInt(45, 90), a = randInt(1, 4), g = 10, normal = mass * (g + a);
-    return makeMC(28, `A ${mass} kg person stands in an elevator accelerating upward at ${a} m/s². What is the normal force? (g = ${g} m/s²)`, normal, [mass * g, mass * a, mass * (g - a)], "N");
-  },
-  30: () => {
-    const mass = randInt(1, 8), height = randInt(2, 9), g = 10, work = mass * g * height;
-    return makeMC(30, `How much work does gravity do on a ${mass} kg object falling ${height} m? (g = ${g} m/s²)`, work, [mass * g, mass * height, work / 2], "J");
-  },
-  31: () => {
-    const mass = randInt(2, 8), speed = randInt(3, 9), energy = mass * speed * speed / 2;
-    return makeMC(31, `What is the kinetic energy of a ${mass} kg object moving at ${speed} m/s?`, energy, [mass * speed, mass * speed * speed, mass * speed / 2], "J");
-  },
-  33: () => {
-    const k = randInt(1, 8) * 100, x = randInt(1, 5) / 10, energy = k * x * x / 2;
-    return makeMC(33, `A spring (k = ${k} N/m) is compressed ${formatNumber(x)} m. What is its elastic potential energy?`, energy, [k * x, k * x * x, k * x / 2], "J");
-  },
-  34: () => {
-    const m1 = randInt(2, 8), m2 = randInt(1, 6), speed = randInt(2, 9), finalSpeed = m1 * speed / (m1 + m2);
-    return makeMC(34, `A ${m1} kg cart moving at ${speed} m/s sticks to a ${m2} kg cart at rest. What is their final speed?`, finalSpeed, [speed, m1 * speed / m2, m2 * speed / (m1 + m2)], "m/s");
-  },
-  37: () => {
-    const force = randInt(10, 60), radius = randInt(2, 15) / 10, torque = force * radius;
-    return makeMC(37, `A ${force} N force acts perpendicular to a wrench ${formatNumber(radius)} m from the pivot. What torque does it produce?`, torque, [force / radius, force * 2 * radius, radius], "N·m");
-  },
-  40: () => {
-    const r1 = randInt(3, 12), r2 = randInt(2, 10), equivalent = r1 * r2 / (r1 + r2);
-    return makeMC(40, `A ${r1} Ω and a ${r2} Ω resistor are connected in parallel. What is their equivalent resistance?`, equivalent, [r1 + r2, Math.min(r1, r2), (r1 + r2) / 2], "Ω");
-  },
-  41: () => {
-    const voltage = randChoice([6, 9, 12, 15, 18, 24]), resistance = randChoice([2, 3, 4, 6, 8]), power = voltage * voltage / resistance;
-    return makeMC(41, `A ${voltage} V battery is connected across a ${resistance} Ω resistor. What power is dissipated?`, power, [voltage / resistance, voltage * resistance, power / 2], "W");
-  },
-  43: () => {
-    const frequency = randInt(2, 12), wavelength = randInt(1, 8), speed = frequency * wavelength;
-    return makeMC(43, `A wave has frequency ${frequency} Hz and wavelength ${wavelength} m. What is its speed?`, speed, [frequency + wavelength, frequency / wavelength, speed / 2], "m/s");
-  },
-  25: () => createTopAccelerationVariant(randInt, randChoice, makeMC),
-  46: () => createFreeFallComparisonVariant(randInt, randChoice, makeChoiceMC),
-  48: () => createProjectileRangeVariant(bank.mc[48], randChoice, shuffle),
-  49: () => {
-    const initial = randInt(4, 12), final = randInt(1, initial - 1), time = randInt(2, 8), displacement = (initial - final) * time / 2;
-    return makeMC(49, `A cart's velocity changes uniformly from +${initial} m/s to −${final} m/s over ${time} s. What is its displacement?`, displacement, [(initial - final) * time, (initial + final) * time / 2, initial * time], "m");
-  },
-  50: () => {
-    const flightTime = randInt(2, 5), height = 5 * flightTime * flightTime, vx = randInt(3, 15), distance = vx * flightTime, g = 10;
-    return makeMC(50, `A ball is thrown horizontally at ${vx} m/s from a ${height} m cliff (g = ${g} m/s²). How far from the base does it land?`, distance, [distance / 2, vx * flightTime * flightTime, height / flightTime], "m");
-  },
-  51: () => {
-    const m1 = randInt(1, 5), m2 = randInt(m1 + 1, m1 + 6), g = 10, acceleration = g * (m2 - m1) / (m1 + m2);
-    return makeMC(51, `Masses of ${m1} kg and ${m2} kg hang from a light string over a frictionless pulley. What is their acceleration? (g = ${g} m/s²)`, acceleration, [g, g * (m2 - m1) / m1, g * m2 / (m1 + m2)], "m/s²");
-  },
-  52: () => {
-    const mass = randInt(2, 10), g = 10, force = mass * g / 2;
-    return makeMC(52, `A ${mass} kg block sits on a frictionless 30° incline (g = ${g} m/s²). What is the net force along the incline?`, force, [mass * g, mass * g / 4, 0], "N");
-  },
-  53: () => {
-    const mass = randInt(1, 8), height = randInt(1, 6), time = randInt(2, 9), g = 10, power = mass * g * height / time;
-    return makeMC(53, `A motor lifts a ${mass} kg load ${height} m at constant speed in ${time} s (g = ${g} m/s²). What power does it deliver?`, power, [mass * g * height, power / 2, mass * g / time], "W");
-  },
-  54: () => {
-    const mass = randInt(1, 8), speed = randInt(2, 9), distance = randInt(2, 10), friction = mass * speed * speed / (2 * distance);
-    return makeMC(54, `A ${mass} kg block sliding at ${speed} m/s stops after ${distance} m on a rough floor. What is the friction force's magnitude?`, friction, [mass * speed / distance, mass * speed * speed / distance, friction / 2], "N");
-  },
-  55: () => {
-    const mass = randInt(1, 5), speedIn = randInt(3, 12), speedOut = randInt(2, 8), impulse = mass * (speedIn + speedOut);
-    return makeMC(55, `A ${mass} kg ball hits a wall at +${speedIn} m/s and rebounds at −${speedOut} m/s. What is the impulse magnitude?`, impulse, [mass * (speedIn - speedOut), mass * speedIn, mass * speedOut], "N·s");
-  },
-  59: () => {
-    const positionFraction = randChoice([1, 3, 4, 2]) / 6, speedFraction = Math.sqrt(1 - positionFraction * positionFraction);
-    return makeMC(59, `A mass on a spring has amplitude A. At x = ${formatNumber(positionFraction)}A, what fraction of its maximum speed does it have?`, speedFraction, [positionFraction, 1 - positionFraction, Math.SQRT1_2]);
-  },
-  60: () => {
-    const gravityFraction = randInt(3, 9), correct = `√${gravityFraction} times as long`;
-    return makeChoiceMC(60, `A simple pendulum is moved to a moon where g is 1/${gravityFraction} as large. How does its period change?`, correct, [`${gravityFraction} times as long`, `1/√${gravityFraction} as long`, "Unchanged"]);
-  },
-  61: () => {
-    const r1 = randInt(2, 12), r2 = randInt(r1 + 1, r1 + 12), voltage = randInt(12, 36), drop = voltage * r2 / (r1 + r2);
-    return makeMC(61, `A ${r1} Ω and a ${r2} Ω resistor are in series across ${voltage} V. What is the voltage across the ${r2} Ω resistor?`, drop, [voltage * r1 / (r1 + r2), voltage, voltage / 2], "V");
-  },
-  62: () => {
-    const emf = randInt(6, 24), internal = randInt(1, 4), resistance = randInt(3, 12), terminal = emf * resistance / (internal + resistance);
-    return makeMC(62, `A ${emf} V battery with ${internal} Ω internal resistance drives a ${resistance} Ω resistor. What is its terminal voltage?`, terminal, [emf, emf * internal / (internal + resistance), emf / 2], "V");
-  },
-  78: () => {
-    const ratio = randInt(2, 5), correct = `√((${ratio} + 1)k / (${ratio}m))`;
-    return makeChoiceMC(78, `Two blocks of masses m and ${ratio}m are connected by a spring of constant k on a frictionless surface. What is the angular frequency of their relative oscillation?`, correct, [`√(k / ${ratio}m)`, `√((${ratio} + 1)k / m)`, `√(${ratio}k / (${ratio} + 1)m)`]);
-  },
+  2: () => createTopAccelerationVariant(randInt, randChoice, (_idx, text, ans, dist, unit) => makeMC(2, text, ans, dist, unit)),
+  4: () => createFreeFallComparisonVariant(randInt, randChoice, (_idx, text, correct, dist) => makeChoiceMC(4, text, correct, dist)),
+  5: () => createProjectileRangeVariant(bank.mc[5], randChoice, shuffle),
 };
 
-const frqVariants = {
-  29: () => {
-    const a = randInt(2, 5), t = randInt(2, 8);
-    return makeFRQ(29, `A car starts from rest and accelerates uniformly at ${a} m/s² for ${t} s. How far does it travel?`, a * t * t / 2);
-  },
-  30: () => {
-    const flightTime = randInt(2, 5), height = 5 * flightTime * flightTime, vx = randInt(3, 15);
-    return makeFRQ(30, `A ball is launched horizontally at ${vx} m/s from a cliff ${height} m high (g = 10 m/s²). How far from the base does it land?`, vx * flightTime);
-  },
-  31: () => {
-    const mass = randInt(3, 8), mu = randChoice([0.1, 0.2, 0.3, 0.4]), acceleration = randInt(2, 6), force = mass * (acceleration + mu * 10);
-    return makeFRQ(31, `A ${mass} kg block is pulled along a horizontal floor by a ${formatNumber(force)} N horizontal force. The coefficient of kinetic friction is ${formatNumber(mu)} (g = 10 m/s²). What is the block's acceleration?`, acceleration);
-  },
-  32: () => {
-    const m1 = randInt(2, 8), m2 = randInt(1, 6), acceleration = randInt(1, 5), force = (m1 + m2) * acceleration;
-    return makeFRQ(32, `A ${m1} kg block and a ${m2} kg block sit on a frictionless table, joined by a light string. A ${force} N horizontal force pulls the ${m1} kg block away from the ${m2} kg block. What is the tension in the string?`, m2 * acceleration);
-  },
-  33: () => {
-    const height = randInt(1, 8);
-    return makeFRQ(33, `A block slides from rest down a frictionless ramp starting ${height} m above the bottom (g = 10 m/s²). What is its speed at the bottom?`, Math.sqrt(20 * height));
-  },
-  34: () => {
-    const mass = randInt(1, 5), initialHeight = randInt(3, 10), finalHeight = randInt(1, initialHeight - 1);
-    return makeFRQ(34, `A ${mass} kg ball dropped from ${initialHeight} m rebounds to ${finalHeight} m after hitting the floor (g = 10 m/s²). How much mechanical energy is lost?`, mass * 10 * (initialHeight - finalHeight));
-  },
-  35: () => {
-    const m1 = randInt(2, 8), m2 = randInt(1, 6), speed = randInt(2, 10);
-    return makeFRQ(35, `A ${m1} kg cart moving at ${speed} m/s collides with a ${m2} kg cart at rest and they stick together. What is their final speed?`, m1 * speed / (m1 + m2));
-  },
-  36: () => {
-    const m1 = randInt(1, 5), m2 = randInt(2, 8), speedIn = randInt(4, 12), rebound = randInt(1, 4);
-    return makeFRQ(36, `A ${m1} kg ball moving at ${speedIn} m/s hits a stationary ${m2} kg ball head-on and rebounds at ${rebound} m/s. What is the second ball's speed afterward?`, m1 * (speedIn + rebound) / m2);
-  },
-  37: () => {
-    const force = randInt(2, 12), radius = randInt(2, 15) / 10, inertia = randInt(2, 12) / 4;
-    return makeFRQ(37, `A ${force} N force acts perpendicular to a rod, ${formatNumber(radius)} m from the pivot. The rod's moment of inertia is ${formatNumber(inertia)} kg·m². What is its angular acceleration?`, force * radius / inertia);
-  },
-  38: () => {
-    const mass = randInt(600, 1600), speed = randInt(10, 25), radius = randInt(25, 100), force = mass * speed * speed / radius;
-    return makeFRQ(38, `A ${mass} kg car travels at ${speed} m/s around a flat circular curve of radius ${radius} m. What friction force is required?`, force);
-  },
-  39: () => {
-    const mass = randInt(1, 8), k = randInt(1, 8) * 50;
-    return makeFRQ(39, `A ${mass} kg mass hangs on a spring with k = ${k} N/m. What is the period of oscillation? (Use π = 3.14.)`, 2 * 3.14 * Math.sqrt(mass / k));
-  },
-  40: () => {
-    const mass = randInt(2, 8) / 10, k = randInt(8, 30) * 10, amplitude = randInt(5, 20) / 100;
-    return makeFRQ(40, `A ${formatNumber(mass)} kg mass on a spring (k = ${k} N/m) oscillates with amplitude ${formatNumber(amplitude)} m. What is its maximum speed?`, amplitude * Math.sqrt(k / mass));
-  },
-  41: () => {
-    const voltage = randInt(6, 24), resistors = [randInt(2, 6), randInt(4, 10), randInt(8, 16)];
-    const current = voltage * resistors.reduce((sum, resistance) => sum + 1 / resistance, 0);
-    return makeFRQ(41, `Resistors of ${resistors[0]} Ω, ${resistors[1]} Ω and ${resistors[2]} Ω are connected in parallel across a ${voltage} V battery. What is the total current from the battery?`, current);
-  },
-  42: () => {
-    const voltage = randInt(6, 24), internal = randInt(1, 4), r1 = randInt(2, 8), r2 = randInt(2, 8);
-    return makeFRQ(42, `A ${voltage} V battery with ${internal} Ω internal resistance is connected in series to ${r1} Ω and ${r2} Ω resistors. What is the current?`, voltage / (internal + r1 + r2));
-  },
-  43: () => {
-    const length = randInt(6, 20) / 10, harmonic = randInt(2, 4), speed = randInt(20, 80);
-    return makeFRQ(43, `A ${formatNumber(length)} m string fixed at both ends vibrates in its ${harmonic}${harmonic === 2 ? "nd" : harmonic === 3 ? "rd" : "th"} harmonic. The wave speed is ${speed} m/s. What is the frequency?`, harmonic * speed / (2 * length));
-  },
-  44: () => {
-    const area1 = randInt(3, 9) / 100, area2 = randInt(1, 2) / 100, speed1 = randInt(1, 8), speed2 = speed1 * area1 / area2;
-    return makeFRQ(44, `Water flows at ${speed1} m/s through a pipe section of area ${formatNumber(area1)} m², then into a section of area ${formatNumber(area2)} m². What is its speed in the narrow section?`, speed2);
-  },
-};
+const frqVariants = {};
 
 // Question templates (templates/*.js): adds randomized questions to the bank and makes every question eligible.
 attachTemplates({ bank, mcVariants, frqVariants });
@@ -1556,6 +1420,7 @@ function sendQuestion(r) {
     type: "question", round, total: r.total, t, text: b.q, mode: r.mode,
     subject: bank.units[r.units], unitKey: r.units, topic: it.topic || b.topic || null,
     difficulty: bank.difficulties[b.diff],
+    ...(b.diagram === undefined ? {} : { diagram: b.diagram }),
     untimed,
     durationMs, deadlineAt: r.questionDeadlineAt,
     remainingMs: untimed ? null : Math.max(0, r.questionDeadlineAt - Date.now()),
@@ -1580,7 +1445,7 @@ function scheduleGhostAnswer(r, questionIndex, durationMs) {
   r.ghostTimer = setTimeout(() => {
     if (rooms.get(r.code) !== r || r.phase !== "q" ||
         r.questionIndex !== questionIndex || r.race.answers.guest !== null) return;
-    onAnswer(r, "guest", questionIndex, question.playerAnswer);
+    onAnswer(r, "guest", questionIndex, question.playerAnswer, false, delay);
   }, delay);
 }
 
@@ -1595,13 +1460,21 @@ async function endMatch(r) {
   clearTimeout(r.breakTimer);
   let historySaved = true;
   let updatedStreaks = { host: 0, guest: 0 };
+  let runIds = { host: null, guest: null };
   try {
-    updatedStreaks = (await recordMatchResult(r)) || updatedStreaks;
+    const recorded = await recordMatchResult(r);
+    if (recorded) {
+      updatedStreaks = recorded.streaks || updatedStreaks;
+      runIds = recorded.runIds || runIds;
+    }
   } catch (error) {
     historySaved = false;
     console.error("Failed to save match result:", error);
   }
-  if (!r.practice && winner && r.players[winner].accountId) {
+  const isSelfGhostWinner = Boolean(
+    r.ghost && winner && r.ghostOwnerId && r.ghostOwnerId === r.players[winner]?.accountId,
+  );
+  if (!r.practice && !isSelfGhostWinner && winner && r.players[winner].accountId) {
     awardRubyReward(r.players[winner], 50);
   }
   const winnerWinAnimation = !r.practice && winner && r.playerCosmetics?.[winner]?.winAnimation
@@ -1622,15 +1495,30 @@ async function endMatch(r) {
     historySaved,
     rematchAllowed: !r.ghost,
   };
+  const focusTopics = r.players.guest?.focusTopics || r.players.guest?.practiceTopics || null;
   const rematch = result.rematchAllowed
-    ? { units: r.units, mode: r.mode, players: r.players, bot: r.bot, botDifficulty: r.botDifficulty, botProfile: r.botProfile, practice: r.practice, practiceTimer: r.practiceTimer, accepted: new Set() }
+    ? {
+        units: r.units,
+        mode: r.mode,
+        players: r.players,
+        bot: r.bot,
+        botDifficulty: r.botDifficulty,
+        botProfile: r.botProfile,
+        practice: r.practice,
+        practiceTimer: r.practiceTimer,
+        focusTopics,
+        accepted: new Set(),
+      }
     : null;
   for (const role of ["host", "guest"]) {
     if (r.players[role].ws) r.players[role].ws.rematch = rematch;
     send(r.players[role].ws, {
       ...result,
       winStreak: updatedStreaks[role] || 0,
-      questions: questionsForPlayer(r.questionHistory, role),
+      runId: runIds[role] || null,
+      questions: questionsForPlayer(r.questionHistory, role, {
+        includeOpponentSplits: !r.practice,
+      }),
     });
   }
   rooms.delete(r.code);
@@ -1660,9 +1548,10 @@ function awardRubyReward(player, amount, questionIndex) {
 }
 
 async function recordMatchResult(r) {
-  if (!r.players.guest) return { host: 0, guest: 0 };
+  if (!r.players.guest) return { streaks: { host: 0, guest: 0 }, runIds: { host: null, guest: null } };
   const winner = r.practice ? null : matchWinner(r.race);
   const streaks = { host: 0, guest: 0 };
+  const runIds = { host: null, guest: null };
   await updateAccounts(db => {
     const users = {};
     const outcomes = {};
@@ -1688,10 +1577,19 @@ async function recordMatchResult(r) {
       if (!user) continue;
       const opponent = r.players[other(role)];
       const result = outcomes[role];
-      recordMatchStats(user.stats, result, r.mode, ratingChanges[role], !r.bot && !r.practice);
+      const isSelfGhost = Boolean(r.ghost && r.ghostOwnerId && r.ghostOwnerId === user.id);
+      recordMatchStats(user.stats, result, r.mode, ratingChanges[role], !r.bot && !r.practice && !isSelfGhost);
       streaks[role] = user.stats.winStreak || 0;
+      const playerQuestions = questionsForPlayer(r.questionHistory, role, {
+        includeOpponentSplits: !r.practice,
+      });
+      const runId = replayableMatches([{ questions: playerQuestions }]).length === 1
+        ? crypto.randomBytes(6).toString("base64url")
+        : null;
+      runIds[role] = runId;
       user.history = Array.isArray(user.history) ? user.history : [];
       user.history.unshift({
+        ...(runId ? { runId } : {}),
         playedAt: new Date().toISOString(),
         mode: r.practice ? "practice" : r.mode,
         unitKey: r.units,
@@ -1699,18 +1597,19 @@ async function recordMatchResult(r) {
         opponentUsername: opponent.accountId && db.users[opponent.accountId] ? db.users[opponent.accountId].username : null,
         opponentId: opponent.accountId && db.users[opponent.accountId] ? opponent.accountId : null,
         score: r.race.scores[role],
-        opponentScore: r.practice ? r.total : r.race.scores[other(role)],
+        opponentScore: r.practice ? null : r.race.scores[other(role)],
+        total: r.total,
         result,
         ratingChange: ratingChanges[role],
-        questions: questionsForPlayer(r.questionHistory, role),
+        questions: playerQuestions,
       });
     }
     return users.host || users.guest ? true : NO_ACCOUNT_WRITE;
   });
-  return streaks;
+  return { streaks, runIds };
 }
 
-function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
+function onAnswer(r, role, questionIndex, v, cheatViolation = false, recordedResponseTimeMs = null) {
   if (r.phase !== "q" || r.race.progress[role] >= r.total ||
       questionIndex !== r.questionIndex || questionIndex !== r.race.progress[role] ||
       r.race.answers[role] !== null) return;
@@ -1725,7 +1624,7 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
     r.questionHistory[questionIndex],
     role,
     cheatViolation ? null : v,
-    Date.now() - r.questionStartedAt,
+    Number.isFinite(recordedResponseTimeMs) ? recordedResponseTimeMs : Date.now() - r.questionStartedAt,
   );
   const ok = !cheatViolation && (it.t === "m"
     ? v === b.answer
@@ -1830,7 +1729,8 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
         if (rooms.get(r.code) !== r || r.phase !== "q" ||
             r.questionIndex !== questionIndex || r.race.answers.guest !== null) return;
         if (willAnswerBeforeDeadline) {
-          onAnswer(r, "guest", questionIndex, ghostQuestion.playerAnswer);
+          const durationMs = r.questionDeadlineAt ? Math.max(0, r.questionDeadlineAt - r.questionStartedAt) : 120_000;
+          onAnswer(r, "guest", questionIndex, ghostQuestion.playerAnswer, false, ghostAnswerDelay(ghostQuestion, durationMs));
         } else {
           lockPendingPlayers(r, questionIndex);
           resolveQuestion(r, questionIndex);
@@ -1841,6 +1741,7 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false) {
 }
 
 function onCheatViolation(r, role, questionIndex, reason) {
+  if (r.practice) return;
   if (reason !== "paste" && reason !== "window_hidden") return;
   onAnswer(r, role, questionIndex, null, true);
 }
@@ -1952,7 +1853,8 @@ function makeRoom(units, mode, host, guest = null, replayItems = null, replayTie
   clearRematch(host.ws);
   if (guest && guest.ws && guest.ws !== host.ws) clearRematch(guest.ws);
   const { pickWithTopics, pickTiebreaker } = questionSelector;
-  const selection = replayItems ? null : pickWithTopics(units, mode);
+  const requestedTopics = guest?.focusTopics || guest?.practiceTopics || null;
+  const selection = replayItems ? null : pickWithTopics(units, mode, requestedTopics);
   const items = replayItems || selection.questions.map(instantiateQuestion);
   const candidate = (replayItems || (guest && guest.isPractice)) ? null : pickTiebreaker(units, mode, selection.questions, selection.topics);
   const tiebreakerItem = replayItems ? replayTiebreaker : (candidate ? instantiateQuestion(candidate) : null);
@@ -2148,7 +2050,14 @@ async function initializeSocket(ws, req) {
   ws.account = account ? { id: account.id, username: account.username, isGuest: Boolean(account.isGuest) } : null;
   ws.isAlive = true;
   ws.on("pong", () => { ws.isAlive = true; });
-  send(ws, { type: "hello", units: bank.units, modes: MODES, account: ws.account ? publicUser(account) : null, online: onlineCount() });
+  send(ws, {
+    type: "hello",
+    units: bank.units,
+    topics: TOPICS_BY_UNIT,
+    modes: MODES,
+    account: ws.account ? publicUser(account) : null,
+    online: onlineCount(),
+  });
   broadcastPresence();
 
   ws.on("message", raw => {
@@ -2173,12 +2082,26 @@ async function initializeSocket(ws, req) {
           clearRematch(ws);
           return send(ws, { type: "rematch_unavailable" });
         }
-        const { units, players, practiceTimer } = rematch;
+        const { units, players, practiceTimer, focusTopics } = rematch;
         ws.rematch = null;
-        const next = makeRoom(units, "casual",
-          { ws, name: players.host.name, accountId: players.host.accountId },
-          { ws: null, name: "Solo Practice", accountId: null, isPractice: true, practiceTimer });
-        startMatchSafely(next);
+        try {
+          const next = makeRoom(units, "casual",
+            { ws, name: players.host.name, accountId: players.host.accountId },
+            {
+              ws: null,
+              name: "Solo Practice",
+              accountId: null,
+              isPractice: true,
+              practiceTimer,
+              practiceTopics: focusTopics || null,
+            });
+          startMatchSafely(next);
+        } catch (error) {
+          if (error instanceof InsufficientTopicQuestionsError) {
+            return send(ws, { type: "error", message: "Not enough questions in those subtopics. Choose more." });
+          }
+          throw error;
+        }
         return;
       }
       if (rematch.bot) {
@@ -2186,16 +2109,31 @@ async function initializeSocket(ws, req) {
           clearRematch(ws);
           return send(ws, { type: "rematch_unavailable" });
         }
-        const { units, mode, players, botDifficulty, botProfile } = rematch;
+        const { units, mode, players, botDifficulty, botProfile, focusTopics } = rematch;
         ws.rematch = null;
         if (botDifficulty === "tailored") {
-          void startTailoredBotMatch(ws, units);
+          void startTailoredBotMatch(ws, units, focusTopics || null);
           return;
         }
-        const next = makeRoom(units, mode,
-          { ws, name: players.host.name, accountId: players.host.accountId },
-          { ws: null, name: players.guest.name, accountId: null, isBot: true, difficulty: botDifficulty, botProfile });
-        startMatchSafely(next);
+        try {
+          const next = makeRoom(units, mode,
+            { ws, name: players.host.name, accountId: players.host.accountId },
+            {
+              ws: null,
+              name: players.guest.name,
+              accountId: null,
+              isBot: true,
+              difficulty: botDifficulty,
+              botProfile,
+              focusTopics: focusTopics || null,
+            });
+          startMatchSafely(next);
+        } catch (error) {
+          if (error instanceof InsufficientTopicQuestionsError) {
+            return send(ws, { type: "error", message: "Not enough questions in those subtopics. Choose more." });
+          }
+          throw error;
+        }
         return;
       }
       const opponent = rematch.players.host.ws === ws
@@ -2251,10 +2189,30 @@ async function initializeSocket(ws, req) {
       const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
       const unit = chooseSubject(units);
+      const parsedTopics = parseRequestedTopics(unit, m.topics);
+      if (!parsedTopics.ok) {
+        return send(ws, { type: "error", message: "Choose valid subtopics for this subject." });
+      }
+      const requestedTopics = parsedTopics.topics;
       const practiceTimer = parsePracticeTimer(m.timer);
-      const r = makeRoom(unit, "casual",
-        { ws, name: ws.account.username, accountId: ws.account.id },
-        { ws: null, name: "Solo Practice", accountId: null, isPractice: true, practiceTimer });
+      let r;
+      try {
+        r = makeRoom(unit, "casual",
+          { ws, name: ws.account.username, accountId: ws.account.id },
+          {
+            ws: null,
+            name: "Solo Practice",
+            accountId: null,
+            isPractice: true,
+            practiceTimer,
+            practiceTopics: requestedTopics.length ? requestedTopics : null,
+          });
+      } catch (error) {
+        if (error instanceof InsufficientTopicQuestionsError) {
+          return send(ws, { type: "error", message: "Not enough questions in those subtopics. Choose more." });
+        }
+        throw error;
+      }
       startMatchSafely(r);
       return;
     }
@@ -2264,18 +2222,38 @@ async function initializeSocket(ws, req) {
       if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before starting a bot match." });
       const units = [...new Set(String(m.units || "").split("").filter(k => bank.units[k]))].join("");
       if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
+      const unit = chooseSubject(units);
+      const parsedTopics = parseRequestedTopics(unit, m.topics);
+      if (!parsedTopics.ok) {
+        return send(ws, { type: "error", message: "Choose valid subtopics for this subject." });
+      }
+      const requestedTopics = parsedTopics.topics;
       if (m.difficulty === "tailored") {
-        void startTailoredBotMatch(ws, units);
+        void startTailoredBotMatch(ws, unit, requestedTopics.length ? requestedTopics : null);
         return;
       }
       const requestedDiff = m.difficulty === "medium" ? "hard" : m.difficulty;
       const difficulty = BOT_DIFFICULTIES[requestedDiff] ? requestedDiff : null;
       if (!difficulty) return send(ws, { type: "error", message: "Choose a bot difficulty." });
-      const unit = chooseSubject(units);
       const botName = `study1v1 Bot (${BOT_DIFFICULTIES[difficulty].label})`;
-      const r = makeRoom(unit, "casual",
-        { ws, name: ws.account.username, accountId: ws.account.id },
-        { ws: null, name: botName, accountId: null, isBot: true, difficulty });
+      let r;
+      try {
+        r = makeRoom(unit, "casual",
+          { ws, name: ws.account.username, accountId: ws.account.id },
+          {
+            ws: null,
+            name: botName,
+            accountId: null,
+            isBot: true,
+            difficulty,
+            focusTopics: requestedTopics.length ? requestedTopics : null,
+          });
+      } catch (error) {
+        if (error instanceof InsufficientTopicQuestionsError) {
+          return send(ws, { type: "error", message: "Not enough questions in those subtopics. Choose more." });
+        }
+        throw error;
+      }
       startMatchSafely(r);
       return;
     }
@@ -2314,6 +2292,13 @@ async function initializeSocket(ws, req) {
       });
     }
 
+    else if (m.type === "challenge_run" && !ws.room) {
+      void startChallengeRunMatch(ws, m).catch(error => {
+        console.error("Failed to start challenge run match:", error);
+        send(ws, { type: "error", message: "Could not load that challenge run." });
+      });
+    }
+
     else if (m.type === "answer" && ws.room) onAnswer(ws.room, ws.role, m.questionIndex, m.value);
     else if (m.type === "cheat_violation" && ws.room) onCheatViolation(ws.room, ws.role, m.questionIndex, m.reason);
     else if (m.type === "laugh" && ws.room) onLaugh(ws.room, ws.role);
@@ -2343,7 +2328,19 @@ async function initializeSocket(ws, req) {
   });
 }
 
-async function startTailoredBotMatch(ws, units) {
+function parseRequestedTopics(unit, rawTopics) {
+  const requestedTopics = rawTopics === undefined || rawTopics === null ? [] : rawTopics;
+  const availableTopicIds = new Set((TOPICS_BY_UNIT[unit] || []).map(topic => topic.id));
+  if (!Array.isArray(requestedTopics) ||
+      requestedTopics.length > availableTopicIds.size ||
+      new Set(requestedTopics).size !== requestedTopics.length ||
+      requestedTopics.some(topicId => typeof topicId !== "string" || !availableTopicIds.has(topicId))) {
+    return { ok: false, topics: [] };
+  }
+  return { ok: true, topics: requestedTopics };
+}
+
+async function startTailoredBotMatch(ws, units, focusTopics = null) {
   if (!ws.account || ws.room || ws.queued) return;
   try {
     const db = await readAccounts();
@@ -2352,9 +2349,17 @@ async function startTailoredBotMatch(ws, units) {
     if (ws.room || ws.queued || ws.readyState !== 1) return;
     const unit = chooseSubject(units);
     const botName = `study1v1 Bot (${botProfile.label})`;
-    const r = makeRoom(unit, "casual",
-      { ws, name: ws.account.username, accountId: ws.account.id },
-      { ws: null, name: botName, accountId: null, isBot: true, difficulty: "tailored", botProfile });
+    let r;
+    try {
+      r = makeRoom(unit, "casual",
+        { ws, name: ws.account.username, accountId: ws.account.id },
+        { ws: null, name: botName, accountId: null, isBot: true, difficulty: "tailored", botProfile, focusTopics });
+    } catch (error) {
+      if (error instanceof InsufficientTopicQuestionsError) {
+        return send(ws, { type: "error", message: "Not enough questions in those subtopics. Choose more." });
+      }
+      throw error;
+    }
     startMatchSafely(r);
   } catch (error) {
     console.error("Failed to start tailored bot match:", error);
@@ -2362,19 +2367,7 @@ async function startTailoredBotMatch(ws, units) {
   }
 }
 
-async function startGhostMatch(ws, message) {
-  if (!ws.account) return send(ws, { type: "error", message: "Create a guest profile to play." });
-  if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before starting a ghost match." });
-  const units = [...new Set(String(message.units || "").split("").filter(key => bank.units[key]))].join("");
-  if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
-  const username = String(message.username || "").trim();
-  if (!username) return send(ws, { type: "error", message: "Enter a player's username." });
-  const db = await readAccounts();
-  const target = Object.values(db.users).find(user =>
-    user.username.toLowerCase() === username.toLowerCase());
-  if (!target) return send(ws, { type: "error", message: "No player found with that username." });
-  const replay = selectGhostMatch(target.history);
-  if (!replay) return send(ws, { type: "error", message: "That player has no replayable matches yet." });
+function launchGhostReplayRoom(ws, target, replay, fallbackUnits, challengeRunId = null) {
   const mappedItems = replay.questions.map(question => ({
     t: question.t,
     diff: question.difficulty,
@@ -2393,7 +2386,7 @@ async function startGhostMatch(ws, message) {
   const replayTiebreaker = mappedItems[5] || null;
   const unit = replay.match.unitKey && bank.units[replay.match.unitKey]
     ? replay.match.unitKey
-    : chooseSubject(units);
+    : chooseSubject(fallbackUnits);
   const guest = {
     ws: null,
     name: `${target.username}'s ghost`,
@@ -2411,7 +2404,36 @@ async function startGhostMatch(ws, message) {
     ws, name: ws.account.username, accountId: ws.account.id,
   }, guest, items, replayTiebreaker);
   room.ghostSource = target.username;
+  room.ghostOwnerId = target.id;
+  room.challengeRunId = challengeRunId;
   startMatchSafely(room);
+}
+
+async function startGhostMatch(ws, message) {
+  if (!ws.account) return send(ws, { type: "error", message: "Create a guest profile to play." });
+  if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before starting a ghost match." });
+  const units = [...new Set(String(message.units || "").split("").filter(key => bank.units[key]))].join("");
+  if (!units) return send(ws, { type: "error", message: "Pick at least one unit." });
+  const username = String(message.username || "").trim();
+  if (!username) return send(ws, { type: "error", message: "Enter a player's username." });
+  const db = await readAccounts();
+  const target = Object.values(db.users).find(user =>
+    user.username.toLowerCase() === username.toLowerCase());
+  if (!target) return send(ws, { type: "error", message: "No player found with that username." });
+  const replay = selectGhostMatch(target.history);
+  if (!replay) return send(ws, { type: "error", message: "That player has no replayable matches yet." });
+  launchGhostReplayRoom(ws, target, replay, units);
+}
+
+async function startChallengeRunMatch(ws, message) {
+  if (!ws.account) return send(ws, { type: "error", message: "Create a guest profile to play." });
+  if (ws.queued) return send(ws, { type: "error", message: "Cancel your queue before starting a challenge run." });
+  const runId = String(message.runId || "").trim();
+  const db = await readAccounts();
+  const found = findReplayableRunById(db.users, runId);
+  if (!found) return send(ws, { type: "error", message: "That challenge run could not be found." });
+  const defaultUnit = Object.keys(bank.units)[0];
+  launchGhostReplayRoom(ws, found.user, found, defaultUnit, found.summary.runId);
 }
 
 // Drop dead connections (also keeps hosted proxies from idling the socket).

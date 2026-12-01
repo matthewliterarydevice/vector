@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const bank = require("../questions.json");
 const { createQuestionSelector, questionKey } = require("../question-selection");
-const { TOPIC_BY_ID } = require("../question-topics");
+const { TOPICS_BY_UNIT, TOPIC_BY_ID } = require("../question-topics");
 const { attachTemplates } = require("../template-engine");
 
 const modeLevels = { casual: ["e", "m", "h"], ranked: ["e", "m", "h"] };
@@ -31,7 +31,7 @@ test("each subject and mode starts with five distinct questions", () => {
     for (const mode of Object.keys(modeLevels)) {
       const { questions, topics } = selector.pickWithTopics(unit, mode);
       assert.equal(questions.length, 5);
-      assert.equal(topics.length, 3);
+      assert.equal(topics.length, Math.min(3, TOPICS_BY_UNIT[unit].length));
       assert.equal(new Set(questions.map(questionKey)).size, 5);
       assert.equal(questions.filter(question => question.t === "m").length, 3);
       assert.equal(questions.filter(question => question.t === "f").length, 2);
@@ -40,12 +40,53 @@ test("each subject and mode starts with five distinct questions", () => {
       assert.equal(selectedQuestions.filter(question => question.diff === "m").length, 2);
       assert.equal(selectedQuestions.filter(question => question.diff === "h").length, 2);
       assert.ok(selectedQuestions.every(question => ["e", "m", "h"].includes(question.diff)));
-      assert.equal(new Set(selectedQuestions.map(question => question.topic)).size, 3);
+      assert.equal(new Set(selectedQuestions.map(question => question.topic)).size, Math.min(3, TOPICS_BY_UNIT[unit].length));
       assert.deepEqual(
         new Set(selectedQuestions.map(question => question.topic)),
         new Set(topics.map(topic => topic.id)),
       );
     }
+  }
+});
+
+test("Kinematics subtopics are equally likely in automatic topic groups", () => {
+  const questionBank = structuredClone(bank);
+  const mcVariants = {};
+  const frqVariants = {};
+  attachTemplates({ bank: questionBank, mcVariants, frqVariants });
+  const kinematicsTopics = TOPICS_BY_UNIT.K;
+  const topicGroups = [];
+  for (let first = 0; first < kinematicsTopics.length - 2; first++) {
+    for (let second = first + 1; second < kinematicsTopics.length - 1; second++) {
+      for (let third = second + 1; third < kinematicsTopics.length; third++) {
+        topicGroups.push([kinematicsTopics[first], kinematicsTopics[second], kinematicsTopics[third]]);
+      }
+    }
+  }
+
+  assert.equal(topicGroups.length, 10);
+  for (const topic of kinematicsTopics) {
+    assert.equal(topicGroups.filter(group => group.includes(topic)).length, 6);
+  }
+
+  for (const group of topicGroups) {
+    const targetIds = group.map(topic => topic.id);
+    const shuffle = items => {
+      if (items.length === topicGroups.length && Array.isArray(items[0]) && items[0][0]?.id) {
+        const index = items.findIndex(candidate => candidate.map(topic => topic.id).join() === targetIds.join());
+        return [items[index], ...items.slice(0, index), ...items.slice(index + 1)];
+      }
+      return items;
+    };
+    const selector = createQuestionSelector({
+      bank: questionBank,
+      modeLevels,
+      mcVariants,
+      frqVariants,
+      shuffle,
+    });
+    const { topics } = selector.pickWithTopics("K", "casual");
+    assert.deepEqual(topics.map(topic => topic.id), targetIds);
   }
 });
 
@@ -64,6 +105,51 @@ test("each subject and mode has a distinct tiebreaker question", () => {
       assert.equal(tiebreaker.t, "f", `${unit} in ${mode} mode should use a free-response tiebreaker`);
       assert.equal(new Set([...questions, tiebreaker].map(questionKey)).size, 6);
       assert.ok(questions.some(question => question.topic === tiebreaker.topic));
+    }
+  }
+});
+
+test("selected subtopics are prioritized while preserving quiz balance", () => {
+  const questionBank = structuredClone(bank);
+  const mcVariants = {};
+  const frqVariants = {};
+  attachTemplates({ bank: questionBank, mcVariants, frqVariants });
+  const selector = selectorFor(questionBank, mcVariants, frqVariants);
+  const selectedTopicIds = ["K-freefall"];
+  const { questions, topics } = selector.pickWithTopics("K", "casual", selectedTopicIds);
+  const selectedQuestions = questions.map(({ t, i }) => (t === "m" ? questionBank.mc : questionBank.frq)[i]);
+
+  assert.equal(questions.length, 5);
+  assert.equal(questions.filter(question => question.t === "m").length, 3);
+  assert.equal(questions.filter(question => question.t === "f").length, 2);
+  assert.ok(selectedQuestions.some(question => question.topic === selectedTopicIds[0]));
+  assert.deepEqual(topics.map(topic => topic.id), selectedTopicIds);
+});
+
+test("selected subtopics must belong to the requested subject and be unique", () => {
+  const selector = selectorFor(bank);
+  assert.throws(() => selector.pickWithTopics("K", "casual", ["F-friction"]), /Unknown subtopic/);
+  assert.throws(() => selector.pickWithTopics("K", "casual", ["K-motion", "K-motion"]), /unique/);
+});
+
+test("every subject and subtopic combination produces a unique focused quiz", () => {
+  const questionBank = structuredClone(bank);
+  const mcVariants = {};
+  const frqVariants = {};
+  attachTemplates({ bank: questionBank, mcVariants, frqVariants });
+  const selector = selectorFor(questionBank, mcVariants, frqVariants);
+
+  for (const [unit, subtopics] of Object.entries(TOPICS_BY_UNIT)) {
+    for (let mask = 1; mask < 1 << subtopics.length; mask++) {
+      const selectedTopicIds = subtopics
+        .filter((_, index) => mask & (1 << index))
+        .map(topic => topic.id);
+      const { questions } = selector.pickWithTopics(unit, "casual", selectedTopicIds);
+      assert.equal(questions.length, 5);
+      assert.equal(new Set(questions.map(questionKey)).size, 5);
+      assert.equal(questions.filter(question => question.t === "m").length, 3);
+      assert.equal(questions.filter(question => question.t === "f").length, 2);
+      assert.ok(selectedTopicIds.every(topicId => questions.some(question => question.topic === topicId)));
     }
   }
 });
@@ -161,7 +247,7 @@ test("a larger dynamic Kinematics pool preserves topic and difficulty balance", 
     const offset = (multipleChoiceShuffle++ * 2) % items.length;
     return [...items.slice(offset), ...items.slice(0, offset)];
   };
-  const mcVariants = { 0: true, 1: true, 25: true, 26: true, 46: true, 48: true };
+  const mcVariants = { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true };
   const selector = createQuestionSelector({
     bank,
     modeLevels,

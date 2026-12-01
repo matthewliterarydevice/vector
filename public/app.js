@@ -1,7 +1,9 @@
 import { createAuthClient } from "@neon/auth";
 import { createClipboardDecoyText } from "../clipboard-decoys.js";
 import { SHOP_ITEMS } from "../shop-items.js";
+import { selectWeakestTopics } from "../topic-performance.js";
 import { describeQuestionProcess, getFormulasForQuestion } from "./question-process.js";
+import { createReviewSplitBar } from "./review-splits.js";
 import {
   applyThemeCosmetics,
   getEmoteConfig,
@@ -20,6 +22,178 @@ import {
 } from "../question-tick-schedule.js";
 
 const $ = id => document.getElementById(id);
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function svgNode(name, attributes = {}, text) {
+  const node = document.createElementNS(SVG_NS, name);
+  for (const [key, value] of Object.entries(attributes)) {
+    if (value !== undefined && value !== null) node.setAttribute(key, String(value));
+  }
+  if (text !== undefined) node.textContent = String(text);
+  return node;
+}
+
+function svgText(svg, x, y, text, className, anchor = "middle") {
+  svg.appendChild(svgNode("text", { x, y, class: className, "text-anchor": anchor }, text));
+}
+
+function diagramNumber(value, name) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new TypeError(`Question diagram ${name} must be a finite number.`);
+  }
+  return value;
+}
+
+function positiveDiagramNumber(value, name) {
+  const number = diagramNumber(value, name);
+  if (number <= 0) throw new RangeError(`Question diagram ${name} must be positive.`);
+  return number;
+}
+
+function formatDiagramNumber(value) {
+  return String(Number(value.toFixed(2)));
+}
+
+function drawDiagramArrow(svg, x1, y1, x2, y2, className) {
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const size = 8, halfWidth = 4;
+  const baseX = x2 - Math.cos(angle) * size;
+  const baseY = y2 - Math.sin(angle) * size;
+  const leftX = baseX - Math.sin(angle) * halfWidth;
+  const leftY = baseY + Math.cos(angle) * halfWidth;
+  const rightX = baseX + Math.sin(angle) * halfWidth;
+  const rightY = baseY - Math.cos(angle) * halfWidth;
+  svg.appendChild(svgNode("line", { x1, y1, x2, y2, class: className }));
+  svg.appendChild(svgNode("polygon", {
+    points: `${x2},${y2} ${leftX},${leftY} ${rightX},${rightY}`,
+    class: `${className}-head`,
+  }));
+}
+
+function renderVelocityTimeDiagram(svg, diagram) {
+  const duration = positiveDiagramNumber(diagram.duration, "duration");
+  const initialVelocity = diagramNumber(diagram.initialVelocity, "initialVelocity");
+  const finalVelocity = diagramNumber(diagram.finalVelocity, "finalVelocity");
+  const left = 52, right = 326, top = 20, bottom = 128;
+  const low = Math.min(0, initialVelocity, finalVelocity);
+  const high = Math.max(0, initialVelocity, finalVelocity);
+  const padding = Math.max(1, (high - low) * 0.12);
+  const minVelocity = low - padding, maxVelocity = high + padding;
+  const yForVelocity = velocity => bottom - (velocity - minVelocity) / (maxVelocity - minVelocity) * (bottom - top);
+  const zeroY = yForVelocity(0), initialY = yForVelocity(initialVelocity), finalY = yForVelocity(finalVelocity);
+  const addArea = (x1, v1, x2, v2, className) => {
+    svg.appendChild(svgNode("path", {
+      d: `M ${x1} ${zeroY} L ${x1} ${yForVelocity(v1)} L ${x2} ${yForVelocity(v2)} L ${x2} ${zeroY} Z`,
+      class: className,
+    }));
+  };
+
+  if (initialVelocity * finalVelocity < 0) {
+    const crossingX = left + (right - left) * -initialVelocity / (finalVelocity - initialVelocity);
+    addArea(left, initialVelocity, crossingX, 0, "question-diagram-area-positive");
+    addArea(crossingX, 0, right, finalVelocity, "question-diagram-area-negative");
+  } else {
+    addArea(left, initialVelocity, right, finalVelocity, initialVelocity + finalVelocity < 0
+      ? "question-diagram-area-negative"
+      : "question-diagram-area-positive");
+  }
+
+  svg.appendChild(svgNode("line", { x1: left, y1: top, x2: left, y2: bottom, class: "question-diagram-axis" }));
+  svg.appendChild(svgNode("line", { x1: left, y1: zeroY, x2: right, y2: zeroY, class: "question-diagram-axis" }));
+  svg.appendChild(svgNode("line", { x1: left, y1: initialY, x2: right, y2: finalY, class: "question-diagram-curve" }));
+  svg.appendChild(svgNode("circle", { cx: left, cy: initialY, r: 4, class: "question-diagram-point" }));
+  svg.appendChild(svgNode("circle", { cx: right, cy: finalY, r: 4, class: "question-diagram-point" }));
+  svgText(svg, left, 14, "v (m/s)", "question-diagram-axis-label", "start");
+  svgText(svg, left, 151, "0 s", "question-diagram-tick", "start");
+  svgText(svg, right, 151, `${formatDiagramNumber(duration)} s`, "question-diagram-tick", "end");
+  svgText(svg, right, 168, "t (s)", "question-diagram-axis-label", "end");
+  if (diagram.showValues) {
+    const initialLabel = `${initialVelocity > 0 ? "+" : "−"}${formatDiagramNumber(Math.abs(initialVelocity))} m/s`;
+    const finalLabel = `${finalVelocity > 0 ? "+" : "−"}${formatDiagramNumber(Math.abs(finalVelocity))} m/s`;
+    svgText(svg, left + 8, initialY < (top + bottom) / 2 ? initialY + 16 : initialY - 8, initialLabel, "question-diagram-value", "start");
+    svgText(svg, right - 8, finalY < (top + bottom) / 2 ? finalY + 16 : finalY - 8, finalLabel, "question-diagram-value", "end");
+  }
+}
+
+function renderProjectileDiagram(svg, diagram) {
+  const speed = positiveDiagramNumber(diagram.launchSpeed, "launchSpeed");
+  if (diagram.knownHeight !== null) positiveDiagramNumber(diagram.knownHeight, "knownHeight");
+  if (diagram.knownRange !== null) positiveDiagramNumber(diagram.knownRange, "knownRange");
+  if (diagram.knownHeight === null && diagram.knownRange === null) {
+    throw new TypeError("Question diagram needs a known height or range.");
+  }
+
+  const launchX = 82, launchY = 54, groundY = 130, landingX = 292;
+  svg.appendChild(svgNode("line", { x1: 20, y1: launchY, x2: launchX, y2: launchY, class: "question-diagram-surface" }));
+  svg.appendChild(svgNode("line", { x1: launchX, y1: launchY, x2: launchX, y2: groundY, class: "question-diagram-surface" }));
+  svg.appendChild(svgNode("line", { x1: launchX, y1: groundY, x2: 336, y2: groundY, class: "question-diagram-surface" }));
+  svg.appendChild(svgNode("path", { d: `M ${launchX} ${launchY} Q 184 ${launchY} ${landingX} ${groundY}`, class: "question-diagram-trajectory" }));
+  svg.appendChild(svgNode("circle", { cx: launchX, cy: launchY, r: 4, class: "question-diagram-point" }));
+  svg.appendChild(svgNode("circle", { cx: landingX, cy: groundY, r: 4, class: "question-diagram-point" }));
+  drawDiagramArrow(svg, launchX + 6, launchY - 2, launchX + 48, launchY - 2, "question-diagram-resultant");
+  svgText(svg, launchX + 28, launchY - 12, `vₓ = ${formatDiagramNumber(speed)} m/s`, "question-diagram-value");
+
+  svg.appendChild(svgNode("line", { x1: 322, y1: launchY, x2: 322, y2: groundY, class: "question-diagram-dimension" }));
+  svg.appendChild(svgNode("line", { x1: 316, y1: launchY, x2: 328, y2: launchY, class: "question-diagram-dimension" }));
+  svg.appendChild(svgNode("line", { x1: 316, y1: groundY, x2: 328, y2: groundY, class: "question-diagram-dimension" }));
+  const heightLabel = diagram.knownHeight === null ? "h = ?" : `h = ${formatDiagramNumber(diagram.knownHeight)} m`;
+  svgText(svg, 352, (launchY + groundY) / 2 + 4, heightLabel, "question-diagram-value", "end");
+
+  svg.appendChild(svgNode("line", { x1: launchX, y1: 151, x2: landingX, y2: 151, class: "question-diagram-dimension" }));
+  svg.appendChild(svgNode("line", { x1: launchX, y1: 145, x2: launchX, y2: 157, class: "question-diagram-dimension" }));
+  svg.appendChild(svgNode("line", { x1: landingX, y1: 145, x2: landingX, y2: 157, class: "question-diagram-dimension" }));
+  const rangeLabel = diagram.knownRange === null ? "R = ?" : `R = ${formatDiagramNumber(diagram.knownRange)} m`;
+  svgText(svg, (launchX + landingX) / 2, 168, rangeLabel, "question-diagram-value");
+  svgText(svg, 336, 179, "schematic, not to scale", "question-diagram-note", "end");
+}
+
+function renderVectorAdditionDiagram(svg, diagram) {
+  const x = positiveDiagramNumber(diagram.x, "x component");
+  const y = positiveDiagramNumber(diagram.y, "y component");
+  const originX = 48, originY = 132;
+  const scale = Math.min(215 / x, 88 / y);
+  const endX = originX + x * scale, endY = originY - y * scale;
+  drawDiagramArrow(svg, originX, originY, endX, endY, "question-diagram-resultant");
+  drawDiagramArrow(svg, originX, originY, endX, originY, "question-diagram-component");
+  drawDiagramArrow(svg, endX, originY, endX, endY, "question-diagram-component");
+  svg.appendChild(svgNode("circle", { cx: originX, cy: originY, r: 3, class: "question-diagram-point" }));
+  svgText(svg, originX + (endX - originX) / 2, originY + 21, diagram.xLabel, "question-diagram-component-label");
+  svgText(svg, endX + 9, originY - (originY - endY) / 2, diagram.yLabel, "question-diagram-component-label", "start");
+  svgText(svg, originX + (endX - originX) / 2, endY - 10, diagram.resultLabel, "question-diagram-value");
+  svgText(svg, originX, originY + 39, "start", "question-diagram-note", "start");
+}
+
+function renderQuestionDiagram(container, diagram) {
+  container.replaceChildren();
+  container.hidden = true;
+  if (diagram === undefined || diagram === null) return;
+  if (!diagram || typeof diagram !== "object" || Array.isArray(diagram) || typeof diagram.description !== "string") {
+    throw new TypeError("Question diagram must be a described object.");
+  }
+
+  const titles = {
+    "velocity-time": "Velocity-time graph",
+    "horizontal-projectile": "Horizontal projectile motion",
+    "vector-addition": "Vector addition diagram",
+  };
+  if (!titles[diagram.type]) throw new TypeError(`Unsupported question diagram type: ${diagram.type}`);
+  const svg = svgNode("svg", {
+    class: "question-diagram-svg",
+    viewBox: "0 0 360 186",
+    role: "img",
+    "aria-label": diagram.description,
+  });
+  svg.appendChild(svgNode("title", {}, titles[diagram.type]));
+  svg.appendChild(svgNode("desc", {}, diagram.description));
+
+  if (diagram.type === "velocity-time") renderVelocityTimeDiagram(svg, diagram);
+  else if (diagram.type === "horizontal-projectile") renderProjectileDiagram(svg, diagram);
+  else renderVectorAdditionDiagram(svg, diagram);
+
+  container.replaceChildren(svg);
+  container.hidden = false;
+}
+
 const PRACTICE_TIMER_PRESETS = Object.freeze([
   Object.freeze({ value: "standard", label: "Standard (30s / 60s / 120s)" }),
   Object.freeze({ value: "none", label: "No timer" }),
@@ -29,9 +203,10 @@ const PRACTICE_TIMER_PRESETS = Object.freeze([
   Object.freeze({ value: "120", label: "2 minutes per question" }),
   Object.freeze({ value: "180", label: "3 minutes per question" }),
 ]);
-let ws, role = null, names = {}, units = {}, modes = {}, mine = null, questionIndex = null, deadlineAt = null, graceEndsAt = null, timer = null, ready = false;
+let ws, role = null, names = {}, units = {}, topics = {}, modes = {}, mine = null, questionIndex = null, deadlineAt = null, graceEndsAt = null, timer = null, ready = false;
 let account = null, authMode = "login", queued = false, countdownTimer = null;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
+let audioMasterGain = null, effectsAudioGain = null, tickAudioGain = null;
 let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, matchAvatarFrames = {}, matchPlayerCosmetics = {}, opponentFinished = false, lastAnswerMessage = "";
 let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false, practiceMode = false;
 let laughReactionTimer = null, roundTransitionTimer = null;
@@ -41,10 +216,34 @@ let questionStartingScores = { host: 0, guest: 0 };
 let matchTotal = 5, roundPips = { host: [], guest: [] };
 let questionDurationMs = null, graceDurationMs = null, wrongShakeTimer = null;
 let roundTransitionQuestionIndex = null, pendingRubyRewards = new Map();
+let activeDiagramTrigger = null;
+let lastRunId = null;
+let pendingChallengeRunId = new URLSearchParams(location.search).get("run");
+let pendingDrillParams = (() => {
+  const params = new URLSearchParams(location.search);
+  const mode = params.get("drill");
+  if (mode !== "practice" && mode !== "bot") return null;
+  const unit = params.get("unit") || "";
+  const topicIds = String(params.get("topics") || "").split(",").map(s => s.trim()).filter(Boolean);
+  return { mode, unit, topicIds };
+})();
 let soundEnabled = true;
+let effectsVolume = readVolumePreference("vector_effects_volume", 0.8);
+let tickVolume = readVolumePreference("vector_tick_volume", 0.55);
 let playerOffset = 0, playerRequestId = 0, playerSearchTimer = null;
 let queueActivityTimer = null;
 try { soundEnabled = localStorage.getItem("vector_sound") !== "off"; } catch {}
+
+function readVolumePreference(key, fallback) {
+  try {
+    const stored = localStorage.getItem(key);
+    if (stored === null) return fallback;
+    const value = Number(stored);
+    return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) / 100 : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 async function getAuthToken() {
   const { data, error } = await authClient.getSession();
@@ -57,6 +256,31 @@ function updateSoundToggle() {
   $("soundToggle").setAttribute("aria-label", label);
   $("soundToggle").title = label;
   $("soundToggle").setAttribute("aria-pressed", String(soundEnabled));
+}
+
+function applyAudioVolumes() {
+  if (!audioContext || !audioMasterGain) return;
+  const now = audioContext.currentTime;
+  audioMasterGain.gain.setTargetAtTime(soundEnabled ? 1 : 0, now, 0.02);
+  effectsAudioGain.gain.setTargetAtTime(effectsVolume, now, 0.02);
+  tickAudioGain.gain.setTargetAtTime(tickVolume, now, 0.02);
+}
+
+function ensureAudioContext() {
+  const AudioContextType = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextType) return false;
+  audioContext ||= new AudioContextType();
+  if (!audioMasterGain) {
+    audioMasterGain = audioContext.createGain();
+    effectsAudioGain = audioContext.createGain();
+    tickAudioGain = audioContext.createGain();
+    effectsAudioGain.connect(audioMasterGain);
+    tickAudioGain.connect(audioMasterGain);
+    audioMasterGain.connect(audioContext.destination);
+  }
+  applyAudioVolumes();
+  if (audioContext.state === "suspended") audioContext.resume();
+  return true;
 }
 
 function clearQuestionTicks() {
@@ -108,6 +332,9 @@ function restartQuestionTickSchedule() {
 function playSound(kind) {
   if (!soundEnabled || !audioContext) return;
   const now = audioContext.currentTime;
+  const output = kind === "tick"
+    ? tickAudioGain || audioContext.destination
+    : effectsAudioGain || audioContext.destination;
   if (kind === "tick") {
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
@@ -117,7 +344,7 @@ function playSound(kind) {
     gain.gain.exponentialRampToValueAtTime(0.035, now + 0.003);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
     oscillator.connect(gain);
-    gain.connect(audioContext.destination);
+    gain.connect(output);
     oscillator.start(now);
     oscillator.stop(now + 0.05);
     return;
@@ -142,7 +369,7 @@ function playSound(kind) {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     source.connect(filter);
     filter.connect(gain);
-    gain.connect(audioContext.destination);
+    gain.connect(output);
     source.start(now);
     source.stop(now + duration);
     return;
@@ -172,7 +399,7 @@ function playSound(kind) {
     gain.gain.exponentialRampToValueAtTime(kind.startsWith("opponent") ? 0.07 : 0.12, onset + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, onset + (kind === "win" || kind === "loss" ? 0.28 : 0.16));
     oscillator.connect(gain);
-    gain.connect(audioContext.destination);
+    gain.connect(output);
     oscillator.start(onset);
     oscillator.stop(onset + 0.21);
   });
@@ -180,10 +407,12 @@ function playSound(kind) {
 
 document.addEventListener("pointerdown", () => {
   if (!soundEnabled) return;
-  const AudioContextType = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextType) return;
-  audioContext ||= new AudioContextType();
-  if (audioContext.state === "suspended") audioContext.resume();
+  ensureAudioContext();
+});
+
+document.addEventListener("keydown", () => {
+  if (!soundEnabled) return;
+  ensureAudioContext();
 });
 
 document.addEventListener("visibilitychange", () => {
@@ -192,6 +421,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 document.addEventListener("copy", event => {
+  if (practiceMode) return;
   const selection = window.getSelection();
   if (!selection || selection.isCollapsed || !event.clipboardData) return;
   const range = selection.getRangeAt(0);
@@ -213,6 +443,7 @@ document.addEventListener("copy", event => {
 function show(id) {
   document.body.dataset.s = id;
   for (const s of ["lobby", "wait", "matchup", "game", "end"]) $(s).hidden = s !== id;
+  if (id !== "end") closeDiagramPopup();
   window.scrollTo(0, 0);
 }
 function setLobbySection(section) {
@@ -309,7 +540,7 @@ function playRubyGemTick(stepIndex = 0, isFinal = false) {
   osc.connect(gain);
   overtone.connect(overtoneGain);
   overtoneGain.connect(gain);
-  gain.connect(audioContext.destination);
+  gain.connect(effectsAudioGain || audioContext.destination);
   osc.start(now);
   overtone.start(now);
   osc.stop(now + dur + 0.02);
@@ -599,7 +830,7 @@ function updateGameProgress(progress, scores, total) {
   const otherProgress = progress[otherRole];
   $("s1").textContent = `${scores[role]}/${total}`;
   $("s2").textContent = `${scores[otherRole]}/${total}`;
-  opponentFinished = otherProgress >= total;
+  opponentFinished = !practiceMode && otherProgress >= total;
   ownMatchFinished = ownProgress >= total;
   $("waitingReviewToggle").hidden = !ownMatchFinished || reviewQuestions.length === 0;
   $("questionCard").hidden = ownMatchFinished;
@@ -608,10 +839,12 @@ function updateGameProgress(progress, scores, total) {
   if (ownMatchFinished) {
     clearInterval(timer);
     clearQuestionTicks();
-    $("waitingTitle").textContent = "All questions answered";
-    $("waitingMessage").textContent = `Waiting for ${names[otherRole]} to finish.`;
+    $("waitingTitle").textContent = practiceMode ? "Practice complete" : "All questions answered";
+    $("waitingMessage").textContent = practiceMode
+      ? `Final score: ${scores[role]}/${total}`
+      : `Waiting for ${names[otherRole]} to finish.`;
     lastAnswerMessage = "";
-  } else if (opponentFinished) {
+  } else if (!practiceMode && opponentFinished) {
     $("note").textContent = `${names[otherRole]} answered all questions; keep going.`;
   }
 }
@@ -623,6 +856,9 @@ function updateMatchControls() {
   $("queueBtn").disabled = !canPlay;
   $("botMatchBtn").disabled = !canPlay || queued;
   $("practiceBtn").disabled = !canPlay || queued;
+  if ($("acceptChallengeBtn")) {
+    $("acceptChallengeBtn").disabled = !canPlay || queued || !pendingChallengeRunId;
+  }
   document.querySelectorAll("[data-ghost-username]").forEach(button => {
     button.disabled = !canPlay || queued || button.dataset.canGhost !== "true";
   });
@@ -982,8 +1218,110 @@ function buildChips() {
     const disabled = account?.isGuest && k === "ranked";
     return `<label><input type="radio" name="mode" value="${k}"${k === "casual" ? " checked" : ""}${disabled ? " disabled" : ""}>${n}${disabled ? " · sign in to unlock" : ""}</label>`;
   }).join("");
+  renderTopicPicker("practice");
+  renderTopicPicker("bot");
+  applyPendingDrill();
   updateSubjectSummary();
   updateSelectedModeInfo();
+}
+
+const TOPIC_PICKER_CONFIG = {
+  practice: {
+    subjectId: "practiceSubject",
+    pickerId: "practiceTopicPicker",
+    containerId: "practiceTopics",
+    summaryId: "practiceTopicSummary",
+  },
+  bot: {
+    subjectId: "botSubject",
+    pickerId: "botTopicPicker",
+    containerId: "botTopics",
+    summaryId: "botTopicSummary",
+  },
+};
+
+function updateTopicPickerSummary(kind) {
+  const cfg = TOPIC_PICKER_CONFIG[kind];
+  const container = $(cfg?.containerId);
+  const summary = $(cfg?.summaryId);
+  if (!container || !summary) return;
+  const checkboxes = [...container.querySelectorAll("input:checked")];
+  const availableCount = container.querySelectorAll("input").length;
+  summary.textContent = !checkboxes.length
+    ? "Balanced mix"
+    : checkboxes.length === availableCount
+      ? `All ${availableCount}`
+      : `${checkboxes.length} selected`;
+}
+
+function renderTopicPicker(kind, presetTopicIds = null) {
+  const cfg = TOPIC_PICKER_CONFIG[kind];
+  if (!cfg) return;
+  const picker = $(cfg.pickerId);
+  const container = $(cfg.containerId);
+  const subjectSelect = $(cfg.subjectId);
+  if (!picker || !container || !subjectSelect) return;
+  const selectedIds = presetTopicIds instanceof Set
+    ? presetTopicIds
+    : new Set([...container.querySelectorAll("input:checked")].map(input => input.value));
+  const availableTopics = topics[subjectSelect.value] || [];
+  container.replaceChildren();
+  picker.hidden = availableTopics.length === 0;
+  for (const topic of availableTopics) {
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = topic.id;
+    checkbox.checked = selectedIds.has(topic.id);
+    checkbox.addEventListener("change", () => updateTopicPickerSummary(kind));
+    label.append(checkbox, document.createTextNode(topic.label));
+    container.append(label);
+  }
+  updateTopicPickerSummary(kind);
+}
+
+function applyTopicSelection(kind, unitKey, topicIds) {
+  const cfg = TOPIC_PICKER_CONFIG[kind];
+  if (!cfg || !units[unitKey]) return false;
+  $(cfg.subjectId).value = unitKey;
+  renderTopicPicker(kind, new Set(topicIds));
+  if ($(cfg.pickerId)) $(cfg.pickerId).open = true;
+  return true;
+}
+
+function targetWeakestForMode(kind) {
+  if (!ready || !account) return msg("Connecting…");
+  msg();
+  const cfg = TOPIC_PICKER_CONFIG[kind];
+  const unit = cfg ? $(cfg.subjectId)?.value : null;
+  if (!unit || !units[unit]) return msg("Pick a subject first.");
+  const pick = selectWeakestTopics(account.topicPerformance || [], {
+    unit,
+  });
+  if (!pick) {
+    return msg("Finish a match first so we can identify your weakest sub-units.");
+  }
+  applyTopicSelection(kind, pick.unit, pick.topics.map(topic => topic.id));
+  const summary = pick.topics
+    .map(topic => topic.attempted
+      ? `${topic.label} (${Math.round(topic.accuracy * 100)}%)`
+      : `${topic.label} (untried)`)
+    .join(", ");
+  msg(`Targeting ${units[pick.unit]}: ${summary}.`);
+}
+
+function applyPendingDrill() {
+  if (!pendingDrillParams || !ready) return;
+  const { mode, unit, topicIds } = pendingDrillParams;
+  pendingDrillParams = null;
+  if (!units[unit]) return;
+  setLobbySection(mode);
+  applyTopicSelection(mode, unit, topicIds);
+  const url = new URL(location.href);
+  url.searchParams.delete("drill");
+  url.searchParams.delete("unit");
+  url.searchParams.delete("topics");
+  history.replaceState(null, "", url.pathname + url.search + url.hash);
 }
 
 function updateSubjectSummary() {
@@ -1005,6 +1343,20 @@ function renderQuestionReview(panel = $("reviewPanel")) {
     prompt.className = "review-question";
     prompt.textContent = question.prompt;
     item.appendChild(prompt);
+    if (question.diagram) {
+      const diagramButton = document.createElement("button");
+      diagramButton.type = "button";
+      diagramButton.className = "btn ghost review-diagram-toggle";
+      diagramButton.textContent = "View diagram";
+      diagramButton.setAttribute("aria-expanded", "false");
+      diagramButton.setAttribute("aria-controls", "diagramDrawer");
+      diagramButton.addEventListener("click", () => openDiagramPopup(
+        question.diagram,
+        `Question ${index + 1} diagram`,
+        diagramButton,
+      ));
+      item.appendChild(diagramButton);
+    }
 
     if (question.t === "m") {
       const choices = document.createElement("ol");
@@ -1022,6 +1374,11 @@ function renderQuestionReview(panel = $("reviewPanel")) {
       if (question.t === "m") return question.choices[value] ?? "Answer unavailable";
       return `${value}${question.unit ? ` ${question.unit}` : ""}`;
     };
+    const splitBar = createReviewSplitBar(question, {
+      opponentName: names[opp()] || "Opponent",
+    });
+    if (splitBar) item.appendChild(splitBar);
+
     const playerAnswer = document.createElement("p");
     playerAnswer.className = "review-answer";
     playerAnswer.textContent = `Your answer: ${question.playerAnswer == null ? "No answer submitted" : formatAnswer(question.playerAnswer)}`;
@@ -1044,13 +1401,17 @@ function renderQuestionReview(panel = $("reviewPanel")) {
       const details = document.createElement("details");
       details.className = "review-process";
       const summary = document.createElement("summary");
-      summary.textContent = "View process";
+      summary.textContent = "View step-by-step process";
       const formula = document.createElement("code");
       formula.className = "review-process-formula";
       formula.textContent = process.formula;
-      const steps = document.createElement("p");
+      const steps = document.createElement("ol");
       steps.className = "review-process-steps";
-      steps.textContent = process.steps;
+      for (const step of process.steps) {
+        const item = document.createElement("li");
+        item.textContent = step;
+        steps.appendChild(item);
+      }
       details.append(summary, formula, steps);
       item.appendChild(details);
     }
@@ -1070,7 +1431,7 @@ function toggleQuestionReview(button, panel) {
 function handle(m) {
   switch (m.type) {
     case "hello":
-      units = m.units; modes = m.modes; ready = true; buildChips();
+      units = m.units; topics = m.topics || {}; modes = m.modes; ready = true; buildChips();
       $("onlineCount").textContent = m.online || 0;
       showAccount(m.account);
       break;
@@ -1253,6 +1614,8 @@ function handle(m) {
       $("questionCard").hidden = false; $("waitingCard").hidden = true; $("clock").hidden = false;
       $("formulaDrawer").hidden = true;
       $("formulaToggle").setAttribute("aria-expanded", "false");
+      $("diagramToggle").hidden = true;
+      closeDiagramPopup();
       resetMatchChat();
       $("chatToggle").hidden = practiceMode;
       $("endChatToggle").hidden = true;
@@ -1351,6 +1714,7 @@ function handle(m) {
         prompt: m.text,
         t: m.t,
         choices: Array.isArray(m.choices) ? m.choices.slice() : [],
+        diagram: m.diagram,
         unit: m.unit || "",
         playerAnswer: null,
         correctAnswer: null,
@@ -1361,6 +1725,9 @@ function handle(m) {
       $("qt").textContent = [m.subject, questionType, m.difficulty].filter(Boolean).join(" - ");
       renderFormulaPopup(m.topic, m.unitKey);
       $("q").textContent = m.text;
+      closeDiagramPopup();
+      $("diagramToggle").hidden = !m.diagram;
+      renderQuestionDiagram($("diagramContent"), m.diagram);
       $("clock").classList.remove("opponent-answered");
       const box = $("chs"); box.textContent = ""; box.hidden = m.t !== "m"; $("frq").hidden = m.t === "m";
       $("fv").classList.remove("ok", "no");
@@ -1439,7 +1806,12 @@ function handle(m) {
       if (!m.timedOut) {
         if (m.correct) {
           if (soundEnabled && audioContext) {
-            playCorrectAnswerSound(audioContext, m.soundId || account?.equippedCosmetics?.sound || null, false);
+            playCorrectAnswerSound(
+              audioContext,
+              m.soundId || account?.equippedCosmetics?.sound || null,
+              false,
+              effectsAudioGain,
+            );
           }
           triggerQuestionEffect($("questionCard"), account?.equippedCosmetics?.questionEffect, "correct");
         } else {
@@ -1504,7 +1876,12 @@ function handle(m) {
       if (m.correct) {
         if (soundEnabled && audioContext) {
           const beatMeToIt = m.answeredFirst !== false && mine === null;
-          playCorrectAnswerSound(audioContext, beatMeToIt ? (m.soundId || null) : null, true);
+          playCorrectAnswerSound(
+            audioContext,
+            beatMeToIt ? (m.soundId || null) : null,
+            true,
+            effectsAudioGain,
+          );
         }
         if (m.opponentEffectId) triggerOpponentEffect(m.opponentEffectId, names[opp()], document.body);
       } else {
@@ -1522,6 +1899,8 @@ function handle(m) {
       $("laughButton").disabled = true;
       $("formulaDrawer").hidden = true;
       $("formulaToggle").setAttribute("aria-expanded", "false");
+      closeDiagramPopup();
+      $("diagramToggle").hidden = true;
       $("fv").disabled = true; $("fsub").disabled = true;
       show("end");
       if (m.winner === role) {
@@ -1535,6 +1914,15 @@ function handle(m) {
         }
       }
       if (Array.isArray(m.questions)) reviewQuestions = m.questions;
+      lastRunId = m.runId || null;
+      if ($("shareRunBtn")) {
+        $("shareRunBtn").hidden = !lastRunId;
+        $("shareRunBtn").textContent = "Challenge a friend · Beat my run";
+      }
+      if ($("shareRunStatus")) {
+        $("shareRunStatus").hidden = true;
+        $("shareRunStatus").textContent = "";
+      }
       renderQuestionReview();
       $("reviewToggle").hidden = reviewQuestions.length === 0;
       $("reviewPanel").hidden = true;
@@ -1599,7 +1987,7 @@ function answer(v) {
 }
 
 function reportCheatViolation(reason) {
-  if (mine != null || questionIndex == null || $("game").hidden || $("questionCard").hidden) return;
+  if (practiceMode || mine != null || questionIndex == null || $("game").hidden || $("questionCard").hidden) return;
   mine = "cheating";
   if (currentReviewQuestion) currentReviewQuestion.playerAnswer = null;
   $("chs").querySelectorAll("button").forEach(button => { button.disabled = true; });
@@ -1614,7 +2002,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") reportCheatViolation("window_hidden");
 });
 $("fv").addEventListener("paste", event => {
-  if (mine != null || questionIndex == null) return;
+  if (practiceMode || mine != null || questionIndex == null) return;
   event.preventDefault();
   reportCheatViolation("paste");
 });
@@ -1632,6 +2020,10 @@ $("onlineTab").onclick = () => setLobbySection("online");
 $("botTab").onclick = () => setLobbySection("bot");
 $("playersTab").onclick = () => setLobbySection("players");
 $("practiceTab").onclick = () => setLobbySection("practice");
+$("botSubject").addEventListener("change", () => renderTopicPicker("bot"));
+$("practiceSubject").addEventListener("change", () => renderTopicPicker("practice"));
+$("botWeakestBtn").onclick = () => targetWeakestForMode("bot");
+$("practiceWeakestBtn").onclick = () => targetWeakestForMode("practice");
 $("practiceTimer").addEventListener("input", () => {
   const preset = PRACTICE_TIMER_PRESETS[Number($("practiceTimer").value)];
   if (!preset) throw new RangeError("Invalid practice timer slider value.");
@@ -1646,7 +2038,9 @@ $("practiceBtn").onclick = () => {
   if (!u) return msg("Pick a subject.");
   const timer = PRACTICE_TIMER_PRESETS[Number($("practiceTimer").value)];
   if (!timer) return msg("Choose a valid practice timer.");
-  send({ type: "practice", units: u, timer: timer.value });
+  const selectedTopics = [...$("practiceTopics").querySelectorAll("input:checked")]
+    .map(input => input.value);
+  send({ type: "practice", units: u, timer: timer.value, topics: selectedTopics });
 };
 function renderFormulaPopup(topic, unitKey) {
   const sheet = getFormulasForQuestion(topic, unitKey);
@@ -1662,35 +2056,66 @@ function renderFormulaPopup(topic, unitKey) {
   }
 }
 
-function positionFormulaPopupDefault() {
-  const popup = $("formulaDrawer");
+function positionPopupDefault(popup, alignRight = true) {
   if (popup.dataset.positioned === "true") return;
-  const width = Math.min(320, window.innerWidth - 24);
-  const left = Math.max(12, window.innerWidth - width - 20);
-  const top = Math.max(76, Math.min(window.innerHeight - 260, 120));
+  const width = popup.getBoundingClientRect().width || 320;
+  const left = alignRight
+    ? Math.max(12, window.innerWidth - width - 20)
+    : 12;
+  const maxTop = Math.max(76, window.innerHeight - popup.offsetHeight - 8);
+  const top = Math.min(120, maxTop);
   popup.style.left = `${left}px`;
   popup.style.top = `${top}px`;
   popup.dataset.positioned = "true";
 }
 
-function setFormulaPopupOpen(open) {
-  const popup = $("formulaDrawer");
+function setPopupOpen(popupId, toggleId, open, alignRight = true) {
+  const popup = $(popupId);
   popup.hidden = !open;
-  $("formulaToggle").setAttribute("aria-expanded", String(open));
-  if (open) positionFormulaPopupDefault();
+  $(toggleId).setAttribute("aria-expanded", String(open));
+  if (open) positionPopupDefault(popup, alignRight);
+}
+
+function setFormulaPopupOpen(open) {
+  setPopupOpen("formulaDrawer", "formulaToggle", open);
+}
+
+function openDiagramPopup(diagram, title, trigger) {
+  if (activeDiagramTrigger && activeDiagramTrigger !== trigger) {
+    activeDiagramTrigger.setAttribute("aria-expanded", "false");
+  }
+  renderQuestionDiagram($("diagramContent"), diagram);
+  $("diagramTitle").textContent = title;
+  $("diagramDrawer").hidden = false;
+  trigger.setAttribute("aria-expanded", "true");
+  activeDiagramTrigger = trigger;
+  positionPopupDefault($("diagramDrawer"), false);
+}
+
+function closeDiagramPopup() {
+  $("diagramDrawer").hidden = true;
+  if (activeDiagramTrigger) activeDiagramTrigger.setAttribute("aria-expanded", "false");
+  activeDiagramTrigger = null;
 }
 
 $("formulaToggle").onclick = () => {
   setFormulaPopupOpen($("formulaDrawer").hidden);
 };
 $("formulaClose").onclick = () => setFormulaPopupOpen(false);
+$("diagramToggle").onclick = () => {
+  if (!currentReviewQuestion?.diagram) return;
+  if ($("diagramDrawer").hidden) {
+    openDiagramPopup(currentReviewQuestion.diagram, "Question diagram", $("diagramToggle"));
+  } else {
+    closeDiagramPopup();
+  }
+};
+$("diagramClose").onclick = closeDiagramPopup;
 
-(() => {
-  const handle = $("formulaDragHandle");
-  const popup = $("formulaDrawer");
+function makePopupDraggable(handle, popup, closeSelector) {
   let dragging = false, offsetX = 0, offsetY = 0;
   handle.addEventListener("pointerdown", event => {
-    if (event.target.closest("#formulaClose")) return;
+    if (event.target.closest(closeSelector)) return;
     dragging = true;
     const rect = popup.getBoundingClientRect();
     offsetX = event.clientX - rect.left;
@@ -1717,7 +2142,10 @@ $("formulaClose").onclick = () => setFormulaPopupOpen(false);
   };
   handle.addEventListener("pointerup", endDrag);
   handle.addEventListener("pointercancel", endDrag);
-})();
+}
+
+makePopupDraggable($("formulaDragHandle"), $("formulaDrawer"), "#formulaClose");
+makePopupDraggable($("diagramDragHandle"), $("diagramDrawer"), "#diagramClose");
 
 let chatMessages = [];
 let unreadChatCount = 0;
@@ -1865,7 +2293,9 @@ $("botMatchBtn").onclick = () => {
   msg();
   const u = $("botSubject").value;
   if (!u) return msg("Pick a subject.");
-  send({ type: "bot", units: u, difficulty: $("botDifficulty").value });
+  const selectedTopics = [...$("botTopics").querySelectorAll("input:checked")]
+    .map(input => input.value);
+  send({ type: "bot", units: u, difficulty: $("botDifficulty").value, topics: selectedTopics });
 };
 $("join").onclick = () => {
   if (!ready) return msg("Not connected yet.");
@@ -1899,6 +2329,34 @@ $("rematchBtn").onclick = () => {
 $("fv").onkeydown = e => { if (e.key === "Enter") $("fsub").click(); };
 $("reviewToggle").onclick = () => {
   toggleQuestionReview($("reviewToggle"), $("reviewPanel"));
+};
+$("shareRunBtn").onclick = async () => {
+  if (!lastRunId) return;
+  const runUrl = `${location.origin}/?run=${encodeURIComponent(lastRunId)}`;
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(runUrl);
+    $("shareRunBtn").textContent = "Challenge link copied!";
+    $("shareRunStatus").textContent = `Share this link: ${runUrl}`;
+  } catch {
+    $("shareRunStatus").textContent = `Copy this link: ${runUrl}`;
+  }
+  $("shareRunStatus").hidden = false;
+  setTimeout(() => {
+    if ($("shareRunBtn")) $("shareRunBtn").textContent = "Challenge a friend · Beat my run";
+  }, 2400);
+};
+$("acceptChallengeBtn").onclick = () => {
+  if (!ready || !account || !pendingChallengeRunId) return;
+  msg();
+  send({ type: "challenge_run", runId: pendingChallengeRunId });
+};
+$("dismissChallengeBtn").onclick = () => {
+  pendingChallengeRunId = null;
+  $("challengeRunBanner").hidden = true;
+  const url = new URL(location.href);
+  url.searchParams.delete("run");
+  history.replaceState(null, "", url.pathname + url.search + url.hash);
+  updateMatchControls();
 };
 $("waitingReviewToggle").onclick = () => {
   toggleQuestionReview($("waitingReviewToggle"), $("waitingReviewPanel"));
@@ -2068,6 +2526,40 @@ $("avatarFile").onchange = () => {
   reader.readAsDataURL(file);
 };
 
+async function loadChallengeRunBanner() {
+  if (!pendingChallengeRunId) return;
+  try {
+    const { run } = await api(`/api/runs/${encodeURIComponent(pendingChallengeRunId)}`);
+    const avatar = $("challengeRunAvatar");
+    avatar.replaceChildren();
+    setAvatarFrame(avatar, run.avatarFrame || null);
+    if (run.avatar) {
+      const image = document.createElement("img");
+      image.src = run.avatar;
+      image.alt = "";
+      image.onerror = () => {
+        image.remove();
+        avatar.textContent = run.username.slice(0, 1).toUpperCase();
+      };
+      avatar.append(image);
+    } else {
+      avatar.textContent = run.username.slice(0, 1).toUpperCase();
+    }
+    $("challengeRunTitle").textContent = `Beat ${run.username}'s run`;
+    const totalSec = (Number(run.totalTimeMs || 0) / 1000).toFixed(1);
+    $("challengeRunMeta").textContent = `${run.subject} · ${run.score}/${run.total} correct · ${totalSec}s total`;
+    $("challengeRunBanner").hidden = false;
+    updateMatchControls();
+  } catch (error) {
+    pendingChallengeRunId = null;
+    $("challengeRunBanner").hidden = true;
+    const url = new URL(location.href);
+    url.searchParams.delete("run");
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+    msg(error.message);
+  }
+}
+
 async function initialize() {
   try {
     const config = await api("/api/config");
@@ -2089,7 +2581,7 @@ async function initialize() {
         deletionMessage = error.message;
       }
     }
-    await refreshAccount();
+    await Promise.all([refreshAccount(), loadChallengeRunBanner()]);
     if (deletionMessage) {
       $("accountDropdown").hidden = false;
       $("accountBtn").setAttribute("aria-expanded", "true");
@@ -2107,7 +2599,27 @@ $("soundToggle").onclick = () => {
   soundEnabled = !soundEnabled;
   try { localStorage.setItem("vector_sound", soundEnabled ? "on" : "off"); } catch {}
   updateSoundToggle();
+  if (soundEnabled) ensureAudioContext();
+  applyAudioVolumes();
 };
+
+window.addEventListener("storage", event => {
+  if (event.key === "vector_sound") soundEnabled = event.newValue !== "off";
+  if (event.key === "vector_effects_volume") {
+    effectsVolume = readVolumePreference("vector_effects_volume", 0.8);
+  }
+  if (event.key === "vector_tick_volume") {
+    tickVolume = readVolumePreference("vector_tick_volume", 0.55);
+  }
+  if (event.key === null || [
+    "vector_sound",
+    "vector_effects_volume",
+    "vector_tick_volume",
+  ].includes(event.key)) {
+    updateSoundToggle();
+    applyAudioVolumes();
+  }
+});
 
 setLobbySection("online");
 const ghostUsername = new URLSearchParams(location.search).get("ghost");

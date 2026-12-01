@@ -69,6 +69,8 @@ const SCENARIO_RULES = [
   [/\btable\b/g, "workbench"],
   [/\bcliff\b/g, "observation ledge"],
   [/\bbridge\b/g, "footbridge"],
+  [/\bbeam\b/g, "plank"],
+  [/\bBeam\b/g, "Plank"],
   [/\btwo masses\b/g, "two asteroids"],
   [/\bTwo objects\b/g, "Two metal spheres"],
   [/\bskydiver\b/g, "parachutist"],
@@ -138,25 +140,7 @@ const SCENARIO_RULES = [
   [/\bobject\b/g, "glider"],
   [/\bObject\b/g, "Glider"],
 
-  // Circuits
-  [/\bdevice\b/g, "appliance"],
-  [/\bheater\b/g, "space heater"],
-  [/\bbulbs\b/g, "lamps"],
-  [/\bbulb\b/g, "lamp"],
-  [/\bbatteries\b/g, "power cells"],
-  [/\bbattery\b/g, "power supply"],
-  [/\bBattery\b/g, "Power supply"],
-  [/\bresistors\b/g, "heating coils"],
-  [/\bresistor\b/g, "heating coil"],
-  [/\bResistors\b/g, "Heating coils"],
-  [/\bResistor\b/g, "Heating coil"],
-  [/\bwire\b/g, "copper cable"],
-  [/\bcapacitor\b/g, "storage capacitor"],
-  [/\bCapacitor\b/g, "Storage capacitor"],
-  [/\bcircuit\b/g, "test circuit"],
-
-  // Waves & Fluids
-  [/\btuning forks\b/g, "violin strings"],
+  // Fluids
   [/\bhydraulic lift\b/g, "hydraulic press"],
   [/\bstring\b/g, "guitar string"],
   [/\bpipe\b/g, "duct"],
@@ -167,21 +151,10 @@ const SCENARIO_RULES = [
   [/\boil\b/g, "mineral oil"],
   [/\bOil\b/g, "Mineral oil"],
   [/\bwood\b/g, "cork"],
-  [/\bwave\b/g, "mechanical wave"],
-  [/\bWave\b/g, "Mechanical wave"],
-  [/\bsound\b/g, "acoustic sound"],
-  [/\bSound\b/g, "Acoustic sound"],
 
-  // Oscillations & Electrostatics
+  // Oscillations
   [/\bA mass in simple harmonic motion\b/g, "A brass glider in simple harmonic motion"],
   [/\bkg mass\b/g, "kg brass weight"],
-  [/\bpoint charges\b/g, "charged beads"],
-  [/\bpoint charge\b/g, "charged bead"],
-  [/\bTwo charges\b/g, "Two charged beads"],
-  [/μC test charge\b/g, "μC probe bead"],
-  [/μC charges\b/g, "μC charged beads"],
-  [/μC charge\b/g, "μC charged bead"],
-  [/\bthe charge\b/g, "the charged bead"],
 ];
 
 // Explicit rewordings for pure-concept or formula-only questions.
@@ -193,10 +166,8 @@ const EXPLICIT_REWORDINGS = {
   "E-joule-units": () => "In SI base units, one joule (1 J) of mechanical work or energy is equivalent to:",
   "P-center-of-mass": text => text.replace(/\bmass\b/g, (m, offset, full) => (full.slice(Math.max(0, offset - 10), offset).includes("of ") ? m : "metal weight")),
   "O-period-depends-on": () => "For a small-angle hanging bob, its oscillation period depends primarily on:",
-  "W-transverse": () => "In a transverse ripple traveling along a taut cord, each point on the cord oscillates:",
   "W-pressure-from-force": text => text.replace(/is spread uniformly over an area of/, "presses evenly against a steel plate of area"),
-  "S-like-charges": () => "When two positively charged pith balls are brought near each other, the electrostatic force between them is:",
-  "S-solve-charge-from-field": text => text.replace(/^Using /, "Near a charged bead in a lab setup, using "),
+  "static-mc-18": () => "Two carts collide and lock together on a low-friction track. If the system is isolated, which physical quantity remains conserved?",
   "static-mc-11": () => "A solid sphere, a solid cylinder, and a thin hoop—all with the same mass and radius—roll without slipping from rest down a wooden ramp. In what order do they reach the bottom?",
   "static-mc-36": () => "For a hanging brass bob swinging on a string at small angles, the oscillation period depends on:",
   "static-mc-54": () => "When two colliding gliders stick together in an isolated system (a perfectly inelastic collision), which quantity is conserved?",

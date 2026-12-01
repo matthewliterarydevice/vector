@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { ghostAnswerDelay, replayableMatches, selectGhostMatch } = require("../ghost-replay");
+const { findReplayableRunById, ghostAnswerDelay, isValidRunId, replayableMatches, selectGhostMatch } = require("../ghost-replay");
 
 function question(index, overrides = {}) {
   return {
@@ -42,4 +42,51 @@ test("ghost replay uses exact recorded timing and unanswered questions wait out 
   assert.equal(ghostAnswerDelay(question(1, { playerAnswer: null, responseTimeMs: undefined }), 45_000), 45_000);
   assert.equal(ghostAnswerDelay(question(2, { responseTimeMs: 8_000 }), 45_000), 8_000);
   assert.equal(ghostAnswerDelay(question(3, { responseTimeMs: 90_000 }), 45_000), 45_000);
+});
+
+test("findReplayableRunById resolves valid runs with summary stats and skips invalid or untimed runs", () => {
+  const users = {
+    u1: {
+      id: "u1",
+      username: "Euler",
+      history: [
+        {
+          runId: "run_abc123",
+          mode: "practice",
+          unitKey: "K",
+          playedAt: "2026-11-30T10:00:00.000Z",
+          questions: [
+            question(1, { playerAnswer: 1, responseTimeMs: 4000 }),
+            question(2, { playerAnswer: 0, responseTimeMs: 6000 }),
+            question(3, { playerAnswer: 1, responseTimeMs: 5000 }),
+            question(4, { playerAnswer: 1, responseTimeMs: 7000 }),
+            question(5, { playerAnswer: 0, responseTimeMs: 3000 }),
+          ],
+        },
+        {
+          runId: "untimed99",
+          questions: Array.from({ length: 5 }, (_, i) => question(i, { responseTimeMs: undefined })),
+        },
+      ],
+    },
+  };
+
+  assert.equal(isValidRunId("run_abc123"), true);
+  assert.equal(isValidRunId("bad/id"), false);
+  assert.equal(findReplayableRunById(users, "missing99"), null);
+  assert.equal(findReplayableRunById(users, "untimed99"), null);
+
+  const found = findReplayableRunById(users, "run_abc123");
+  assert.equal(found.user.username, "Euler");
+  assert.equal(found.questions.length, 5);
+  assert.deepEqual(found.summary, {
+    runId: "run_abc123",
+    username: "Euler",
+    unitKey: "K",
+    mode: "practice",
+    score: 3,
+    total: 5,
+    totalTimeMs: 25000,
+    playedAt: "2026-11-30T10:00:00.000Z",
+  });
 });

@@ -7,6 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 const WebSocket = require("ws");
+const { TOPICS_BY_UNIT } = require("../question-topics");
 
 function createIsolatedServer(t, { adminEmails = "" } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "vector-shop-test-"));
@@ -102,6 +103,22 @@ function invokeJson(server, pathname, { method = "GET", body, cookies = {} } = {
     });
   });
 }
+
+test("WebSocket hello exposes subtopics for Practice", async t => {
+  const { server } = createIsolatedServer(t);
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const address = server.address();
+  const socket = new WebSocket(`ws://127.0.0.1:${address.port}`);
+  const hello = await new Promise((resolve, reject) => {
+    socket.once("message", raw => resolve(JSON.parse(raw)));
+    socket.once("error", reject);
+  });
+  assert.deepEqual(hello.topics, TOPICS_BY_UNIT);
+  const closed = new Promise(resolve => socket.once("close", resolve));
+  socket.close();
+  await closed;
+});
 
 test("shop HTTP routes enforce server-authoritative prices, validation, and guest-to-account merging", async t => {
   const { server, accountsFile } = createIsolatedServer(t);
@@ -266,8 +283,25 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
   // Seed Rubies and test purchasing & equipping a custom sound via /api/profile/cosmetic.
   const db3 = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
   const tester = Object.values(db3.users).find(u => u.username === "ShopTester");
-  tester.stats.rubies = 5000;
+  tester.stats.rubies = 10000;
   fs.writeFileSync(accountsFile, JSON.stringify(db3, null, 2));
+
+  const buyLiquidGlass = await invokeJson(server, "/api/shop/purchase", {
+    method: "POST",
+    cookies: loggedIn.cookies,
+    body: { itemId: "card-liquid-glass" },
+  });
+  assert.equal(buyLiquidGlass.status, 200);
+  assert.equal(buyLiquidGlass.data.user.stats.rubies, 6800);
+  assert.ok(buyLiquidGlass.data.user.ownedCosmetics.includes("card-liquid-glass"));
+
+  const equipLiquidGlass = await invokeJson(server, "/api/profile/cosmetic", {
+    method: "PUT",
+    cookies: loggedIn.cookies,
+    body: { category: "card", itemId: "card-liquid-glass" },
+  });
+  assert.equal(equipLiquidGlass.status, 200);
+  assert.equal(equipLiquidGlass.data.user.equippedCosmetics.card, "card-liquid-glass");
 
   const buySound = await invokeJson(server, "/api/shop/purchase", {
     method: "POST",
@@ -275,7 +309,7 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
     body: { itemId: "sound-chime", price: 0 },
   });
   assert.equal(buySound.status, 200);
-  assert.equal(buySound.data.user.stats.rubies, 3500);
+  assert.equal(buySound.data.user.stats.rubies, 5300);
   assert.ok(buySound.data.user.ownedCosmetics.includes("sound-chime"));
 
   const equipWrongCategory = await invokeJson(server, "/api/profile/cosmetic", {
@@ -299,7 +333,7 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
     body: { itemId: "opp-shockwave" },
   });
   assert.equal(buyOppEffect.status, 200);
-  assert.equal(buyOppEffect.data.user.stats.rubies, 1500);
+  assert.equal(buyOppEffect.data.user.stats.rubies, 3300);
 
   const equipOppEffect = await invokeJson(server, "/api/profile/cosmetic", {
     method: "PUT",
@@ -324,7 +358,7 @@ test("shop HTTP routes enforce server-authoritative prices, validation, and gues
     body: { itemId: "badge-ruby" },
   });
   assert.equal(buyBadge.status, 200);
-  assert.equal(buyBadge.data.user.stats.rubies, 300);
+  assert.equal(buyBadge.data.user.stats.rubies, 2100);
   assert.ok(buyBadge.data.user.earnedAchievements.includes("badge-collector"));
 
   const setBadges = await invokeJson(server, "/api/profile/badges", {
@@ -489,4 +523,43 @@ test("leaderboard admins can manage players and adjust Rubies for admin accounts
     JSON.parse(fs.readFileSync(accountsFile, "utf8")).users[peerAdmin.data.user.id].stats.rubies,
     6,
   );
+});
+
+test("/api/me exposes topicPerformance and /api/runs/:runId returns safe challenge run metadata", async t => {
+  const { server, accountsFile } = createIsolatedServer(t);
+  const guestMe = await invokeJson(server, "/api/me");
+  assert.equal(guestMe.status, 200);
+  assert.equal(Array.isArray(guestMe.data.user.topicPerformance), true);
+  assert.ok(guestMe.data.user.topicPerformance.some(topic => topic.id === "K-motion"));
+
+  const guestId = guestMe.data.user.id;
+  const db = JSON.parse(fs.readFileSync(accountsFile, "utf8"));
+  db.users[guestId].history = [{
+    runId: "seedRun99",
+    playedAt: "2026-11-30T12:00:00.000Z",
+    mode: "practice",
+    unitKey: "K",
+    questions: Array.from({ length: 5 }, (_, index) => ({
+      t: "m",
+      topic: "K-motion",
+      prompt: `Question ${index + 1}`,
+      choices: ["A", "B"],
+      difficulty: "e",
+      correctAnswer: 1,
+      playerAnswer: index < 4 ? 1 : 0,
+      responseTimeMs: 4_000,
+    })),
+  }];
+  fs.writeFileSync(accountsFile, JSON.stringify(db, null, 2));
+
+  const missingRun = await invokeJson(server, "/api/runs/doesNotExist");
+  assert.equal(missingRun.status, 404);
+
+  const runRes = await invokeJson(server, "/api/runs/seedRun99");
+  assert.equal(runRes.status, 200);
+  assert.equal(runRes.data.run.runId, "seedRun99");
+  assert.equal(runRes.data.run.score, 4);
+  assert.equal(runRes.data.run.total, 5);
+  assert.equal(runRes.data.run.totalTimeMs, 20000);
+  assert.equal(runRes.data.run.questions, undefined);
 });

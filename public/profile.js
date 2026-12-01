@@ -1,9 +1,11 @@
 import { createAuthClient } from "@neon/auth";
-import { aggregateTopicPerformance } from "../topic-performance.js";
+import { formatMatchScore } from "../match-history.js";
+import { aggregateTopicPerformance, selectWeakestTopics } from "../topic-performance.js";
 import { TOPICS_BY_UNIT } from "../question-topics.js";
 import { PROFILE_FRAMES, SHOP_ITEMS } from "../shop-items.js";
 import { applyThemeCosmetics, renderProfileBadges } from "./cosmetics-fx.js";
 import { describeQuestionProcess } from "./question-process.js";
+import { createReviewSplitBar } from "./review-splits.js";
 
 const $ = id => document.getElementById(id);
 
@@ -168,6 +170,29 @@ function renderTopicPerformance(history) {
     } else {
       summary.textContent = "Answer questions in this subject to see your strengths and areas to practice.";
     }
+
+    const drillActions = $("radarDrillActions");
+    const weakestPick = selectWeakestTopics(performance, { unit: subject.unit });
+    if (drillActions) {
+      drillActions.hidden = !weakestPick;
+      if (weakestPick) {
+        const focusText = weakestPick.topics.map(t => t.label).join(", ");
+        const buildDrillUrl = mode => {
+          const params = new URLSearchParams({
+            drill: mode,
+            unit: subject.unit,
+            topics: weakestPick.topics.map(t => t.id).join(","),
+          });
+          return `/?${params.toString()}`;
+        };
+        $("drillPracticeBtn").textContent = `Practice weakest · ${weakestPick.topics[0].label}`;
+        $("drillPracticeBtn").title = `Focus practice on ${focusText}`;
+        $("drillPracticeBtn").onclick = () => { location.href = buildDrillUrl("practice"); };
+        $("drillBotBtn").textContent = "Bot duel on weakest";
+        $("drillBotBtn").title = `Play a bot focused on ${focusText}`;
+        $("drillBotBtn").onclick = () => { location.href = buildDrillUrl("bot"); };
+      }
+    }
   }
 
   select.addEventListener("change", draw);
@@ -186,7 +211,7 @@ function answerText(question, value) {
   return `${value}${question.unit ? ` ${question.unit}` : ""}`;
 }
 
-function questionReview(question, index) {
+function questionReview(question, index, opponentName = "Opponent") {
   const item = document.createElement("article");
   item.className = "review-item";
   const heading = document.createElement("h2");
@@ -213,6 +238,9 @@ function questionReview(question, index) {
     item.append(choices);
   }
 
+  const splitBar = createReviewSplitBar(question, { opponentName });
+  if (splitBar) item.append(splitBar);
+
   const playerAnswer = document.createElement("p");
   playerAnswer.className = "review-answer";
   playerAnswer.textContent = `Your answer: ${answerText(question, question.playerAnswer)}`;
@@ -234,13 +262,17 @@ function questionReview(question, index) {
   const details = document.createElement("details");
   details.className = "review-process";
   const summary = document.createElement("summary");
-  summary.textContent = "View process";
+  summary.textContent = "View step-by-step process";
   const formula = document.createElement("code");
   formula.className = "review-process-formula";
   formula.textContent = process.formula;
-  const steps = document.createElement("p");
+  const steps = document.createElement("ol");
   steps.className = "review-process-steps";
-  steps.textContent = process.steps;
+  for (const step of process.steps) {
+    const item = document.createElement("li");
+    item.textContent = step;
+    steps.appendChild(item);
+  }
   details.append(summary, formula, steps);
   item.append(details);
   return item;
@@ -283,11 +315,36 @@ function historyRow(match, canReviewQuestions) {
     change.textContent = `Rating ${match.ratingChange >= 0 ? "+" : ""}${match.ratingChange}`;
     meta.append(change);
   }
+  if (match.runId) {
+    const runUrl = `${location.origin}/?run=${encodeURIComponent(match.runId)}`;
+    if (canReviewQuestions) {
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "history-run-link";
+      copyBtn.textContent = "Copy Beat-My-Run link";
+      copyBtn.onclick = async () => {
+        try {
+          if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(runUrl);
+          copyBtn.textContent = "Link copied!";
+        } catch {
+          copyBtn.textContent = runUrl;
+        }
+        setTimeout(() => { copyBtn.textContent = "Copy Beat-My-Run link"; }, 2000);
+      };
+      meta.append(copyBtn);
+    } else {
+      const challengeLink = document.createElement("a");
+      challengeLink.className = "history-run-link";
+      challengeLink.href = `/?run=${encodeURIComponent(match.runId)}`;
+      challengeLink.textContent = "Race this run";
+      meta.append(challengeLink);
+    }
+  }
   details.append(meta);
 
   const score = document.createElement("strong");
   score.className = "history-score";
-  score.textContent = `${match.score} - ${match.opponentScore}`;
+  score.textContent = formatMatchScore(match);
   row.append(outcome, details, score);
   entry.append(row);
 
@@ -298,7 +355,7 @@ function historyRow(match, canReviewQuestions) {
     summary.textContent = `Review ${match.questions.length} questions`;
     const list = document.createElement("div");
     list.className = "review-list";
-    match.questions.forEach((question, index) => list.append(questionReview(question, index)));
+    match.questions.forEach((question, index) => list.append(questionReview(question, index, match.opponent || "Opponent")));
     review.append(summary, list);
     entry.append(review);
   } else if (canReviewQuestions && !Array.isArray(match.questions)) {

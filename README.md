@@ -11,10 +11,11 @@ npm start
 
 Open <http://localhost:3000>. Without `DATABASE_URL`, the server uses the local `accounts.json` store. If Neon variables are present in `.env.local`, the app uses Neon Postgres and Neon Auth instead.
 
-Matches use five shared questions (three multiple-choice and two free-response): two Easy and three Hard. Former AP-level questions are now classified as Hard. If the score is tied after five questions, a sixth unique tiebreaker question is played; the first correct answer wins immediately, with no grace period. On other questions, the first correct answer gives the opponent a fresh 15-second grace period, then both advance together. A wrong answer locks that player out for the current question without advancing it; if both players are locked out, the game advances immediately. Leaving the game tab or pasting into a free-response answer field during an unanswered question counts as a wrong answer, and the opponent's laugh reaction is shown. Each question has a hard time limit of 60 seconds for Easy and 120 seconds for Hard. The most correct answers win, with completion time breaking ties. Players can laugh at their opponent, adding 0.5 seconds to their own finish time per laugh. The results screen lets players review each question, their answer, and the correct answer.
+Matches use five shared questions (three multiple-choice and two free-response): two Easy and three Hard. Former AP-level questions are now classified as Hard. If the score is tied after five questions, a sixth unique tiebreaker question is played; the first correct answer wins immediately, with no grace period. On other questions, the first correct answer gives the opponent a fresh 15-second grace period, then both advance together. A wrong answer locks that player out for the current question without advancing it; if both players are locked out, the game advances immediately. In competitive matches, leaving the game tab or pasting into an unanswered free-response field counts as a wrong answer and shows an opponent laugh reaction; practice rounds allow tab switching and pasting. Each question has a hard time limit of 60 seconds for Easy and 120 seconds for Hard. The most correct answers win, with completion time breaking ties. Players can laugh at their opponent, adding 0.5 seconds to their own finish time per laugh. The results screen lets players review each question, their answer, and the correct answer, with step-by-step solutions and diagram popups when available.
 
 Each quiz also selects three subtopics from its subject and draws questions across
 those focus areas. The selected topics are shown before the match starts.
+Audio preferences are available at `/settings`; mute and volume choices are saved in the current browser.
 
 ## Neon and Render
 
@@ -48,4 +49,4 @@ npm run import:accounts -- --source /absolute/path/to/accounts.json
 npm run build
 ```
 
-This bundles the browser-side Neon Auth client into the ignored `public/app.bundle.js`, `public/profile.bundle.js`, and `public/leaderboard.bundle.js` files and syntax-checks the server.
+This bundles the browser-side Neon Auth client into the ignored `public/app.bundle.js`, `public/profile.bundle.js`, `public/leaderboard.bundle.js`, `public/shop.bundle.js`, and `public/settings.bundle.js` files and syntax-checks the server.

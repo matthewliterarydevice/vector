@@ -2,6 +2,13 @@
 
 const { TOPICS_BY_UNIT } = require("./question-topics");
 
+class InsufficientTopicQuestionsError extends Error {
+  constructor(unit) {
+    super(`Not enough questions in the selected subtopics for ${unit}.`);
+    this.name = "InsufficientTopicQuestionsError";
+  }
+}
+
 function questionKey(item) {
   return `${item.t}:${item.i}`;
 }
@@ -42,19 +49,26 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
     return weighted;
   }
 
-  function orderedCandidates(type, unit, level, topics, used = new Set()) {
+  function orderedCandidates(type, unit, level, topics, focusTopics, used = new Set()) {
     const pool = candidates(type, unit, [level], used, topics);
-    const dynamicPool = pool.filter(item => variants[type][item.i]);
-    const staticPool = pool.filter(item => !variants[type][item.i]);
+    const focusedPool = pool.filter(item => focusTopics.includes(item.question.topic));
+    const otherPool = pool.filter(item => !focusTopics.includes(item.question.topic));
+    const dynamicFocusedPool = focusedPool.filter(item => variants[type][item.i]);
+    const staticFocusedPool = focusedPool.filter(item => !variants[type][item.i]);
+    const dynamicOtherPool = otherPool.filter(item => variants[type][item.i]);
+    const staticOtherPool = otherPool.filter(item => !variants[type][item.i]);
     return [
-      ...weightedCandidates(dynamicPool, [level]),
-      ...weightedCandidates(staticPool, [level]),
+      ...weightedCandidates(dynamicFocusedPool, [level]),
+      ...weightedCandidates(staticFocusedPool, [level]),
+      ...weightedCandidates(dynamicOtherPool, [level]),
+      ...weightedCandidates(staticOtherPool, [level]),
     ];
   }
 
-  function topicTriples(unit) {
+  function topicGroups(unit) {
     const topics = TOPICS_BY_UNIT[unit];
     if (!topics) throw new Error(`Unknown subject: ${unit}`);
+    if (topics.length <= 3) return [shuffle([...topics])];
     const triples = [];
     for (let first = 0; first < topics.length - 2; first++) {
       for (let second = first + 1; second < topics.length - 1; second++) {
@@ -66,7 +80,7 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
     return shuffle(triples);
   }
 
-  function selectQuestions(unit, levels, topicIds) {
+  function selectQuestions(unit, levels, topicIds, focusTopicIds = topicIds) {
     const hasEasy = levels.includes("e");
     const hasMedium = levels.includes("m");
     const hasHard = levels.includes("h");
@@ -97,7 +111,7 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
       const slots = [];
       for (const [type, level, count] of counts) {
         if (count <= 0) continue;
-        const pool = orderedCandidates(type, unit, level, topicIds);
+        const pool = orderedCandidates(type, unit, level, topicIds, focusTopicIds);
         for (let index = 0; index < count; index++) slots.push(pool);
       }
       if (slots.some(pool => !pool.length)) continue;
@@ -108,10 +122,10 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
       const usedFamilies = new Set();
       const selectedTopics = new Set();
       function chooseNext(index) {
-        if (topicIds.length - selectedTopics.size > slots.length - index) return false;
-        if (index === slots.length) return topicIds.every(topic => selectedTopics.has(topic));
+        if (focusTopicIds.length - focusTopicIds.filter(topic => selectedTopics.has(topic)).length > slots.length - index) return false;
+        if (index === slots.length) return focusTopicIds.every(topic => selectedTopics.has(topic));
         const remainingTopics = new Set(slots.slice(index).flatMap(pool => pool.map(item => item.question.topic)));
-        if (topicIds.some(topic => !selectedTopics.has(topic) && !remainingTopics.has(topic))) return false;
+        if (focusTopicIds.some(topic => !selectedTopics.has(topic) && !remainingTopics.has(topic))) return false;
 
         for (const item of slots[index]) {
           const key = questionKey(item);
@@ -136,14 +150,37 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
     return null;
   }
 
-  function pickWithTopics(units, mode) {
+  function pickWithTopics(units, mode, requestedTopicIds = null) {
     const levels = modeLevels[mode];
     if (!levels) throw new Error(`Unknown game mode: ${mode}`);
     const unitKeys = [...new Set(String(units))];
     if (unitKeys.length !== 1) throw new Error("Quiz selection requires exactly one subject.");
     const unit = unitKeys[0];
+    const availableTopics = TOPICS_BY_UNIT[unit];
+    if (!availableTopics) throw new Error(`Unknown subject: ${unit}`);
 
-    for (const focusTopics of topicTriples(unit)) {
+    if (requestedTopicIds !== null) {
+      if (!Array.isArray(requestedTopicIds) || requestedTopicIds.length === 0) {
+        throw new TypeError("Choose at least one subtopic when specifying a subtopic filter.");
+      }
+      if (new Set(requestedTopicIds).size !== requestedTopicIds.length) {
+        throw new TypeError("Subtopic selections must be unique.");
+      }
+      const topicsById = new Map(availableTopics.map(topic => [topic.id, topic]));
+      const focusTopics = requestedTopicIds.map(topicId => topicsById.get(topicId));
+      if (focusTopics.some(topic => !topic)) {
+        throw new RangeError(`Unknown subtopic selected for ${unit}.`);
+      }
+      const allTopicIds = availableTopics.map(topic => topic.id);
+      const questions = selectQuestions(unit, levels, allTopicIds, requestedTopicIds);
+      if (!questions) throw new InsufficientTopicQuestionsError(unit);
+      return {
+        questions: questions.map(({ t, i, question }) => ({ t, i, topic: question.topic })),
+        topics: focusTopics,
+      };
+    }
+
+    for (const focusTopics of topicGroups(unit)) {
       const topicIds = focusTopics.map(topic => topic.id);
       const questions = selectQuestions(unit, levels, topicIds);
       if (questions) {
@@ -153,7 +190,8 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
         };
       }
     }
-    throw new Error(`Not enough questions across three subtopics for a 2 Easy, 3 Hard quiz in ${unit} (${mode} mode).`);
+    const topicCount = Math.min(3, availableTopics.length);
+    throw new Error(`Not enough questions across ${topicCount} subtopics for a 2 Easy, 3 Hard quiz in ${unit} (${mode} mode).`);
   }
 
   function pick(units, mode) {
@@ -184,4 +222,4 @@ function createQuestionSelector({ bank, modeLevels, mcVariants, frqVariants, shu
   return { pick, pickWithTopics, pickTiebreaker };
 }
 
-module.exports = { createQuestionSelector, questionKey };
+module.exports = { createQuestionSelector, InsufficientTopicQuestionsError, questionKey };

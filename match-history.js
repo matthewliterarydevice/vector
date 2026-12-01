@@ -13,6 +13,7 @@ function createQuestionHistoryEntry(item, question) {
   };
   const topic = item.topic || question.topic;
   if (topic) entry.topic = topic;
+  if (question.diagram !== undefined) entry.diagram = question.diagram;
   if (item.t === "f" && Number.isFinite(question.tolerance)) {
     entry.tolerance = question.tolerance;
   }
@@ -29,14 +30,34 @@ function recordPlayerAnswer(entry, role, value, responseTimeMs = null) {
     : null;
 }
 
-function questionsForPlayer(entries, role) {
-  return entries.map(({ playerAnswers, playerResponseTimesMs, ...question }) => {
+function isQuestionAnswerCorrect(entry, value) {
+  if (value === null || value === undefined) return false;
+  if (entry.t === "m") return value === entry.correctAnswer;
+  return typeof value === "number" && Number.isFinite(value) &&
+    Math.abs(value - entry.correctAnswer) <= (entry.tolerance || 0) * Math.abs(entry.correctAnswer);
+}
+
+function questionsForPlayer(entries, role, options = {}) {
+  const includeOpponentSplits = Boolean(options.includeOpponentSplits);
+  const otherRole = role === "host" ? "guest" : "host";
+  return entries.map(entry => {
+    const { playerAnswers, playerResponseTimesMs, ...question } = entry;
     const responseTimeMs = playerResponseTimesMs?.[role];
-    return {
+    const result = {
       ...question,
       playerAnswer: playerAnswers[role] ?? null,
       ...(Number.isFinite(responseTimeMs) ? { responseTimeMs } : {}),
     };
+    if (includeOpponentSplits) {
+      const oppValue = playerAnswers?.[otherRole] ?? null;
+      const oppTime = playerResponseTimesMs?.[otherRole];
+      result.opponentSplit = {
+        answered: oppValue !== null,
+        correct: isQuestionAnswerCorrect(entry, oppValue),
+        responseTimeMs: Number.isFinite(oppTime) ? oppTime : null,
+      };
+    }
+    return result;
   });
 }
 
@@ -47,8 +68,24 @@ function visibleMatchHistory(history, canReviewQuestions) {
   });
 }
 
+function formatMatchScore(match) {
+  if (match.mode === "practice") {
+    const total = Number.isSafeInteger(match.total) && match.total > 0
+      ? match.total
+      : Number.isSafeInteger(match.opponentScore) && match.opponentScore > 0
+        ? match.opponentScore
+        : Array.isArray(match.questions) && match.questions.length > 0
+          ? match.questions.length
+          : null;
+    return total === null ? String(match.score) : `${match.score}/${total}`;
+  }
+  return `${match.score} - ${match.opponentScore}`;
+}
+
 module.exports = {
   createQuestionHistoryEntry,
+  formatMatchScore,
+  isQuestionAnswerCorrect,
   recordPlayerAnswer,
   questionsForPlayer,
   visibleMatchHistory,

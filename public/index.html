@@ -109,6 +109,19 @@
 </div>
 
 <section id="lobby" class="card">
+  <div class="challenge-run-banner" id="challengeRunBanner" hidden>
+    <div class="challenge-run-head">
+      <div class="directory-avatar challenge-run-avatar" id="challengeRunAvatar">?</div>
+      <div class="challenge-run-copy">
+        <strong id="challengeRunTitle">Challenge run</strong>
+        <span id="challengeRunMeta"></span>
+      </div>
+    </div>
+    <div class="challenge-run-actions">
+      <button class="btn" id="acceptChallengeBtn" type="button" disabled>Race this ghost</button>
+      <button class="btn ghost" id="dismissChallengeBtn" type="button">Dismiss</button>
+    </div>
+  </div>
   <div class="lobby-top-meta">
     <div class="online-count"><span class="online-dot"></span><strong id="onlineCount">0</strong> players online</div>
     <div class="streak-pill" id="lobbyStreakPill" hidden><span aria-hidden="true">🔥</span><strong id="lobbyWinStreak">0</strong><span>win streak</span></div>
@@ -140,6 +153,14 @@
     <div class="bot-match">
       <label for="botSubject">Subject</label>
       <select id="botSubject" class="bot-difficulty"></select>
+      <details id="botTopicPicker" class="subject-picker practice-topic-picker">
+        <summary>Focus sub-topics <span id="botTopicSummary">Balanced mix</span></summary>
+        <p>Selected topics come first; others may fill gaps to keep all five questions unique.</p>
+        <div class="chips" id="botTopics"></div>
+        <div class="weakest-drill-row">
+          <button class="btn ghost weakest-drill-btn" id="botWeakestBtn" type="button">Target weakest sub-units</button>
+        </div>
+      </details>
       <label for="botDifficulty">Bot difficulty</label>
       <select id="botDifficulty" class="bot-difficulty">
         <option value="easy" selected>Easy</option>
@@ -163,6 +184,14 @@
     <div class="bot-match">
       <label for="practiceSubject">Subject</label>
       <select id="practiceSubject" class="bot-difficulty"></select>
+      <details id="practiceTopicPicker" class="subject-picker practice-topic-picker">
+        <summary>Focus sub-topics <span id="practiceTopicSummary">Balanced mix</span></summary>
+        <p>Selected topics come first; others may fill gaps to keep all five questions unique.</p>
+        <div class="chips" id="practiceTopics"></div>
+        <div class="weakest-drill-row">
+          <button class="btn ghost weakest-drill-btn" id="practiceWeakestBtn" type="button">Target weakest sub-units</button>
+        </div>
+      </details>
       <div class="practice-timer-control">
         <div class="practice-timer-heading">
           <label for="practiceTimer">Timer</label>
@@ -211,6 +240,7 @@
     <div class="game-action-row">
       <button class="btn ghost" id="laughButton" type="button" disabled>Laugh at opponent 😂</button>
       <button class="btn ghost formula-toggle-btn" id="formulaToggle" type="button" aria-expanded="false" aria-controls="formulaDrawer">Formula sheet</button>
+      <button class="btn ghost" id="diagramToggle" type="button" aria-expanded="false" aria-controls="diagramDrawer" hidden>View diagram</button>
       <button class="btn ghost chat-toggle-btn" id="chatToggle" type="button" aria-expanded="false" aria-controls="chatDrawer">Chat <span class="chat-unread-badge" id="chatUnread" hidden>0</span></button>
     </div>
   </div>
@@ -256,11 +286,21 @@
   <div class="hud" id="endHud"><div class="pl"><span id="en1"></span><b id="es1"></b></div><div class="pl" id="endOpponentCard"><span id="en2"></span><b id="es2"></b></div></div>
   <button class="btn ghost chat-toggle-btn" id="endChatToggle" type="button" aria-expanded="false" aria-controls="chatDrawer" hidden>Match chat <span class="chat-unread-badge" id="endChatUnread" hidden>0</span></button>
   <button class="btn ghost" id="reviewToggle" type="button" aria-expanded="false" aria-controls="reviewPanel" hidden>Review questions</button>
+  <button class="btn ghost" id="shareRunBtn" type="button" hidden>Challenge a friend · Beat my run</button>
+  <p class="share-run-status" id="shareRunStatus" role="status" aria-live="polite" hidden></p>
   <div class="review-list" id="reviewPanel" hidden></div>
   <button class="btn" id="rematchBtn" type="button" hidden>Rematch</button>
   <p class="queue-status" id="rematchStatus" aria-live="polite"></p>
   <button class="btn" id="again">Back to lobby</button>
 </section>
+<aside class="formula-popup diagram-popup card" id="diagramDrawer" role="dialog" aria-label="Question diagram" hidden>
+  <div class="formula-popup-head" id="diagramDragHandle" title="Drag to move">
+    <span class="formula-drag-grip" aria-hidden="true">⋮⋮</span>
+    <strong id="diagramTitle">Question diagram</strong>
+    <button class="formula-close-btn" id="diagramClose" type="button" aria-label="Close question diagram">×</button>
+  </div>
+  <div class="diagram-popup-content" id="diagramContent"></div>
+</aside>
 <aside class="formula-popup chat-popup card" id="chatDrawer" role="dialog" aria-label="Match chat" hidden>
   <div class="formula-popup-head" id="chatDragHandle" title="Drag to move">
     <span class="formula-drag-grip" aria-hidden="true">⋮⋮</span>
@@ -280,7 +320,7 @@
 </aside>
 </main>
 <footer class="foot">
-  <div class="footer-meta"><span class="footer-status" id="conn" aria-live="polite">Connecting…</span><a class="footer-link" href="/shop">The Shop</a><a class="footer-link" href="/leaderboard">Ranked leaderboard</a></div>
+  <div class="footer-meta"><span class="footer-status" id="conn" aria-live="polite">Connecting…</span><a class="footer-link" href="/settings">Settings</a><a class="footer-link" href="/shop">The Shop</a><a class="footer-link" href="/leaderboard">Ranked leaderboard</a></div>
   <details><summary>About study1v1</summary><p>AP Physics 1 head-to-head practice. Not affiliated with or endorsed by College Board.</p></details>
 </footer>
 

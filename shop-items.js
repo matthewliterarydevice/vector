@@ -210,6 +210,14 @@ const OTHER_COSMETICS = Object.freeze([
     className: "theme-card--glass",
   }),
   Object.freeze({
+    id: "card-liquid-glass",
+    category: "card",
+    name: "Prism Glass",
+    description: "Crystal-clear curved lens glass with specular meniscus rims and chromatic refraction.",
+    price: 3200,
+    className: "theme-card--liquid-glass",
+  }),
+  Object.freeze({
     id: "card-slate",
     category: "card",
     name: "Carbon Slate",

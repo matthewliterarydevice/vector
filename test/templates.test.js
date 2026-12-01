@@ -4,12 +4,18 @@ const assert = require("node:assert/strict");
 const { createRng, seededRandom, instantiate, fromParams, attachTemplates } = require("../template-engine");
 const templates = require("../templates");
 const { createQuestionSelector } = require("../question-selection");
-const { TOPIC_BY_ID, TEMPLATE_TOPIC_BY_ID } = require("../question-topics");
+const { TOPICS_BY_UNIT, TOPIC_BY_ID, TEMPLATE_TOPIC_BY_ID } = require("../question-topics");
 
 const SAMPLES = 400;
 const freshBank = () => JSON.parse(JSON.stringify(require("../questions.json")));
 const normalizePrompt = prompt => prompt.replace(/\d[\d,]*(?:\.\d+)?/g, "#").replace(/\s+/g, " ").trim();
 const normalizeChoice = choice => choice.replace(/\s+/g, " ").replace(/\s+([°%×])/g, "$1").trim();
+const numericAnswer = question => {
+  if (!question.choices) return question.answer;
+  const match = question.choices[question.answer].match(/-?\d+(?:\.\d+)?/);
+  assert.ok(match, `${question.q}: correct choice has no numeric value`);
+  return Number(match[0]);
+};
 
 test("every template validates and has a unique id", () => {
   const bank = freshBank();
@@ -23,11 +29,92 @@ test("every template validates and has a unique id", () => {
   }
 });
 
+test("every AP Physics 1 subtopic covers MC and FRQ at every difficulty", () => {
+  const difficulties = ["e", "m", "h"];
+  const unitCounts = Object.keys(TOPICS_BY_UNIT).map(unit =>
+    templates.baseList.filter(template => template.unit === unit).length,
+  );
+  assert.equal(Object.keys(TOPICS_BY_UNIT).length, 8);
+  assert.ok(
+    Math.max(...unitCounts) - Math.min(...unitCounts) <= 5,
+    "unit template counts should stay balanced around the additional Kinematics subtopic",
+  );
+
+  for (const [unit, topics] of Object.entries(TOPICS_BY_UNIT)) {
+    for (const topic of topics) {
+      const inTopic = templates.baseList.filter(template => TEMPLATE_TOPIC_BY_ID.get(template.id) === topic.id);
+      for (const diff of difficulties) {
+        for (const type of ["mc", "frq"]) {
+          assert.ok(
+            inTopic.some(template => template.unit === unit && template.diff === diff && template.type === type),
+            `${topic.id}: missing ${diff} ${type.toUpperCase()} template`,
+          );
+        }
+      }
+    }
+  }
+
+  const bank = freshBank();
+  for (const question of [...bank.mc, ...bank.frq]) {
+    assert.ok(TOPIC_BY_ID.has(question.topic), `${question.unit}/${question.topic}: static question topic is missing`);
+    assert.ok(question.topic.startsWith(`${question.unit}-`), `${question.q}: topic does not match its unit`);
+  }
+});
+
 test("every template's example parameters build a valid question", () => {
   for (const t of templates.list) {
     if (!t.example) continue;
     const g = fromParams(t, t.example);
     assert.ok(g, `${t.id}: example parameters were rejected by ok()/build()`);
+  }
+});
+
+test("Kinematics diagrams follow generated questions and scenario siblings", () => {
+  const expectedTypes = {
+    "K-velocity-graph-displacement": "velocity-time",
+    "K-horizontal-projectile-range": "horizontal-projectile",
+    "K-horizontal-projectile-frq-range": "horizontal-projectile",
+    "K-table-height": "horizontal-projectile",
+    "K-river-relative-speed": "vector-addition",
+    "K-projectile-horizontal-component": "vector-addition",
+    "K-vector-displacement-magnitude": "vector-addition",
+  };
+  const bank = freshBank(), mcVariants = {}, frqVariants = {};
+  attachTemplates({ bank, mcVariants, frqVariants });
+
+  for (const [id, type] of Object.entries(expectedTypes)) {
+    const template = templates.baseList.find(candidate => candidate.id === id);
+    assert.ok(template, `${id}: diagram template is missing`);
+    const sample = fromParams(template, template.example);
+    assert.equal(sample.diagram.type, type, `${id}: wrong diagram type`);
+    assert.deepEqual(JSON.parse(JSON.stringify(sample.diagram)), sample.diagram, `${id}: diagram must be JSON serializable`);
+
+    const alternate = templates.list.find(candidate => candidate.baseId === id);
+    assert.deepEqual(fromParams(alternate, template.example).diagram, sample.diagram, `${id}: scenario sibling changed diagram data`);
+
+    const list = template.type === "mc" ? bank.mc : bank.frq;
+    const variants = template.type === "mc" ? mcVariants : frqVariants;
+    const index = template.replaces ?? list.findIndex(question => question.template === id);
+    assert.ok(index >= 0, `${id}: attached question is missing`);
+    assert.equal(variants[index]().diagram.type, type, `${id}: generated variant lost its diagram`);
+  }
+});
+
+test("new coverage templates produce their expected answers", () => {
+  const expectedAnswers = {
+    "K-last-second-fall-height": 80,
+    "K-river-relative-speed": 5,
+    "K-projectile-horizontal-component": 16,
+    "K-vector-displacement-magnitude": 5,
+    "F-common-acceleration-blocks": 2,
+    "O-pendulum-bottom-tension-mc": 20,
+  };
+  for (const [id, answer] of Object.entries(expectedAnswers)) {
+    const template = templates.baseList.find(candidate => candidate.id === id);
+    assert.ok(template, `${id}: coverage template is missing`);
+    const generated = fromParams(template, template.example);
+    assert.ok(generated, `${id}: example parameters were rejected`);
+    assert.equal(numericAnswer(generated), answer, `${id}: incorrect example answer`);
   }
 });
 
@@ -59,10 +146,10 @@ test("questions requiring intermediate results are rated hard", () => {
   const multiStepTemplateIds = [
     "K-cyclist",
     "F-crate-accel",
-    "C-series-current",
+    "L-pivoted-rod-sticky-max-height",
     "O-spring-constant-from-hang",
     "P-speed-after-impulse",
-    "W-wave-speed-frq",
+    "W-torricelli-jet-range",
     "E-work-at-angle",
     "E-lifting-power",
   ];
@@ -96,7 +183,7 @@ test("riverboat and airplane component-addition scenarios are all Hard", () => {
     "K-plane-wind-head-crosswind-track": 8.530765609948133,
     "K-plane-wind-oblique-resultant": 246.9817807045694,
   };
-  const vectorTemplates = templates.list.filter(template => template.id.startsWith("K-river-") || template.id.startsWith("K-plane-wind-"));
+  const vectorTemplates = templates.list.filter(template => template.diff === "h" && (template.id.startsWith("K-river-") || template.id.startsWith("K-plane-wind-")));
   assert.equal(vectorTemplates.length, 10);
   assert.ok(vectorTemplates.every(template => TEMPLATE_TOPIC_BY_ID.get(template.id) === "K-relative"));
   for (const [id, expectedAnswer] of Object.entries(expectedAnswers)) {
@@ -115,15 +202,13 @@ test("equation-rearrangement questions cover the included physics units", () => 
     "F-solve-mass-from-friction-equation": 10,
     "E-solve-mass-from-kinetic-energy": 2,
     "P-solve-initial-velocity-from-impulse": 3,
-    "R-solve-radius-from-centripetal-acceleration": 4,
     "R-solve-inertia-from-torque": 1.5,
+    "L-solve-inertia-from-rotational-energy": 2,
     "O-solve-spring-constant-from-period": 50,
-    "C-solve-resistance-from-power": 8,
-    "W-solve-string-length-from-frequency": 0.8,
-    "S-solve-charge-from-field": 2,
+    "W-solve-depth-from-efflux-speed": 1.8,
   };
   const derivationTemplates = templates.list.filter(template => template.id.includes("-solve-"));
-  assert.equal(derivationTemplates.length, 10);
+  assert.equal(derivationTemplates.length, 8);
   for (const [id, expectedAnswer] of Object.entries(expectedAnswers)) {
     const template = derivationTemplates.find(candidate => candidate.id === id);
     assert.ok(template, `${id}: equation-rearrangement question is missing`);
@@ -132,6 +217,16 @@ test("equation-rearrangement questions cover the included physics units", () => 
     assert.ok(generated, `${id}: example parameters were rejected`);
     assert.ok(Math.abs(generated.answer - expectedAnswer) < 0.001, `${id}: incorrect rearranged answer`);
   }
+});
+
+test("Kinematics acceleration-rearrangement scenario is grammatical", () => {
+  const template = templates.list.find(candidate => candidate.id === "alt-K-rearrange-acceleration-from-displacement");
+  assert.ok(template, "scenario template is missing");
+  const generated = fromParams(template, { vi: 4, t: 3, a: 2, dx: 21 });
+  assert.equal(
+    generated.q,
+    "Using Δx = vᵢt + ½at², solve for acceleration a when a glider has a displacement of 21 m over 3 s, given an initial velocity of 4 m/s.",
+  );
 });
 
 test("turning-motion questions in Kinematics calculate average velocity and acceleration", () => {
@@ -144,16 +239,42 @@ test("turning-motion questions in Kinematics calculate average velocity and acce
     "K-average-velocity-right-angle-direction": 53.13010235415598,
     "K-average-acceleration-east-component-turn": -3,
     "K-average-acceleration-turn-direction": 135,
+    "K-average-velocity-east-component-frq": 5,
+    "K-average-acceleration-turn-frq-m": 2,
+  };
+  const expectedDifficulties = {
+    "K-average-velocity-east-component-frq": "e",
+    "K-average-acceleration-turn-frq-m": "m",
   };
   for (const [id, expectedAnswer] of Object.entries(expectedAnswers)) {
     const template = templates.list.find(candidate => candidate.id === id);
     assert.ok(template, `${id}: turning-motion question is missing`);
     assert.equal(template.unit, "K");
-    assert.equal(template.diff, "h");
-    assert.equal(TEMPLATE_TOPIC_BY_ID.get(id), "K-relative");
+    assert.equal(template.diff, expectedDifficulties[id] || "h");
+    assert.equal(TEMPLATE_TOPIC_BY_ID.get(id), "K-turning");
     const generated = fromParams(template, template.example);
     assert.ok(generated, `${id}: example parameters were rejected`);
     assert.ok(Math.abs(generated.answer - expectedAnswer) < 0.001, `${id}: incorrect average-vector calculation`);
+  }
+});
+
+test("turning-motion multiple-choice templates calculate vector results", () => {
+  const expectedAnswers = {
+    "K-average-velocity-turn-concept": "total displacement divided by total time",
+    "K-average-velocity-components-mc": 5,
+    "K-average-acceleration-turn-mc": 5,
+  };
+  for (const [id, expectedAnswer] of Object.entries(expectedAnswers)) {
+    const template = templates.list.find(candidate => candidate.id === id);
+    assert.ok(template, `${id}: turning-motion question is missing`);
+    assert.equal(TEMPLATE_TOPIC_BY_ID.get(id), "K-turning");
+    const generated = fromParams(template, template.example);
+    assert.ok(generated, `${id}: example parameters were rejected`);
+    if (typeof expectedAnswer === "string") {
+      assert.equal(generated.choices[generated.answer], expectedAnswer);
+    } else {
+      assert.equal(numericAnswer(generated), expectedAnswer);
+    }
   }
 });
 
@@ -243,12 +364,16 @@ test("every base template has a scenario-reworded sibling with a distinct prompt
 
 test("every active unreplaced static question in questions.json gets a distinct scenario sibling", () => {
   const bank = freshBank();
+  const replacedMc = new Set(templates.baseList.filter(template => template.type === "mc" && template.replaces !== undefined).map(template => template.replaces));
+  const replacedFrq = new Set(templates.baseList.filter(template => template.type === "frq" && template.replaces !== undefined).map(template => template.replaces));
+  const expectedMc = bank.mc.filter((question, index) => !replacedMc.has(index) && question.diff !== "a").length;
+  const expectedFrq = bank.frq.filter((question, index) => !replacedFrq.has(index) && question.diff !== "a").length;
   const mcVariants = {}, frqVariants = {};
   attachTemplates({ bank, mcVariants, frqVariants });
   const staticAltsMc = bank.mc.filter(q => q.scenarioVariant);
   const staticAltsFrq = bank.frq.filter(q => q.scenarioVariant);
-  assert.equal(staticAltsMc.length, 56);
-  assert.equal(staticAltsFrq.length, 1);
+  assert.equal(staticAltsMc.length, expectedMc);
+  assert.equal(staticAltsFrq.length, expectedFrq);
   for (const alt of [...staticAltsMc, ...staticAltsFrq]) {
     assert.ok(alt.family && alt.family.startsWith("static-"));
     const sourceList = alt.family.startsWith("static-mc-") ? bank.mc : bank.frq;

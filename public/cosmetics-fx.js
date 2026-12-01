@@ -111,12 +111,13 @@ export function applyThemeCosmetics(equippedCosmetics = {}) {
   if (card) body.classList.add(card.className);
 }
 
-export function playCorrectAnswerSound(audioContext, soundId, isOpponent = false) {
+export function playCorrectAnswerSound(audioContext, soundId, isOpponent = false, outputNode = null) {
   if (!audioContext) return;
   if (audioContext.state === "suspended") {
     void audioContext.resume().catch(() => {});
   }
   const now = audioContext.currentTime;
+  const output = outputNode || audioContext.destination;
   const vol = isOpponent ? 0.065 : 0.12;
 
   if (soundId === "sound-chime") {
@@ -135,7 +136,7 @@ export function playCorrectAnswerSound(audioContext, soundId, isOpponent = false
       gain.gain.exponentialRampToValueAtTime(0.0001, onset + 0.34);
       osc.connect(gain);
       harmonic.connect(gain);
-      gain.connect(audioContext.destination);
+      gain.connect(output);
       osc.start(onset);
       harmonic.start(onset);
       osc.stop(onset + 0.36);
@@ -156,7 +157,7 @@ export function playCorrectAnswerSound(audioContext, soundId, isOpponent = false
       gain.gain.exponentialRampToValueAtTime(vol * 0.65, onset + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0001, onset + 0.095);
       osc.connect(gain);
-      gain.connect(audioContext.destination);
+      gain.connect(output);
       osc.start(onset);
       osc.stop(onset + 0.11);
     });
@@ -173,7 +174,7 @@ export function playCorrectAnswerSound(audioContext, soundId, isOpponent = false
     sweepGain.gain.exponentialRampToValueAtTime(vol * 0.55, now + 0.02);
     sweepGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
     sweep.connect(sweepGain);
-    sweepGain.connect(audioContext.destination);
+    sweepGain.connect(output);
     sweep.start(now);
     sweep.stop(now + 0.2);
 
@@ -187,7 +188,7 @@ export function playCorrectAnswerSound(audioContext, soundId, isOpponent = false
       gain.gain.exponentialRampToValueAtTime(vol, onset + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, onset + 0.24);
       osc.connect(gain);
-      gain.connect(audioContext.destination);
+      gain.connect(output);
       osc.start(onset);
       osc.stop(onset + 0.26);
     });
@@ -206,7 +207,7 @@ export function playCorrectAnswerSound(audioContext, soundId, isOpponent = false
     gain.gain.exponentialRampToValueAtTime(vol, onset + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, onset + 0.16);
     osc.connect(gain);
-    gain.connect(audioContext.destination);
+    gain.connect(output);
     osc.start(onset);
     osc.stop(onset + 0.21);
   });

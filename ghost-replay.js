@@ -2,6 +2,11 @@
 
 const DIFFICULTIES = new Set(["e", "m", "h", "a"]);
 const RECENT_GHOST_MATCH_LIMIT = 5;
+const RUN_ID_RE = /^[A-Za-z0-9_-]{6,24}$/;
+
+function isValidRunId(runId) {
+  return typeof runId === "string" && RUN_ID_RE.test(runId);
+}
 
 function isReplayableQuestion(question) {
   if (!question || typeof question.prompt !== "string" || !question.prompt.trim() ||
@@ -62,9 +67,47 @@ function ghostAnswerDelay(question, durationMs) {
   return durationMs;
 }
 
+function findReplayableRunById(usersById, runId) {
+  if (!isValidRunId(runId)) return null;
+  for (const user of Object.values(usersById || {})) {
+    if (!Array.isArray(user?.history)) continue;
+    const match = user.history.find(entry =>
+      entry?.runId === runId && replayableMatches([entry]).length === 1);
+    if (!match) continue;
+    const questions = match.questions.map(question => ({
+      ...question,
+      difficulty: question.difficulty === "a" ? "h" : question.difficulty,
+      choices: Array.isArray(question.choices) ? question.choices.slice() : [],
+    }));
+    const baseQuestions = questions.slice(0, 5);
+    const totalTimeMs = baseQuestions.reduce(
+      (sum, question) => sum + (Number.isFinite(question.responseTimeMs) ? question.responseTimeMs : 0),
+      0,
+    );
+    return {
+      user,
+      match,
+      questions,
+      summary: {
+        runId: match.runId,
+        username: user.username,
+        unitKey: match.unitKey || null,
+        mode: match.mode || "casual",
+        score: baseQuestions.filter(isCorrectReplayAnswer).length,
+        total: baseQuestions.length,
+        totalTimeMs,
+        playedAt: match.playedAt || null,
+      },
+    };
+  }
+  return null;
+}
+
 module.exports = {
   RECENT_GHOST_MATCH_LIMIT,
+  findReplayableRunById,
   ghostAnswerDelay,
+  isValidRunId,
   replayableMatches,
   selectGhostMatch,
 };

@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { aggregateTopicPerformance } = require("../topic-performance");
+const { aggregateTopicPerformance, selectWeakestTopics } = require("../topic-performance");
 
 test("aggregates submitted MC and numeric answers by recognized sub-subject", () => {
   const history = [{
@@ -40,4 +40,39 @@ test("ignores legacy questions without topic metadata and unanswered questions",
   ]);
 
   assert.equal(performance.every(topic => topic.attempted === 0), true);
+  assert.equal(selectWeakestTopics(performance), null);
+});
+
+test("selectWeakestTopics chooses the lowest-accuracy unit and weakest subtopics", () => {
+  const performance = aggregateTopicPerformance([{
+    questions: [
+      { topic: "K-motion", t: "m", playerAnswer: 1, correctAnswer: 1 },
+      { topic: "K-motion", t: "m", playerAnswer: 0, correctAnswer: 1 },
+      { topic: "F-forces", t: "m", playerAnswer: 0, correctAnswer: 1 },
+      { topic: "F-forces", t: "m", playerAnswer: 0, correctAnswer: 1 },
+      { topic: "F-systems", t: "m", playerAnswer: 1, correctAnswer: 1 },
+    ],
+  }]);
+
+  const crossUnit = selectWeakestTopics(performance);
+  assert.equal(crossUnit.unit, "F");
+  assert.deepEqual(crossUnit.topics.map(t => t.id), ["F-forces"]);
+
+  const kinematicsOnly = selectWeakestTopics(performance, { unit: "K" });
+  assert.equal(kinematicsOnly.unit, "K");
+  assert.deepEqual(kinematicsOnly.topics.map(t => t.id), ["K-motion"]);
+});
+
+test("selectWeakestTopics falls back to untried or least-tried topics when all attempted are 100%", () => {
+  const performance = aggregateTopicPerformance([{
+    questions: [
+      { topic: "K-motion", t: "m", playerAnswer: 1, correctAnswer: 1 },
+      { topic: "K-motion", t: "m", playerAnswer: 1, correctAnswer: 1 },
+    ],
+  }]);
+
+  const pick = selectWeakestTopics(performance, { unit: "K", maxTopics: 2 });
+  assert.equal(pick.unit, "K");
+  assert.equal(pick.topics.length, 2);
+  assert.equal(pick.topics.every(t => t.attempted === 0), true);
 });

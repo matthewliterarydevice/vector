@@ -108,11 +108,12 @@ function numericChoices(t, answer, wrongs) {
 function build(t, p, rng) {
   const q = typeof val(t.text, p) === "string" ? fixArticles(val(t.text, p)) : val(t.text, p);
   if (typeof q !== "string" || BAD.test(q)) return null;
+  const diagramFields = t.diagram === undefined ? {} : { diagram: val(t.diagram, p) };
 
   if (t.type === "frq") {
     const a = val(t.answer, p);
     if (!Number.isFinite(a) || a === 0) return null;
-    return { q, answer: Number(a.toPrecision(6)) };
+    return { q, answer: Number(a.toPrecision(6)), ...diagramFields };
   }
 
   let correct, choices;
@@ -130,7 +131,7 @@ function build(t, p, rng) {
   }
   if (choices.some(c => typeof c !== "string" || BAD.test(c))) return null;
   rng.shuffle(choices);
-  return { q, choices, answer: choices.indexOf(correct) };
+  return { q, choices, answer: choices.indexOf(correct), ...diagramFields };
 }
 
 // Fresh random instance. `attempts` shows how many re-rolls were needed.
@@ -178,9 +179,9 @@ function placeholderFor(t, rng) {
   const sample = (t.example && fromParams(t, t.example, rng)) || instantiate(t, rng);
   const topic = TEMPLATE_TOPIC_BY_ID.get(t.id);
   if (t.type === "frq") {
-    return { unit: t.unit, diff: t.diff, topic, q: sample.q, answer: sample.answer, unitLabel: t.label, tolerance: t.tol ?? 0.02, template: t.id };
+    return { unit: t.unit, diff: t.diff, topic, q: sample.q, answer: sample.answer, unitLabel: t.label, tolerance: t.tol ?? 0.02, template: t.id, ...(sample.diagram === undefined ? {} : { diagram: sample.diagram }) };
   }
-  return { unit: t.unit, diff: t.diff, topic, q: sample.q, choices: sample.choices, answer: sample.answer, template: t.id };
+  return { unit: t.unit, diff: t.diff, topic, q: sample.q, choices: sample.choices, answer: sample.answer, template: t.id, ...(sample.diagram === undefined ? {} : { diagram: sample.diagram }) };
 }
 
 // Adds every template to the question bank and registers its variant function.
@@ -226,9 +227,10 @@ function attachTemplates({ bank, mcVariants, frqVariants, templates = require(".
     const base = list[index];
     variants[index] = () => {
       const g = instantiate(t, rng);
+      const diagramFields = t.diagram === undefined ? {} : { diagram: g.diagram };
       return t.type === "frq"
-        ? { ...base, q: g.q, answer: g.answer, unitLabel: t.label, tolerance: t.tol ?? 0.02 }
-        : { ...base, q: g.q, choices: g.choices, answer: g.answer };
+        ? { ...base, q: g.q, answer: g.answer, unitLabel: t.label, tolerance: t.tol ?? 0.02, ...diagramFields }
+        : { ...base, q: g.q, choices: g.choices, answer: g.answer, ...diagramFields };
     };
   }
 

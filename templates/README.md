@@ -6,8 +6,9 @@ recomputed to match, and nothing you write can ship unless the tests prove it
 produces valid questions.
 
 To add a question, add one object to its unit file (`templates/K.js`, `F.js`, …
-one per unit) and assign its id to a subtopic in `question-topics.js`. Tests
-verify that every template has exactly one valid subtopic.
+one per unit) and match its id to exactly one subtopic rule in
+`question-topics.js`. Tests verify that every subtopic has MC and FRQ templates
+at every difficulty.
 
 ```
 node scripts/preview-templates.js K-catch-up 5    # see 5 samples while you write it
@@ -47,15 +48,26 @@ npm test                                          # prove every template is vali
 ```
 Players are marked right when they are within `tol` of the answer, so extra decimals are fine.
 
+## Optional question diagrams
+
+Use `diagram: p => ({ ... })` for a small, data-only illustration that changes
+with the question's parameters. The client renders these supported types as
+accessible SVG: `velocity-time` (`initialVelocity`, `finalVelocity`, `duration`),
+`horizontal-projectile` (`launchSpeed`, `knownHeight`, `knownRange`), and
+`vector-addition` (`x`, `y`, `xLabel`, `yLabel`, `resultLabel`). Each diagram
+also needs a concise `description`. Use `null` for an unknown projectile height
+or range. Do not return raw SVG or HTML, and make sure labels do not reveal the
+requested answer.
+
 ## Fields
 
 | field | meaning |
 |---|---|
 | `type` | `"mc"` or `"frq"` |
 | `id` | unique name, e.g. `"E-spring-launch"` (shown in test errors and by the preview tool) |
-| `unit` | `K F E P R O C W S` (Kinematics, Forces, Energy, Momentum, Rotation, Oscillations, Circuits, Waves/fluids, Electrostatics) |
-| `diff` | `"e"` easy, `"h"` hard. Every quiz selects two Easy and three Hard questions |
-| `question-topics.js` | Assign each template id to one subtopic for its subject |
+| `unit` | `K F E P R L O W` (Kinematics, Forces, Energy, Momentum, Rotation, Rotational energy & angular momentum, Oscillations, Fluids) |
+| `diff` | `"e"` easy, `"m"` medium, `"h"` hard |
+| `question-topics.js` | Match each template id to exactly one AP Physics 1 subtopic |
 | `gen(r)` | returns the random numbers as an object. `r.int(min, max, step)`, `r.pick(list)`, `r.dec(min, max, places)`, `r.chance()`, `r.shuffle(list)` |
 | `ok(p)` | optional. Return false to throw the draw away and re-roll |
 | `example` | optional. A known-good set of numbers; the tests check it builds |
@@ -66,6 +78,7 @@ Players are marked right when they are within `tol` of the answer, so extra deci
 | `suffix` / `fmt` | MC numeric form: unit shown after each number, and how the number prints (default `n`) |
 | `label` / `tol` | FRQ: unit next to the box, and relative tolerance (default 0.02) |
 | `replaces` | optional index of an old hand-written variant to override (same unit and diff) |
+| `diagram` | optional static object or `p => object` describing a supported SVG diagram |
 
 Formatters (import from `../template-engine`): `n` (drops trailing zeros), `n2`, `f1`/`f2`/`f3`
 (fixed decimals), `int`, `commas`, `sci` (1.5 × 10³), `pi` (4π), `ORD` (third, fourth), `aan` ("a" / "an").

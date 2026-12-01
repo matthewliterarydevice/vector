@@ -366,6 +366,14 @@ function buildItemPreview(item) {
   return stage;
 }
 
+/** Create a formatted numeric span so every Ruby count uses the shared monospace style. */
+function createRubyNum(value) {
+  const span = document.createElement("span");
+  span.className = "ruby-num";
+  span.textContent = Number(value).toLocaleString("en-US");
+  return span;
+}
+
 function buildItemCard(item, { balance, owned, equipped, equippedBadges }) {
   const isBadge = item.category === "badge";
   const isAchievement = item.unlockType === "achievement";
@@ -402,9 +410,7 @@ function buildItemCard(item, { balance, owned, equipped, equippedBadges }) {
     const gem = document.createElement("span");
     gem.className = "ruby-gem";
     gem.setAttribute("aria-hidden", "true");
-    const priceText = document.createElement("span");
-    priceText.textContent = item.price.toLocaleString("en-US");
-    badge.append(gem, priceText);
+    badge.append(gem, createRubyNum(item.price));
   }
   topRow.append(catTag, badge);
 
@@ -424,14 +430,14 @@ function buildItemCard(item, { balance, owned, equipped, equippedBadges }) {
       ? `Unlocked · ${item.requirement}`
       : `Requirement: ${item.requirement}`;
   } else if (isOwned) {
-    meta.textContent = `Unlocked · ${item.price.toLocaleString("en-US")} Rubies`;
+    meta.append("Unlocked · ", createRubyNum(item.price), " Rubies");
   } else if (!account) {
     meta.textContent = "Loading profile…";
   } else if (affordable) {
     meta.textContent = "Ready to unlock";
   } else {
     const shortfall = item.price - balance;
-    meta.textContent = `Need ${shortfall.toLocaleString("en-US")} more ${shortfall === 1 ? "Ruby" : "Rubies"}`;
+    meta.append("Need ", createRubyNum(shortfall), ` more ${shortfall === 1 ? "Ruby" : "Rubies"}`);
   }
 
   const button = document.createElement("button");
@@ -476,7 +482,11 @@ function buildItemCard(item, { balance, owned, equipped, equippedBadges }) {
       setShopMessage(`Unlock ${item.name} by completing: ${item.requirement}.`, "error");
     };
   } else {
-    button.textContent = shopBusy ? "Please wait…" : `Buy · ${item.price.toLocaleString("en-US")} Rubies`;
+    if (shopBusy) {
+      button.textContent = "Please wait…";
+    } else {
+      button.append("Buy · ", createRubyNum(item.price), " Rubies");
+    }
     button.disabled = shopBusy;
     if (!affordable) button.classList.add("is-unaffordable");
     button.onclick = () => {

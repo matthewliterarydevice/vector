@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Settings | study1v1</title>
+<link rel="icon" type="image/svg+xml" href="/logo-mark.svg">
+<link rel="icon" type="image/png" sizes="512x512" href="/logo-mark.png">
+<link rel="apple-touch-icon" href="/logo-mark.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <a class="brand brand-link" href="/" aria-label="study1v1 home"><img class="brand-mark" src="/logo-mark.svg" width="34" height="34" alt=""><span class="brand-wordmark">study<span class="brand-duel">1v1</span></span></a>
+    <span class="tag">Settings</span>
+    <a class="top-nav-link" href="/">Play</a>
+  </div>
+</header>
+<main class="settings-main">
+  <a class="back-link" href="/">&#8592; Back to game</a>
+  <section class="card settings-card" aria-labelledby="settingsTitle">
+    <div class="history-heading">
+      <h1 id="settingsTitle">Settings</h1>
+      <span>Saved in this browser</span>
+    </div>
+    <section class="settings-section" aria-labelledby="audioSettingsTitle">
+      <div class="settings-audio-heading">
+        <h2 id="audioSettingsTitle">Audio</h2>
+        <button class="sound-toggle" id="settingsSoundToggle" type="button" aria-label="Mute sound" title="Mute sound" aria-pressed="true">
+          <svg class="sound-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path class="speaker-body" d="M3 9v6h4l5 4V5L7 9H3z"></path>
+            <path class="sound-waves" d="M16 9a5 5 0 0 1 0 6M19 5a10 10 0 0 1 0 14"></path>
+            <path class="sound-muted" d="m16 9 5 6m0-6-5 6"></path>
+          </svg>
+        </button>
+      </div>
+      <p>Adjust game and timer volume. These preferences stay on this device.</p>
+      <div class="audio-settings-controls">
+        <div class="audio-volume-control">
+          <div class="audio-volume-heading"><label for="effectsVolume">Other sound effects</label><output id="effectsVolumeValue" for="effectsVolume">80%</output></div>
+          <input id="effectsVolume" class="audio-volume-slider" type="range" min="0" max="100" step="5" value="80">
+        </div>
+        <div class="audio-volume-control">
+          <div class="audio-volume-heading"><label for="tickVolume">Timer ticks</label><output id="tickVolumeValue" for="tickVolume">55%</output></div>
+          <input id="tickVolume" class="audio-volume-slider" type="range" min="0" max="100" step="5" value="55">
+        </div>
+        <div class="audio-preview-row">
+          <button id="previewTick" class="btn ghost" type="button">Preview tick</button>
+          <button id="previewAnswerSound" class="btn ghost" type="button">Preview answer sound</button>
+        </div>
+      </div>
+      <p id="audioPreviewMessage" class="audio-preview-message" role="status" aria-live="polite"></p>
+    </section>
+  </section>
+</main>
+<footer class="foot">
+  <div class="footer-meta"><a class="footer-link" href="/">Play</a><a class="footer-link" href="/shop">The Shop</a><a class="footer-link" href="/leaderboard">Ranked leaderboard</a></div>
+  <details><summary>About study1v1</summary><p>AP Physics 1 head-to-head practice. Not affiliated with or endorsed by College Board.</p></details>
+</footer>
+<script src="/settings.bundle.js"></script>
+</body>
+</html>
