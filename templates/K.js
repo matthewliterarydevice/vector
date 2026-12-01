@@ -135,12 +135,56 @@ module.exports = [
       Math.hypot(p.ax + p.bx, p.ay + p.by),
     ], suffix: "m/s" },
 
+  { type: "mc", id: "K-relative-velocity-2d-east-component", unit: "K", diff: "e",
+    gen: r => r.pick([{ ax: 8, ay: 2, bx: 3, by: 6 }, { ax: 6, ay: 4, bx: 2, by: 5 }, { ax: 9, ay: 3, bx: 4, by: 7 }]),
+    example: { ax: 8, ay: 2, bx: 3, by: 6 },
+    text: p => `Drone A moves ${p.ax} m/s east and ${p.ay} m/s north. Drone B moves ${p.bx} m/s west and ${p.by} m/s north. Taking east as positive, what is the east component of A's velocity relative to B?`,
+    answer: p => p.ax + p.bx,
+    wrong: p => [p.ax - p.bx, p.ay - p.by, p.bx], suffix: "m/s" },
+
+  { type: "mc", id: "K-relative-velocity-2d-speed", unit: "K", diff: "m",
+    gen: r => r.pick([
+      { ax: 8, ay: 6, bx: 4, by: 3 },
+      { ax: 9, ay: 7, bx: 5, by: 4 },
+      { ax: 10, ay: 9, bx: 6, by: 6 },
+    ]),
+    example: { ax: 8, ay: 6, bx: 4, by: 3 },
+    text: p => `Two drones move east and north. Drone A's velocity components are ${p.ax} m/s east and ${p.ay} m/s north; drone B's are ${p.bx} m/s east and ${p.by} m/s north. What is the magnitude of A's velocity relative to B?`,
+    answer: p => Math.hypot(p.ax - p.bx, p.ay - p.by),
+    wrong: p => [
+      Math.abs(p.ax - p.bx) + Math.abs(p.ay - p.by),
+      p.ax,
+      p.ay,
+    ], suffix: "m/s" },
+
   { type: "mc", id: "K-relative-acceleration-1d", unit: "K", diff: "m",
     gen: r => r.pick([{ a: 4, b: 1 }, { a: 5, b: 1 }, { a: 5, b: 2 }, { a: 6, b: 1 }, { a: 6, b: 2 }]),
     example: { a: 4, b: 1 },
     text: p => `Two cars move east on a straight road. Car A accelerates at ${p.a} m/s² and car B at ${p.b} m/s². What is car A's acceleration relative to car B?`,
     answer: p => p.a - p.b,
     wrong: p => [p.b - p.a, p.a, p.b], suffix: "m/s²" },
+
+  { type: "mc", id: "K-relative-acceleration-2d-east-component", unit: "K", diff: "m",
+    gen: r => r.pick([{ ax: 5, ay: 4, bx: 2, by: 1 }, { ax: 7, ay: 3, bx: 1, by: 2 }, { ax: 4, ay: 6, bx: 3, by: 5 }]),
+    example: { ax: 5, ay: 4, bx: 2, by: 1 },
+    text: p => `Object A accelerates ${p.ax} m/s² east and ${p.ay} m/s² north. Object B accelerates ${p.bx} m/s² west and ${p.by} m/s² north. Taking east as positive, what is the east component of A's acceleration relative to B?`,
+    answer: p => p.ax + p.bx,
+    wrong: p => [p.ax - p.bx, p.ay - p.by, p.bx], suffix: "m/s²" },
+
+  { type: "mc", id: "K-relative-separation-trend-2d", unit: "K", diff: "h",
+    gen: r => r.pick([
+      { rx: 10, ry: 4, vx: 3, vy: 1, xDir: "west", yDir: "south" },
+      { rx: 6, ry: 8, vx: 1, vy: 2, xDir: "east", yDir: "south" },
+      { rx: 4, ry: 7, vx: 3, vy: 2, xDir: "east", yDir: "north" },
+    ]),
+    example: { rx: 10, ry: 4, vx: 3, vy: 1, xDir: "west", yDir: "south" },
+    text: p => `A is ${p.rx} m east and ${p.ry} m north of B. A's velocity relative to B is ${p.vx} m/s ${p.xDir} and ${p.vy} m/s ${p.yDir}. At this instant, are they getting closer or farther apart?`,
+    correct: p => {
+      const vx = p.xDir === "east" ? p.vx : -p.vx;
+      const vy = p.yDir === "north" ? p.vy : -p.vy;
+      return p.rx * vx + p.ry * vy < 0 ? "getting closer" : "getting farther apart";
+    },
+    wrong: ["getting closer", "getting farther apart", "maintaining the same separation at this instant", "not enough information to tell"] },
 
   { type: "mc", id: "K-reversal-distance", unit: "K", diff: "h",
     gen: r => {
@@ -520,6 +564,49 @@ module.exports = [
     example: { ax: 5, ay: 4, bx: 2, by: 0 },
     text: p => `Two drones are moving horizontally. At an instant, drone A accelerates ${p.ax} m/s² east and ${p.ay} m/s² north, while drone B accelerates ${p.bx} m/s² east and ${p.by} m/s² north. What is the magnitude of A's acceleration relative to B?`,
     answer: p => Math.hypot(p.ax - p.bx, p.ay - p.by) },
+
+  { type: "frq", id: "K-relative-separation-after-time-2d", unit: "K", diff: "e", label: "m",
+    gen: r => r.pick([
+      { rx: 12, ry: 5, vx: 2, vy: 1, xDir: "west", yDir: "south", sx: -1, sy: -1, t: 2 },
+      { rx: 8, ry: 6, vx: 1, vy: 1, xDir: "west", yDir: "south", sx: -1, sy: -1, t: 2 },
+      { rx: 4, ry: 3, vx: 1, vy: 2, xDir: "east", yDir: "north", sx: 1, sy: 1, t: 2 },
+    ]),
+    example: { rx: 12, ry: 5, vx: 2, vy: 1, xDir: "west", yDir: "south", sx: -1, sy: -1, t: 2 },
+    text: p => `At t = 0, A is ${p.rx} m east and ${p.ry} m north of B. A's velocity relative to B is ${p.vx} m/s ${p.xDir} and ${p.vy} m/s ${p.yDir}. Assuming constant velocities, what is their separation after ${p.t} s?`,
+    answer: p => Math.hypot(p.rx + p.sx * p.vx * p.t, p.ry + p.sy * p.vy * p.t) },
+
+  { type: "frq", id: "K-relative-velocity-direction-2d", unit: "K", diff: "m", label: "°",
+    gen: r => r.pick([
+      { ax: 10, ay: 3, bx: 2, by: 9 },
+      { ax: 9, ay: 2, bx: 3, by: 10 },
+      { ax: 12, ay: 4, bx: 4, by: 7 },
+    ]),
+    example: { ax: 10, ay: 3, bx: 2, by: 9 },
+    text: p => `Drone A moves ${p.ax} m/s east and ${p.ay} m/s north. Drone B moves ${p.bx} m/s east and ${p.by} m/s north. At what angle south of east is A's velocity relative to B?`,
+    answer: p => Math.atan2(p.by - p.ay, p.ax - p.bx) * 180 / Math.PI },
+
+  { type: "frq", id: "K-relative-closest-approach-time-2d", unit: "K", diff: "h", label: "s",
+    gen: r => r.pick([
+      { west: 10, south: 5, east: 3, north: 4 },
+      { west: 15, south: 5, east: 4, north: 2 },
+      { west: 18, south: 6, east: 3, north: 2 },
+    ]),
+    example: { west: 10, south: 5, east: 3, north: 4 },
+    text: p => `A is currently ${p.west} m west and ${p.south} m south of B. A's velocity relative to B is ${p.east} m/s east and ${p.north} m/s north. Assuming constant velocities, how long from now until their separation is smallest?`,
+    answer: p => (p.west * p.east + p.south * p.north) / (p.east * p.east + p.north * p.north) },
+
+  { type: "frq", id: "K-relative-speed-after-acceleration-2d", unit: "K", diff: "h", label: "m/s",
+    gen: r => r.pick([
+      { vae: 10, van: 2, vbe: 4, vbn: 5, aaw: 1, aan: 3, abe: 1, abs: 1, t: 2 },
+      { vae: 12, van: 1, vbe: 3, vbn: 5, aaw: 1, aan: 2, abe: 1, abs: 1, t: 1 },
+      { vae: 8, van: 6, vbe: 2, vbn: 3, aaw: 2, aan: 1, abe: 1, abs: 2, t: 2 },
+    ]),
+    example: { vae: 10, van: 2, vbe: 4, vbn: 5, aaw: 1, aan: 3, abe: 1, abs: 1, t: 2 },
+    text: p => `At t = 0, A moves ${p.vae} m/s east and ${p.van} m/s north; B moves ${p.vbe} m/s east and ${p.vbn} m/s north. A accelerates ${p.aaw} m/s² west and ${p.aan} m/s² north, while B accelerates ${p.abe} m/s² east and ${p.abs} m/s² south. What is the magnitude of A's velocity relative to B after ${p.t} s?`,
+    answer: p => Math.hypot(
+      p.vae - p.vbe - (p.aaw + p.abe) * p.t,
+      p.van - p.vbn + (p.aan + p.abs) * p.t,
+    ) },
 
   { type: "frq", id: "K-max-height-angle", unit: "K", diff: "h", label: "m",
     gen: r => ({ v0: r.pick([10, 15, 20, 25, 30]), ...r.pick(TRI) }),

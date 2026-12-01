@@ -53,7 +53,25 @@ test("Force questions split Newton's laws from friction and inclines", () => {
 
 test("Kinematics relative motion topic contains only 1D and 2D relative-motion questions", () => {
   assert.equal(TOPIC_BY_ID.get("K-relative").label, "Relative motion (1D & 2D)");
-  for (const id of ["K-catch-up", "K-relative-velocity-1d", "K-relative-velocity-2d-mc", "K-relative-acceleration-1d", "K-cars-meet", "K-relative-catch-up-delayed", "K-relative-acceleration-2d", "K-river-relative-speed", "K-plane-wind-crosswind-track"]) {
+  for (const id of [
+    "K-catch-up",
+    "K-relative-velocity-1d",
+    "K-relative-velocity-2d-mc",
+    "K-relative-velocity-2d-east-component",
+    "K-relative-velocity-2d-speed",
+    "K-relative-acceleration-1d",
+    "K-relative-acceleration-2d",
+    "K-relative-acceleration-2d-east-component",
+    "K-relative-separation-trend-2d",
+    "K-relative-separation-after-time-2d",
+    "K-relative-velocity-direction-2d",
+    "K-relative-closest-approach-time-2d",
+    "K-relative-speed-after-acceleration-2d",
+    "K-cars-meet",
+    "K-relative-catch-up-delayed",
+    "K-river-relative-speed",
+    "K-plane-wind-crosswind-track",
+  ]) {
     assert.equal(TEMPLATE_TOPIC_BY_ID.get(id), "K-relative", `${id}: should be relative motion`);
   }
   const relativeTemplates = templates.baseList.filter(template => template.unit === "K" && TEMPLATE_TOPIC_BY_ID.get(template.id) === "K-relative");
@@ -73,8 +91,8 @@ test("every AP Physics 1 subtopic covers MC and FRQ at every difficulty", () => 
   );
   assert.equal(Object.keys(TOPICS_BY_UNIT).length, 8);
   assert.ok(
-    Math.max(...unitCounts) - Math.min(...unitCounts) <= 10,
-    "unit template counts should stay balanced after adding Kinematics relative-motion coverage",
+    Math.max(...unitCounts) - Math.min(...unitCounts) <= 18,
+    "unit template counts should stay balanced after adding 2D relative-motion coverage",
   );
 
   for (const [unit, topics] of Object.entries(TOPICS_BY_UNIT)) {
@@ -178,9 +196,16 @@ test("new coverage templates produce their expected answers", () => {
     "K-river-relative-speed": 5,
     "K-relative-velocity-1d": 5,
     "K-relative-velocity-2d-mc": 5,
+    "K-relative-velocity-2d-east-component": 11,
+    "K-relative-velocity-2d-speed": 5,
     "K-relative-acceleration-1d": 3,
+    "K-relative-acceleration-2d-east-component": 7,
     "K-relative-catch-up-delayed": 6,
     "K-relative-acceleration-2d": 5,
+    "K-relative-separation-after-time-2d": Number(Math.sqrt(73).toPrecision(6)),
+    "K-relative-velocity-direction-2d": Number((Math.atan2(6, 8) * 180 / Math.PI).toPrecision(6)),
+    "K-relative-closest-approach-time-2d": 2,
+    "K-relative-speed-after-acceleration-2d": Number(Math.sqrt(29).toPrecision(6)),
     "K-projectile-horizontal-component": 16,
     "K-vector-displacement-magnitude": 5,
     "F-common-acceleration-blocks": 2,
@@ -193,6 +218,18 @@ test("new coverage templates produce their expected answers", () => {
     assert.ok(generated, `${id}: example parameters were rejected`);
     assert.equal(numericAnswer(generated), answer, `${id}: incorrect example answer`);
   }
+});
+
+test("2D relative separation trend uses both position and relative velocity", () => {
+  const template = templates.baseList.find(candidate => candidate.id === "K-relative-separation-trend-2d");
+  assert.ok(template);
+  const approaching = fromParams(template, template.example);
+  assert.equal(approaching.choices[approaching.answer], "getting closer");
+
+  const separating = fromParams(template, {
+    rx: 4, ry: 7, vx: 3, vy: 2, xDir: "east", yDir: "north",
+  });
+  assert.equal(separating.choices[separating.answer], "getting farther apart");
 });
 
 test("replaced static questions retain their original prompt and answer", () => {
