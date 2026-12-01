@@ -264,11 +264,8 @@ async function connectGoogleAccount() {
       provider: "google",
       callbackURL: `${location.origin}/settings?googleLink=connected`,
       errorCallbackURL: `${location.origin}/settings?googleLink=failed`,
-      disableRedirect: true,
     });
     if (result?.error) throw new Error(result.error.message || "Could not connect Google.");
-    if (!result?.data?.url) throw new Error("Google did not return a connection URL. Please try again.");
-    location.assign(result.data.url);
   } catch (error) {
     $("googleLinkMessage").textContent = error.message || "Could not connect Google.";
   } finally {
@@ -438,7 +435,9 @@ async function initializeSettings() {
     showProfileMessage(error.message || "Could not load your player profile.");
   }
   if (linkStatus === "failed" || linkError) {
-    $("googleLinkMessage").textContent = "Google could not be connected. Sign in with your existing account and try again.";
+    $("googleLinkMessage").textContent = linkError === "state_mismatch"
+      ? "Google connection couldn't be verified. Please try again."
+      : "Google couldn't be connected. Please try again.";
   }
 }
 

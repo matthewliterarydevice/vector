@@ -2822,6 +2822,7 @@ function setAuthMode(mode) {
   $("registerTab").classList.toggle("active", mode === "register");
   $("authTabs").hidden = profileSetupRequired;
   $("authSubmit").textContent = profileSetupRequired ? "Finish profile" : mode === "login" ? "Sign in" : "Create account";
+  $("email").autocomplete = authMode === "login" ? "username" : "email";
   $("password").autocomplete = authMode === "login" ? "current-password" : "new-password";
   $("usernameLabel").hidden = authEnabled && mode === "login" && !profileSetupRequired;
   $("emailLabel").hidden = !authEnabled || profileSetupRequired;
@@ -2983,7 +2984,7 @@ async function initialize() {
       $("accountDropdown").hidden = false;
       $("accountBtn").setAttribute("aria-expanded", "true");
       $("accountActionMsg").textContent = authRedirectError === "account_not_linked"
-        ? "Link account in settings first."
+        ? "Account already exists, link in settings first"
         : "Google sign-in did not finish. Neon creates an account when no user matches; for an existing account, sign in with its current method and connect Google in Settings.";
       $("accountActionMsg").classList.remove("success");
     }
