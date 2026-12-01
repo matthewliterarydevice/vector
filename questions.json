@@ -130,7 +130,7 @@
         "Horizontal"
       ],
       "answer": 1,
-      "topic": "K-projectile",
+      "topic": "K-relative",
       "diagram": {
         "type": "horizontal-projectile",
         "launchSpeed": 10,

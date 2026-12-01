@@ -113,6 +113,35 @@ module.exports = [
       description: `Car A and Car B start at the same point; their vertically offset rows are aligned to show the shared starting position. Car A moves at constant ${p.v} m/s while Car B starts from rest and accelerates at ${f1(p.a)} m/s².`,
     }) },
 
+  { type: "mc", id: "K-relative-velocity-1d", unit: "K", diff: "e",
+    gen: r => r.pick([{ walker: 4, walkway: 1 }, { walker: 5, walkway: 1 }, { walker: 5, walkway: 2 }, { walker: 6, walkway: 1 }, { walker: 6, walkway: 2 }]),
+    example: { walker: 4, walkway: 1 },
+    text: p => `A person walks east on a moving walkway at ${p.walker} m/s relative to the walkway. The walkway moves east at ${p.walkway} m/s relative to the ground. What is the person's velocity relative to the ground?`,
+    answer: p => p.walker + p.walkway,
+    wrong: p => [p.walker - p.walkway, p.walker, p.walkway], suffix: "m/s" },
+
+  { type: "mc", id: "K-relative-velocity-2d-mc", unit: "K", diff: "m",
+    gen: r => r.pick([
+      { ax: 8, ay: 6, bx: 4, by: 3 },
+      { ax: 10, ay: 2, bx: 2, by: 1 },
+      { ax: 5, ay: 11, bx: 1, by: 3 },
+    ]),
+    example: { ax: 8, ay: 6, bx: 4, by: 3 },
+    text: p => `Two drones move horizontally. Drone A's velocity is ${p.ax} m/s east and ${p.ay} m/s north, while drone B's is ${p.bx} m/s east and ${p.by} m/s north. What is the magnitude of A's velocity relative to B?`,
+    answer: p => Math.hypot(p.ax - p.bx, p.ay - p.by),
+    wrong: p => [
+      Math.abs(p.ax - p.bx) + Math.abs(p.ay - p.by),
+      Math.hypot(p.ax, p.ay),
+      Math.hypot(p.ax + p.bx, p.ay + p.by),
+    ], suffix: "m/s" },
+
+  { type: "mc", id: "K-relative-acceleration-1d", unit: "K", diff: "m",
+    gen: r => r.pick([{ a: 4, b: 1 }, { a: 5, b: 1 }, { a: 5, b: 2 }, { a: 6, b: 1 }, { a: 6, b: 2 }]),
+    example: { a: 4, b: 1 },
+    text: p => `Two cars move east on a straight road. Car A accelerates at ${p.a} m/s² and car B at ${p.b} m/s². What is car A's acceleration relative to car B?`,
+    answer: p => p.a - p.b,
+    wrong: p => [p.b - p.a, p.a, p.b], suffix: "m/s²" },
+
   { type: "mc", id: "K-reversal-distance", unit: "K", diff: "h",
     gen: r => {
       const a = r.pick([1, 2, 2.5, 4]), v1 = r.pick([4, 5, 6, 8, 10, 12]), tau = r.pick([1, 2]);
@@ -475,6 +504,22 @@ module.exports = [
       noteLabel: "t_meet = ?",
       description: `Two cars initially ${(p.v1 + p.v2) * p.t} m apart approaching each other at ${p.v1} m/s and ${p.v2} m/s.`,
     }) },
+
+  { type: "frq", id: "K-relative-catch-up-delayed", unit: "K", diff: "e", label: "s",
+    gen: r => r.pick([{ runner: 3, cyclist: 5, delay: 4 }, { runner: 4, cyclist: 7, delay: 6 }, { runner: 5, cyclist: 8, delay: 6 }]),
+    example: { runner: 3, cyclist: 5, delay: 4 },
+    text: p => `A runner passes a marker moving east at ${p.runner} m/s. ${p.delay} s later, a cyclist passes the same marker moving east at ${p.cyclist} m/s. How long after the cyclist passes the marker will it catch the runner?`,
+    answer: p => p.runner * p.delay / (p.cyclist - p.runner) },
+
+  { type: "frq", id: "K-relative-acceleration-2d", unit: "K", diff: "m", label: "m/s²",
+    gen: r => r.pick([
+      { ax: 5, ay: 4, bx: 2, by: 0 },
+      { ax: 8, ay: 7, bx: 4, by: 4 },
+      { ax: 7, ay: 8, bx: 4, by: 4 },
+    ]),
+    example: { ax: 5, ay: 4, bx: 2, by: 0 },
+    text: p => `Two drones are moving horizontally. At an instant, drone A accelerates ${p.ax} m/s² east and ${p.ay} m/s² north, while drone B accelerates ${p.bx} m/s² east and ${p.by} m/s² north. What is the magnitude of A's acceleration relative to B?`,
+    answer: p => Math.hypot(p.ax - p.bx, p.ay - p.by) },
 
   { type: "frq", id: "K-max-height-angle", unit: "K", diff: "h", label: "m",
     gen: r => ({ v0: r.pick([10, 15, 20, 25, 30]), ...r.pick(TRI) }),

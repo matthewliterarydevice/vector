@@ -16,10 +16,15 @@ export const SUBUNIT_FORMULAS = {
     constants: "g ≈ 10 m/s² · a_x = 0",
     formulas: ["v₀x = v₀ cos θ · v₀y = v₀ sin θ", "x = v₀x t", "v_y = v₀y − gt", "Δy = v₀y t − ½gt²", "v_y² = v₀y² − 2gΔy", "Δy = ½(v₀y + v_y)t"],
   },
+  "K-turning": {
+    label: "Turning & Vector Components",
+    constants: "Resolve vectors into perpendicular components",
+    formulas: ["A = √(A_x² + A_y²)", "tan θ = A_y / A_x", "v_avg = Δr / Δt", "a_avg = Δv / Δt", "a_c = v² / r"],
+  },
   "K-relative": {
-    label: "Relative Motion & Vectors",
-    constants: "Resolve into x and y components",
-    formulas: ["v_AC = v_AB + v_BC", "v = √(v_x² + v_y²)", "tan θ = v_y / v_x", "v_avg = Δr / Δt", "a_avg = Δv / Δt"],
+    label: "Relative motion (1D & 2D)",
+    constants: "Use signed relative velocities and accelerations in 1D; subtract components in 2D",
+    formulas: ["v_A/B = v_A − v_B", "a_A/B = a_A − a_B", "v_A/C = v_A/B + v_B/C", "v_rel = √(v_rel,x² + v_rel,y²)", "a_rel = √(a_rel,x² + a_rel,y²)", "v_rel,x = v_A,x − v_B,x; v_rel,y = v_A,y − v_B,y", "a_rel,x = a_A,x − a_B,x; a_rel,y = a_A,y − a_B,y"],
   },
   "F-forces": {
     label: "Newton's laws",

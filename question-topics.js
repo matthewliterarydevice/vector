@@ -5,7 +5,7 @@ const TOPICS_BY_UNIT = {
     { id: "K-motion", label: "1D motion & graphs" },
     { id: "K-freefall", label: "Free fall & vertical motion" },
     { id: "K-projectile", label: "Projectile motion" },
-    { id: "K-relative", label: "Relative motion & vectors" },
+    { id: "K-relative", label: "Relative motion (1D & 2D)" },
     { id: "K-turning", label: "Turning & vector components" },
   ],
   F: [
@@ -51,8 +51,8 @@ const TEMPLATE_TOPIC_RULES = [
   { unit: "K", topic: "K-motion", pattern: /^(?:vt-area|xt-slope|brake-accel|reversal-distance|cyclist|train-slow|constant-speed-time|accel-from-speeds|accel-from-distance|accelerate-then-brake|solve-acceleration-from-displacement|car-from-rest-distance|velocity-graph-displacement|car-accelerating-distance)$/ },
   { unit: "K", topic: "K-freefall", pattern: /^(?:free-fall-dist|up-time|throw-up-height|drop-time|impact-speed|thrown-down-speed|speed-at-height|freefall-height-descending-time|last-second-fall-height)$/ },
   { unit: "K", topic: "K-projectile", pattern: /^(?:table-height|top-speed|plane-package|kick-range|max-height-angle|horizontal-projectile-range|horizontal-projectile-frq-range|projectile-horizontal-component)$/ },
-  { unit: "K", topic: "K-turning", pattern: /^(?:average-.*)$/ },
-  { unit: "K", topic: "K-relative", pattern: /^(?:vector|catch-up|river-relative-speed|vector-displacement-magnitude|cars-meet|river-.*|plane-wind-.*)$/ },
+  { unit: "K", topic: "K-turning", pattern: /^(?:average-.*|vector|vector-displacement-magnitude)$/ },
+  { unit: "K", topic: "K-relative", pattern: /^(?:catch-up|cars-meet|relative-.*|river-.*|plane-wind-.*)$/ },
 
   { unit: "F", topic: "F-systems", pattern: /^(?:common-acceleration-blocks|atwood-.*|connected-blocks-.*|contact-force|table-pulley.*|three-blocks|incline-pulley|two-blocks-with-friction|vertical-lift-two-blocks)$/ },
   { unit: "F", topic: "F-gravity", pattern: /^(?:planet-.*|grav-force-scaling|conical-pendulum-speed|orbit-speed-radius|curve-friction-force|hill-crest-normal|centripetal-force-factor|car-dip-normal-force|rotor-min-omega)$/ },

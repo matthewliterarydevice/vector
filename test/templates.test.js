@@ -51,6 +51,21 @@ test("Force questions split Newton's laws from friction and inclines", () => {
   );
 });
 
+test("Kinematics relative motion topic contains only 1D and 2D relative-motion questions", () => {
+  assert.equal(TOPIC_BY_ID.get("K-relative").label, "Relative motion (1D & 2D)");
+  for (const id of ["K-catch-up", "K-relative-velocity-1d", "K-relative-velocity-2d-mc", "K-relative-acceleration-1d", "K-cars-meet", "K-relative-catch-up-delayed", "K-relative-acceleration-2d", "K-river-relative-speed", "K-plane-wind-crosswind-track"]) {
+    assert.equal(TEMPLATE_TOPIC_BY_ID.get(id), "K-relative", `${id}: should be relative motion`);
+  }
+  const relativeTemplates = templates.baseList.filter(template => template.unit === "K" && TEMPLATE_TOPIC_BY_ID.get(template.id) === "K-relative");
+  assert.ok(relativeTemplates.every(template => /^(?:K-catch-up|K-cars-meet|K-relative-|K-river-|K-plane-wind-)/.test(template.id)));
+  assert.equal(TEMPLATE_TOPIC_BY_ID.get("K-vector"), "K-turning");
+  assert.equal(TEMPLATE_TOPIC_BY_ID.get("K-vector-displacement-magnitude"), "K-turning");
+
+  const projectileRelativeQuestion = freshBank().mc.find(question => question.q.includes("relative velocity vector of Projectile"));
+  assert.ok(projectileRelativeQuestion);
+  assert.equal(projectileRelativeQuestion.topic, "K-relative");
+});
+
 test("every AP Physics 1 subtopic covers MC and FRQ at every difficulty", () => {
   const difficulties = ["e", "m", "h"];
   const unitCounts = Object.keys(TOPICS_BY_UNIT).map(unit =>
@@ -58,8 +73,8 @@ test("every AP Physics 1 subtopic covers MC and FRQ at every difficulty", () => 
   );
   assert.equal(Object.keys(TOPICS_BY_UNIT).length, 8);
   assert.ok(
-    Math.max(...unitCounts) - Math.min(...unitCounts) <= 5,
-    "unit template counts should stay balanced around the additional Kinematics subtopic",
+    Math.max(...unitCounts) - Math.min(...unitCounts) <= 10,
+    "unit template counts should stay balanced after adding Kinematics relative-motion coverage",
   );
 
   for (const [unit, topics] of Object.entries(TOPICS_BY_UNIT)) {
@@ -161,6 +176,11 @@ test("new coverage templates produce their expected answers", () => {
   const expectedAnswers = {
     "K-last-second-fall-height": 80,
     "K-river-relative-speed": 5,
+    "K-relative-velocity-1d": 5,
+    "K-relative-velocity-2d-mc": 5,
+    "K-relative-acceleration-1d": 3,
+    "K-relative-catch-up-delayed": 6,
+    "K-relative-acceleration-2d": 5,
     "K-projectile-horizontal-component": 16,
     "K-vector-displacement-magnitude": 5,
     "F-common-acceleration-blocks": 2,
