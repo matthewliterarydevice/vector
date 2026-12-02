@@ -180,6 +180,16 @@ export function describeQuestionProcess(question) {
       ],
     };
   }
+  if (/elevator/.test(lower) && /thrown straight up/.test(lower) && /maximum height/.test(lower)) {
+    return {
+      formula: "v₀,ground = v₀,elevator + v_elevator,ground,   h_max = h₀ + v₀,ground² / (2g)",
+      steps: [
+        "Take upward as positive. Add the stone's velocity relative to the elevator to the elevator's velocity relative to the ground.",
+        "At the top, the stone's vertical velocity is zero. Use 0 = v₀,ground² − 2gΔh to find how far it rises above the elevator.",
+        `Add that rise to the elevator's starting height: h_max = h₀ + Δh = ${answer}.`,
+      ],
+    };
+  }
   const movingMedium = /river|boat|current|stream|upstream|downstream|crosswind|airspeed|airplane|wind/.test(lower);
   if (topic === "K-relative" && !movingMedium) {
     if (/smallest|closest approach/.test(lower) && /separation/.test(lower)) {

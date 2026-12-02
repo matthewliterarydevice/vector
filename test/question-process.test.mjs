@@ -67,6 +67,20 @@ test("relative-motion questions show the matching calculation process", () => {
   assert.equal(relativeAcceleration.formula, "v_rel(t) = v_rel(0) + a_rel t,   a_rel = a_A − a_B");
 });
 
+test("vertical launch from a moving elevator explains both velocity addition and rise", () => {
+  const process = describeQuestionProcess({
+    prompt: "An elevator is moving upward at 3 m/s when it is 4 m above the ground. A stone is thrown straight up from the elevator at 15 m/s relative to it. Ignoring air resistance (g = 10 m/s²), what maximum height above the ground does the stone reach?",
+    t: "f",
+    topic: "K-freefall",
+    correctAnswer: 20.2,
+    unit: "m",
+  });
+
+  assert.match(process.formula, /v₀,ground = v₀,elevator \+ v_elevator,ground/);
+  assert.match(process.steps[0], /Add the stone's velocity relative to the elevator/);
+  assert.match(process.steps[2], /20.2 m/);
+});
+
 test("Force subtopic formula sheets separate Newton's laws from friction and inclines", () => {
   const newtonFormulas = getFormulasForQuestion("F-forces");
   const frictionFormulas = getFormulasForQuestion("F-friction-inclines");

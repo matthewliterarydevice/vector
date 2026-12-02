@@ -42,9 +42,9 @@ npm test                                          # prove every template is vali
 
 ```js
 { type: "frq", id: "K-throw-up-height", unit: "K", diff: "h", label: "m",
-  gen: r => ({ v: r.pick([15, 20, 25, 30]) }),
-  text: p => `A stone is thrown straight up at ${p.v} m/s (g = 10 m/s²). What maximum height does it reach?`,
-  answer: p => p.v * p.v / 20 }          // tol: 0.02 (2%) unless you set  tol: 0.05
+  gen: r => ({ height: r.pick([2, 4, 6, 8, 10]), elevatorSpeed: r.pick([1, 2, 3, 4, 5]), v: r.pick([10, 12, 15, 18, 20]) }),
+  text: p => `An elevator rises at ${p.elevatorSpeed} m/s from ${p.height} m above the ground. A stone is thrown upward at ${p.v} m/s relative to it. What maximum height above ground does the stone reach?`,
+  answer: p => p.height + (p.v + p.elevatorSpeed) ** 2 / 20 } // tol: 0.02 unless you set tol
 ```
 Players are marked right when they are within `tol` of the answer, so extra decimals are fine.
 

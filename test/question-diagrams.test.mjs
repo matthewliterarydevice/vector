@@ -218,6 +218,19 @@ test("catch-up diagram aligns both cars at their shared starting point", () => {
   );
 });
 
+test("moving-walkway diagram shows the two relative velocities without drawing the sum", () => {
+  const doc = createStubDocument();
+  const template = templates.baseList.find(candidate => candidate.id === "K-relative-velocity-1d");
+  const generated = fromParams(template, template.example);
+  const svg = createQuestionDiagramSvg(generated.diagram, STANDARD_PHYSICS_NOTATION, doc);
+  const visibleText = svg.querySelectorAll("text").map(node => node.textContent).join(" ");
+
+  assert.match(visibleText, /PERSON \/ WALKWAY/);
+  assert.match(visibleText, /WALKWAY \/ GROUND/);
+  assert.match(visibleText, /PERSON \/ GROUND = \?/);
+  assert.doesNotMatch(visibleText, /5 m\/s/);
+});
+
 test("diagrams do not display calculated values that the question does not state", () => {
   const doc = createStubDocument();
   const cases = [

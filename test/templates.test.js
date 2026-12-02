@@ -489,6 +489,42 @@ test("equation-rearrangement questions cover the included physics units", () => 
   }
 });
 
+test("2D relative-velocity direction generates varied component ratios", () => {
+  const template = templates.baseList.find(candidate =>
+    candidate.id === "K-relative-velocity-direction-2d");
+  assert.ok(template);
+
+  const rng = createRng(seededRandom(24680));
+  const answers = new Set();
+  for (let i = 0; i < 60; i++) {
+    const generated = instantiate(template, rng);
+    const [, ax, ay, bx, by] = generated.q.match(
+      /Drone A moves (\d+) m\/s east and (\d+) m\/s north\. Drone B moves (\d+) m\/s east and (\d+) m\/s north/,
+    ) || [];
+    assert.ok(ax && ay && bx && by, `Unexpected generated prompt: ${generated.q}`);
+    assert.ok(Number(ax) > Number(bx), "Relative velocity should point east");
+    assert.ok(Number(by) > Number(ay), "Relative velocity should point south");
+    answers.add(generated.answer);
+  }
+  assert.ok(answers.size > 15, `Expected varied angles, got ${answers.size}`);
+});
+
+test("hard vertical launch from a moving elevator combines frame velocities and height", () => {
+  const easyTemplate = templates.baseList.find(candidate => candidate.id === "K-throw-up-height-easy");
+  assert.ok(easyTemplate);
+  assert.equal(easyTemplate.diff, "e");
+  assert.equal(fromParams(easyTemplate, { v: 15 }).answer, 11.25);
+
+  const template = templates.baseList.find(candidate => candidate.id === "K-throw-up-height");
+  assert.ok(template);
+  assert.equal(template.diff, "h");
+  const generated = fromParams(template, { height: 4, elevatorSpeed: 3, v: 15 });
+
+  assert.equal(generated.answer, 20.2);
+  assert.match(generated.q, /15 m\/s relative to it/);
+  assert.equal(generated.diagram, undefined);
+});
+
 test("Kinematics acceleration-rearrangement scenario is grammatical", () => {
   const template = templates.list.find(candidate => candidate.id === "alt-K-rearrange-acceleration-from-displacement");
   assert.ok(template, "scenario template is missing");

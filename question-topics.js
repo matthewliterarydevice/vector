@@ -49,7 +49,7 @@ const TOPICS_BY_UNIT = {
 
 const TEMPLATE_TOPIC_RULES = [
   { unit: "K", topic: "K-motion", pattern: /^(?:vt-area|xt-slope|brake-accel|reversal-distance|cyclist|train-slow|constant-speed-time|accel-from-speeds|accel-from-distance|accelerate-then-brake|solve-acceleration-from-displacement|car-from-rest-distance|velocity-graph-displacement|car-accelerating-distance|at-graph-velocity-change-mc|at-graph-final-velocity-frq|vt-sign-speeding-up-mc|xt-curvature-acceleration-mc)$/ },
-  { unit: "K", topic: "K-freefall", pattern: /^(?:free-fall-dist|up-time|throw-up-height|drop-time|impact-speed|thrown-down-speed|speed-at-height|freefall-height-descending-time|last-second-fall-height)$/ },
+  { unit: "K", topic: "K-freefall", pattern: /^(?:free-fall-dist|up-time|throw-up-height(?:-easy)?|drop-time|impact-speed|thrown-down-speed|speed-at-height|freefall-height-descending-time|last-second-fall-height)$/ },
   { unit: "K", topic: "K-projectile", pattern: /^(?:table-height|top-speed|plane-package|kick-range|max-height-angle|horizontal-projectile-range|horizontal-projectile-frq-range|projectile-horizontal-component)$/ },
   { unit: "K", topic: "K-turning", pattern: /^(?:average-.*|vector(?:-[a-z0-9-]+)?)$/ },
   { unit: "K", topic: "K-relative", pattern: /^(?:catch-up|cars-meet|relative-.*|river-.*|plane-wind-.*)$/ },

@@ -120,14 +120,14 @@ module.exports = [
     answer: p => p.walker + p.walkway,
     wrong: p => [p.walker - p.walkway, p.walker, p.walkway], suffix: "m/s",
     diagram: p => ({
-      type: "linear-motion",
-      variant: "horizontal",
-      objects: [
-        { label: "Person", speedLabel: `${p.walker} m/s (vs walkway)`, dir: "right", xFrac: 0.3 },
-        { label: "Walkway", speedLabel: `${p.walkway} m/s east`, dir: "right", xFrac: 0.7 },
+      type: "vector-addition",
+      variant: "two-vectors",
+      vectors: [
+        { title: "PERSON / WALKWAY", x: p.walker, y: 0, label: `${p.walker} m/s east` },
+        { title: "WALKWAY / GROUND", x: p.walkway, y: 0, label: `${p.walkway} m/s east` },
       ],
-      noteLabel: "v_ground = ?",
-      description: `Person walking east at ${p.walker} m/s on a walkway moving east at ${p.walkway} m/s.`,
+      noteLabel: "PERSON / GROUND = ?",
+      description: `Two collinear eastward velocities: person relative to walkway at ${p.walker} m/s and walkway relative to ground at ${p.walkway} m/s. The person's ground velocity is unknown.`,
     }) },
 
   { type: "mc", id: "K-relative-velocity-2d-mc", unit: "K", diff: "m",
@@ -506,8 +506,9 @@ module.exports = [
       description: `Velocity-time graph of a train slowing uniformly from ${p.v1} m/s to ${p.v2} m/s over ${p.d} meters.`,
     }) },
 
-  { type: "frq", id: "K-throw-up-height", unit: "K", diff: "e", label: "m",
-    gen: r => ({ v: r.pick([15, 20, 25, 30]) }), example: { v: 25 },
+  { type: "frq", id: "K-throw-up-height-easy", unit: "K", diff: "e", label: "m",
+    gen: r => ({ v: r.pick([15, 20, 25, 30]) }),
+    example: { v: 25 },
     text: p => `A stone is thrown straight up at ${p.v} m/s from the ground (g = 10 m/s²). What maximum height does it reach?`,
     answer: p => p.v * p.v / 20,
     diagram: p => ({
@@ -519,6 +520,16 @@ module.exports = [
       heightLabel: "H_max = ?",
       description: `A stone thrown straight upward at ${p.v} meters per second from the ground.`,
     }) },
+
+  { type: "frq", id: "K-throw-up-height", unit: "K", diff: "h", label: "m",
+    gen: r => ({
+      height: r.pick([2, 4, 6, 8, 10]),
+      elevatorSpeed: r.pick([1, 2, 3, 4, 5]),
+      v: r.pick([10, 12, 15, 18, 20]),
+    }),
+    example: { height: 4, elevatorSpeed: 3, v: 15 },
+    text: p => `An elevator is moving upward at ${p.elevatorSpeed} m/s when it is ${p.height} m above the ground. A stone is thrown straight up from the elevator at ${p.v} m/s relative to it. Ignoring air resistance (g = 10 m/s²), what maximum height above the ground does the stone reach?`,
+    answer: p => p.height + (p.v + p.elevatorSpeed) ** 2 / 20 },
 
   { type: "frq", id: "K-plane-package", unit: "K", diff: "h", label: "m",
     gen: r => ({ vx: r.pick([30, 40, 45, 50, 60]), t: r.pick([3, 4, 5, 6]) }), example: { vx: 45, t: 5 },
@@ -783,11 +794,16 @@ module.exports = [
     }) },
 
   { type: "frq", id: "K-relative-velocity-direction-2d", unit: "K", diff: "m", label: "°",
-    gen: r => r.pick([
-      { ax: 10, ay: 3, bx: 2, by: 9 },
-      { ax: 9, ay: 2, bx: 3, by: 10 },
-      { ax: 12, ay: 4, bx: 4, by: 7 },
-    ]),
+    gen: r => {
+      const bx = r.int(1, 10);
+      const ay = r.int(1, 10);
+      return {
+        ax: bx + r.int(2, 14),
+        ay,
+        bx,
+        by: ay + r.int(2, 14),
+      };
+    },
     example: { ax: 10, ay: 3, bx: 2, by: 9 },
     text: p => `Drone A moves ${p.ax} m/s east and ${p.ay} m/s north. Drone B moves ${p.bx} m/s east and ${p.by} m/s north. At what angle south of east is A's velocity relative to B?`,
     answer: p => Math.atan2(p.by - p.ay, p.ax - p.bx) * 180 / Math.PI,
