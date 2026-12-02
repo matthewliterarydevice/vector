@@ -213,38 +213,63 @@ test("quick matches use the overlapping selected subtopics for both players", as
   assert.equal(questionTwo.topic, questionOne.topic);
 });
 
-test("ranked queues reject subtopic filters", async t => {
+test("ranked queues use the overlap of both players' selected subtopics", async t => {
   const { server } = createIsolatedServer(t);
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  let socket;
+  const sockets = [];
   t.after(async () => {
-    if (socket) await closeWebSocket(socket);
+    await Promise.all(sockets.map(closeWebSocket));
     await new Promise(resolve => server.close(resolve));
   });
   const address = server.address();
-  const guest = await invokeJson(server, "/api/me");
-  const registered = await invokeJson(server, "/api/register", {
+  const profiles = await Promise.all([invokeJson(server, "/api/me"), invokeJson(server, "/api/me")]);
+  const registrations = await Promise.all(profiles.map((profile, index) => invokeJson(server, "/api/register", {
     method: "POST",
-    cookies: guest.cookies,
-    body: { username: "TopicRanked", password: "password123" },
-  });
-  assert.equal(registered.status, 200);
-  const cookieHeader = Object.entries(registered.cookies)
-    .map(([name, value]) => `${name}=${value}`)
-    .join("; ");
-  socket = new WebSocket(`ws://127.0.0.1:${address.port}`, {
-    headers: { Cookie: cookieHeader },
-  });
-  await waitForWebSocketMessage(socket, "hello");
+    cookies: profile.cookies,
+    body: { username: `RankTopic${index}`, password: "password123" },
+  })));
+  assert.ok(registrations.every(registration => registration.status === 200));
+  const connectPlayer = async registration => {
+    const cookieHeader = Object.entries(registration.cookies)
+      .map(([name, value]) => `${name}=${value}`)
+      .join("; ");
+    const socket = new WebSocket(`ws://127.0.0.1:${address.port}`, {
+      headers: { Cookie: cookieHeader },
+    });
+    sockets.push(socket);
+    await waitForWebSocketMessage(socket, "hello");
+    return socket;
+  };
+  const [first, second] = await Promise.all(registrations.map(connectPlayer));
 
-  const rejected = waitForWebSocketMessage(socket, "error");
-  socket.send(JSON.stringify({
+  const queued = waitForWebSocketMessage(first, "queued");
+  first.send(JSON.stringify({
     type: "queue",
     units: "F",
     mode: "ranked",
-    topics: ["F-forces"],
+    topics: ["F-forces", "F-systems"],
   }));
-  assert.match((await rejected).message, /Casual matches only/);
+  assert.deepEqual((await queued).topics, ["F-forces", "F-systems"]);
+
+  const firstMatch = waitForWebSocketMessage(first, "matchup");
+  const secondMatch = waitForWebSocketMessage(second, "matchup");
+  second.send(JSON.stringify({
+    type: "queue",
+    units: "F",
+    mode: "ranked",
+    topics: ["F-systems", "F-gravity"],
+  }));
+  const [firstMatchup, secondMatchup] = await Promise.all([firstMatch, secondMatch]);
+
+  for (const matchup of [firstMatchup, secondMatchup]) {
+    assert.equal(matchup.mode, "ranked");
+    assert.deepEqual(matchup.focusTopics.map(topic => topic.id), ["F-systems"]);
+  }
+  const firstQuestion = waitForWebSocketMessage(first, "question");
+  const secondQuestion = waitForWebSocketMessage(second, "question");
+  const [questionOne, questionTwo] = await Promise.all([firstQuestion, secondQuestion]);
+  assert.equal(questionOne.topic, "F-systems");
+  assert.equal(questionTwo.topic, questionOne.topic);
 });
 
 test("private matches keep the host's selected topic scope", async t => {

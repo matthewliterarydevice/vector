@@ -29,6 +29,7 @@ import {
 import { renderQuestionDiagram } from "./question-diagrams.mjs";
 
 const $ = id => document.getElementById(id);
+const DIAGRAM_SIDE_PREFERENCE_KEY = "vector_diagram_side";
 function readPhysicsNotation() {
   try {
     return localStorage.getItem(PHYSICS_NOTATION_KEY) === "alternate" ? "alternate" : STANDARD_PHYSICS_NOTATION;
@@ -38,6 +39,15 @@ function readPhysicsNotation() {
   }
 }
 let physicsNotation = readPhysicsNotation();
+function readDiagramSidePreference() {
+  try {
+    return localStorage.getItem(DIAGRAM_SIDE_PREFERENCE_KEY) === "side";
+  } catch (error) {
+    console.warn("Could not read the saved diagram placement preference; diagrams will appear below questions.", error);
+    return false;
+  }
+}
+let diagramSidePreference = readDiagramSidePreference();
 window.addEventListener("storage", event => {
   if (event.key === null || event.key === PHYSICS_NOTATION_KEY) {
     physicsNotation = readPhysicsNotation();
@@ -689,14 +699,15 @@ function updateGameProgress(progress, scores, total) {
   const otherRole = opp();
   const ownProgress = progress[role];
   const otherProgress = progress[otherRole];
+  const practiceReviewVisible = practiceMode && !$("practiceFeedback").hidden;
   $("s1").textContent = `${scores[role]}/${total}`;
   $("s2").textContent = `${scores[otherRole]}/${total}`;
   opponentFinished = !practiceMode && otherProgress >= total;
   ownMatchFinished = ownProgress >= total;
   $("waitingReviewToggle").hidden = !ownMatchFinished || reviewQuestions.length === 0;
-  $("questionCard").hidden = ownMatchFinished;
-  $("waitingCard").hidden = !ownMatchFinished;
-  $("clock").hidden = ownMatchFinished || suddenDeathActive;
+  $("questionCard").hidden = ownMatchFinished && !practiceReviewVisible;
+  $("waitingCard").hidden = !ownMatchFinished || practiceReviewVisible;
+  $("clock").hidden = ownMatchFinished || practiceReviewVisible || suddenDeathActive;
   if (ownMatchFinished) {
     clearInterval(timer);
     clearQuestionTicks();
@@ -1259,13 +1270,6 @@ function updateOnlineTopicPicker() {
   const picker = $("onlineTopicPicker");
   const hint = $("onlineTopicHint");
   if (onlineTopicPickerUnit) updateOnlineTopicSummary();
-  const selectedMode = document.querySelector("#modes input:checked")?.value;
-  if (selectedMode === "ranked") {
-    picker.hidden = true;
-    hint.hidden = selectedUnits.length === 0;
-    hint.textContent = "Topic filters are available in Casual matches only.";
-    return;
-  }
   if (selectedUnits.length !== 1) {
     picker.hidden = true;
     hint.hidden = selectedUnits.length <= 1;
@@ -1279,8 +1283,7 @@ function updateOnlineTopicPicker() {
 
 function getOnlineTopicScope() {
   const selectedUnits = [...$("units").querySelectorAll("input:checked")];
-  if (document.querySelector("#modes input:checked")?.value !== "casual" ||
-      selectedUnits.length !== 1 ||
+  if (selectedUnits.length !== 1 ||
       selectedUnits[0].value !== onlineTopicPickerUnit) return [];
   return [...$("onlineTopics").querySelectorAll("input:checked")].map(input => input.value);
 }
@@ -1445,6 +1448,38 @@ function updateSubjectSummary() {
   updateOnlineTopicPicker();
 }
 
+function formatQuestionAnswer(question, value) {
+  if (question.t === "m") {
+    return formatPhysicsNotation(question.choices[value] ?? "Answer unavailable", physicsNotation);
+  }
+  return `${value}${question.unit ? ` ${question.unit}` : ""}`;
+}
+
+function renderPracticeFeedback(result) {
+  if (!practiceMode || !currentReviewQuestion) return;
+  const question = currentReviewQuestion;
+  const outcome = $("practiceOutcome");
+  outcome.textContent = result.correct ? "Correct!" : result.timedOut ? "Time's up" : "Not quite";
+  outcome.className = `practice-feedback-outcome ${result.correct ? "is-correct" : "is-incorrect"}`;
+  $("practiceCorrectAnswer").textContent = formatQuestionAnswer(question, question.correctAnswer);
+
+  const process = describeQuestionProcess(question);
+  $("practiceProcessFormula").textContent = formatPhysicsNotation(process.formula, physicsNotation);
+  const steps = $("practiceProcessSteps");
+  steps.replaceChildren();
+  for (const step of process.steps) {
+    const item = document.createElement("li");
+    item.textContent = formatPhysicsNotation(step, physicsNotation);
+    steps.append(item);
+  }
+
+  $("practiceFeedback").hidden = false;
+  $("practiceContinue").disabled = false;
+  $("clock").hidden = true;
+  $("note").textContent = "";
+  $("practiceContinue").focus();
+}
+
 function renderQuestionReview(panel = $("reviewPanel")) {
   panel.replaceChildren();
   reviewQuestions.forEach((question, index) => {
@@ -1485,10 +1520,6 @@ function renderQuestionReview(panel = $("reviewPanel")) {
       item.appendChild(choices);
     }
 
-    const formatAnswer = value => {
-      if (question.t === "m") return formatPhysicsNotation(question.choices[value] ?? "Answer unavailable", physicsNotation);
-      return `${value}${question.unit ? ` ${question.unit}` : ""}`;
-    };
     const splitBar = createReviewSplitBar(question, {
       opponentName: names[opp()] || "Opponent",
     });
@@ -1496,7 +1527,7 @@ function renderQuestionReview(panel = $("reviewPanel")) {
 
     const playerAnswer = document.createElement("p");
     playerAnswer.className = "review-answer";
-    playerAnswer.textContent = `Your answer: ${question.playerAnswer == null ? "No answer submitted" : formatAnswer(question.playerAnswer)}`;
+    playerAnswer.textContent = `Your answer: ${question.playerAnswer == null ? "No answer submitted" : formatQuestionAnswer(question, question.playerAnswer)}`;
     if (question.playerAnswer != null && question.correctAnswer != null) {
       const correct = question.t === "m"
         ? question.playerAnswer === question.correctAnswer
@@ -1508,7 +1539,7 @@ function renderQuestionReview(panel = $("reviewPanel")) {
 
     const correctAnswer = document.createElement("p");
     correctAnswer.className = "review-answer correct";
-    correctAnswer.textContent = `Correct answer: ${question.correctAnswer == null ? "Unavailable" : formatAnswer(question.correctAnswer)}`;
+    correctAnswer.textContent = `Correct answer: ${question.correctAnswer == null ? "Unavailable" : formatQuestionAnswer(question, question.correctAnswer)}`;
     item.appendChild(correctAnswer);
 
     if (question.correctAnswer != null) {
@@ -1735,7 +1766,7 @@ function handle(m) {
       $("formulaDrawer").hidden = true;
       $("formulaToggle").setAttribute("aria-expanded", "false");
       $("diagramToggle").hidden = true;
-      resetQuestionDiagramPlacement();
+      applyQuestionDiagramPlacement();
       closeDiagramPopup();
       resetMatchChat();
       $("chatToggle").hidden = practiceMode;
@@ -1746,6 +1777,8 @@ function handle(m) {
       $("laughButton").hidden = practiceMode;
       $("laughButton").disabled = practiceMode;
       $("note").textContent = ""; questionIndex = null; mine = null; lastAnswerMessage = "";
+      $("practiceFeedback").hidden = true;
+      $("practiceContinue").disabled = true;
       deadlineAt = null; graceEndsAt = null;
       break;
     case "progress":
@@ -1830,6 +1863,8 @@ function handle(m) {
         $("tensionFill").style.width = "100%";
       }
       $("note").textContent = "";
+      $("practiceFeedback").hidden = true;
+      $("practiceContinue").disabled = true;
       lastAnswerMessage = "";
       questionWarningPlayed = false;
       questionIndex = m.round;
@@ -1853,7 +1888,7 @@ function handle(m) {
       renderFormulaPopup(m.topic, m.unitKey);
       $("q").textContent = formatPhysicsNotation(m.text, physicsNotation);
       closeDiagramPopup();
-      resetQuestionDiagramPlacement();
+      applyQuestionDiagramPlacement();
       $("diagramToggle").hidden = !m.diagram;
       renderQuestionDiagram($("questionDiagramInline"), m.diagram, physicsNotation);
       renderQuestionDiagram($("diagramContent"), m.diagram, physicsNotation);
@@ -1902,19 +1937,21 @@ function handle(m) {
         $("tensionTrack")?.classList.add("is-grace", "is-urgent");
         $("questionCard")?.classList.add("is-grace");
       }
-      const opponentAnswer = m.answers[opp()];
-      if (m.answers[role] === "locked") {
-        if (!lastAnswerMessage) {
-          $("note").textContent = opponentAnswer === "correct"
-            ? `${names[opp()]} got it right; advancing soon.`
-            : `Waiting for ${names[opp()]}…`;
+      if (!practiceMode) {
+        const opponentAnswer = m.answers[opp()];
+        if (m.answers[role] === "locked") {
+          if (!lastAnswerMessage) {
+            $("note").textContent = opponentAnswer === "correct"
+              ? `${names[opp()]} got it right; advancing soon.`
+              : `Waiting for ${names[opp()]}…`;
+          }
+        } else if (opponentAnswer === "correct") {
+          $("note").textContent = `${names[opp()]} got it right. Your time is limited.`;
+        } else if (opponentAnswer === "locked") {
+          $("note").textContent = m.timedOut?.[opp()]
+            ? `${names[opp()]} ran out of time.`
+            : `${names[opp()]} is incorrect.`;
         }
-      } else if (opponentAnswer === "correct") {
-        $("note").textContent = `${names[opp()]} got it right. Your time is limited.`;
-      } else if (opponentAnswer === "locked") {
-        $("note").textContent = m.timedOut?.[opp()]
-          ? `${names[opp()]} ran out of time.`
-          : `${names[opp()]} is incorrect.`;
       }
       break;
     }
@@ -1927,6 +1964,9 @@ function handle(m) {
         $("chs").children[mine]?.classList.add(m.correct ? "ok" : "no");
       } else if (!m.timedOut && !m.cheatViolation && currentReviewQuestion?.t === "f") {
         $("fv").classList.add(m.correct ? "ok" : "no");
+      }
+      if (practiceMode && currentReviewQuestion?.t === "m" && Number.isInteger(m.answer)) {
+        $("chs").children[m.answer]?.classList.add("ok");
       }
       if (typeof m.questionIndex === "number") {
         roundPips[role][m.questionIndex] = m.correct ? "correct" : m.timedOut ? "timeout" : "wrong";
@@ -1958,14 +1998,19 @@ function handle(m) {
         $("chs").querySelectorAll("button").forEach(button => { button.disabled = true; });
         $("fv").disabled = true; $("fsub").disabled = true;
       }
+      if (practiceMode) {
+        clearInterval(timer);
+        timer = null;
+        renderPracticeFeedback(m);
+      }
       lastAnswerMessage = m.correct
-        ? (practiceMode ? "Correct! Next question coming up…" : "Correct — waiting for the other player.")
+        ? (practiceMode ? "Correct!" : "Correct — waiting for the other player.")
         : m.cheatViolation
           ? `Cheating detected — wrong answer. ${names[opp()]} laughed at you 😂`
         : m.timedOut
           ? "Time's up."
           : "Incorrect.";
-      $("note").textContent = lastAnswerMessage;
+      $("note").textContent = practiceMode ? "" : lastAnswerMessage;
       if (m.timedOut) lastAnswerMessage = "";
       break;
     }
@@ -2030,7 +2075,7 @@ function handle(m) {
       $("formulaToggle").setAttribute("aria-expanded", "false");
       closeDiagramPopup();
       $("diagramToggle").hidden = true;
-      resetQuestionDiagramPlacement();
+      applyQuestionDiagramPlacement();
       $("fv").disabled = true; $("fsub").disabled = true;
       show("end");
       if (m.winner === role) {
@@ -2250,10 +2295,11 @@ function closeDiagramPopup() {
   activeDiagramTrigger = null;
 }
 
-function resetQuestionDiagramPlacement() {
-  $("questionCard").classList.remove("question-diagram-side");
-  $("diagramToggle").textContent = "Show beside question";
-  $("diagramToggle").setAttribute("aria-pressed", "false");
+function applyQuestionDiagramPlacement() {
+  const beside = diagramSidePreference && Boolean(currentReviewQuestion?.diagram);
+  $("questionCard").classList.toggle("question-diagram-side", beside);
+  $("diagramToggle").textContent = diagramSidePreference ? "Show below question" : "Show beside question";
+  $("diagramToggle").setAttribute("aria-pressed", String(diagramSidePreference));
 }
 
 $("formulaToggle").onclick = () => {
@@ -2262,9 +2308,13 @@ $("formulaToggle").onclick = () => {
 $("formulaClose").onclick = () => setFormulaPopupOpen(false);
 $("diagramToggle").onclick = () => {
   if (!currentReviewQuestion?.diagram) return;
-  const beside = $("questionCard").classList.toggle("question-diagram-side");
-  $("diagramToggle").textContent = beside ? "Show below question" : "Show beside question";
-  $("diagramToggle").setAttribute("aria-pressed", String(beside));
+  diagramSidePreference = !diagramSidePreference;
+  try {
+    localStorage.setItem(DIAGRAM_SIDE_PREFERENCE_KEY, diagramSidePreference ? "side" : "below");
+  } catch (error) {
+    console.warn("Could not save the diagram placement preference; it will apply only until the page is reloaded.", error);
+  }
+  applyQuestionDiagramPlacement();
 };
 $("diagramClose").onclick = closeDiagramPopup;
 
@@ -2471,6 +2521,11 @@ $("fsub").onclick = () => {
   const v = parseFloat($("fv").value);
   if (!isFinite(v)) { $("note").textContent = "Enter a number."; return; }
   answer(v);
+};
+$("practiceContinue").onclick = () => {
+  if (!practiceMode || $("practiceContinue").disabled || !currentReviewQuestion) return;
+  $("practiceContinue").disabled = true;
+  send({ type: "practice_continue", questionIndex });
 };
 $("laughButton").onclick = () => {
   if ($("laughButton").disabled) return;

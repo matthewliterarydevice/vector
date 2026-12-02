@@ -16,6 +16,55 @@ test("question review processes are presented as ordered calculation steps", () 
   assert.match(process.steps.at(-1), /12 m/);
 });
 
+test("relative-motion questions show the matching calculation process", () => {
+  const carsMeet = describeQuestionProcess({
+    prompt: "Two motorcycles start 1000 m apart on a straight road and drive toward each other at 30 m/s and 20 m/s. How long until they meet?",
+    t: "f",
+    topic: "K-relative",
+    correctAnswer: 20,
+    unit: "s",
+  });
+  assert.equal(carsMeet.formula, "v_closing = v₁ + v₂,   t_meet = separation / v_closing");
+  assert.match(carsMeet.steps[0], /add their speeds/);
+  assert.match(carsMeet.steps.at(-1), /20 s/);
+
+  const delayedCatchUp = describeQuestionProcess({
+    prompt: "A jogger passes a marker moving east at 4 m/s. 6 s later, a scooter rider passes the same marker moving east at 7 m/s. How long after the cyclist passes the marker will it catch the runner?",
+    t: "f",
+    topic: "K-relative",
+    correctAnswer: 8,
+    unit: "s",
+  });
+  assert.equal(delayedCatchUp.formula, "gap = v_first Δt,   t_catch = gap / (v_second − v_first)");
+
+  const closestApproach = describeQuestionProcess({
+    prompt: "Assuming constant velocities, how long from now until their separation is smallest?",
+    t: "f",
+    topic: "K-relative",
+    correctAnswer: 2,
+    unit: "s",
+  });
+  assert.equal(closestApproach.formula, "t_closest = −(r_rel · v_rel) / |v_rel|²");
+
+  const relativeProjectiles = describeQuestionProcess({
+    prompt: "Two golf balls are launched simultaneously from the same point on level ground with the same speed at different angles. What is the direction of the relative velocity vector of projectile 1 with respect to projectile 2 while both are in the air?",
+    t: "m",
+    topic: "K-relative",
+    choices: ["Constant in both magnitude and direction"],
+    correctAnswer: 0,
+  });
+  assert.match(relativeProjectiles.formula, /a_rel = 0/);
+
+  const relativeAcceleration = describeQuestionProcess({
+    prompt: "What is the magnitude of A's velocity relative to B after 2 s? A accelerates east and B accelerates west.",
+    t: "f",
+    topic: "K-relative",
+    correctAnswer: 5,
+    unit: "m/s",
+  });
+  assert.equal(relativeAcceleration.formula, "v_rel(t) = v_rel(0) + a_rel t,   a_rel = a_A − a_B");
+});
+
 test("Force subtopic formula sheets separate Newton's laws from friction and inclines", () => {
   const newtonFormulas = getFormulasForQuestion("F-forces");
   const frictionFormulas = getFormulasForQuestion("F-friction-inclines");

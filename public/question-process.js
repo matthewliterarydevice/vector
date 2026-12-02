@@ -170,6 +170,120 @@ export function describeQuestionProcess(question) {
   const topic = String(question?.topic || "");
   const answer = formatAnswerValue(question);
 
+  if (topic === "K-relative" && /walkway/.test(lower)) {
+    return {
+      formula: "v_person/ground = v_person/walkway + v_walkway/ground",
+      steps: [
+        "Choose the walkway's direction as positive and keep both velocities signed.",
+        "Add the person's velocity relative to the walkway to the walkway's velocity relative to the ground.",
+        `The person's ground velocity is ${answer}.`,
+      ],
+    };
+  }
+  const movingMedium = /river|boat|current|stream|upstream|downstream|crosswind|airspeed|airplane|wind/.test(lower);
+  if (topic === "K-relative" && !movingMedium) {
+    if (/smallest|closest approach/.test(lower) && /separation/.test(lower)) {
+      return {
+        formula: "t_closest = −(r_rel · v_rel) / |v_rel|²",
+        steps: [
+          "Write A's position and velocity relative to B using the same coordinate axes.",
+          "Find the time that minimizes |r_rel + v_rel t|² by setting its time derivative to zero.",
+          `Substitute into t_closest = −(r_rel · v_rel) / |v_rel|²: ${answer}.`,
+        ],
+      };
+    }
+    if (/getting closer|farther apart/.test(lower)) {
+      return {
+        formula: "d|r_rel|²/dt = 2(r_rel · v_rel)",
+        steps: [
+          "Write the position of A relative to B as r_rel and the velocity of A relative to B as v_rel.",
+          "Take their dot product: a negative value means separation is decreasing; a positive value means it is increasing.",
+          `Use the sign to determine the trend: ${answer}.`,
+        ],
+      };
+    }
+    if (/separation.*after|after.*separation/.test(lower)) {
+      return {
+        formula: "r_rel(t) = r_rel(0) + v_rel t",
+        steps: [
+          "Use the given initial position vector of A relative to B.",
+          "Add the relative displacement v_rel t component-by-component to get the later separation vector.",
+          `Find its magnitude if a distance is requested: ${answer}.`,
+        ],
+      };
+    }
+    if (/projectile/.test(lower) && /same point/.test(lower) && /relative velocity/.test(lower)) {
+      return {
+        formula: "v_rel,x = v cos θ₁ − v cos θ₂,   v_rel,y = v sin θ₁ − v sin θ₂,   a_rel = 0",
+        steps: [
+          "Resolve each launch velocity into horizontal and vertical components, then subtract projectile 2's components from projectile 1's.",
+          "Both projectiles have the same downward gravitational acceleration, so their relative acceleration is zero.",
+          `The relative-velocity vector therefore keeps the same direction and magnitude: ${answer}.`,
+        ],
+      };
+    }
+    if (/accelerat/.test(lower) && /velocity.*after/.test(lower)) {
+      return {
+        formula: "v_rel(t) = v_rel(0) + a_rel t,   a_rel = a_A − a_B",
+        steps: [
+          "Subtract B's initial velocity components from A's to get v_rel(0).",
+          "Subtract B's acceleration components from A's, then update each relative-velocity component using v_rel(t) = v_rel(0) + a_rel t.",
+          `Combine the components if speed is requested: ${answer}.`,
+        ],
+      };
+    }
+    if (/starts from rest/.test(lower) && /catch/.test(lower)) {
+      return {
+        formula: "x_A = v_A t,   x_B = ½a_B t²",
+        steps: [
+          "Write each object's position from the shared starting point as a function of time.",
+          "Set the positions equal to find when the accelerating object catches the constant-speed object.",
+          `Solve for the positive time: ${answer}.`,
+        ],
+      };
+    }
+    if (/passes/.test(lower) && /later/.test(lower) && /catch/.test(lower)) {
+      return {
+        formula: "gap = v_first Δt,   t_catch = gap / (v_second − v_first)",
+        steps: [
+          "Calculate the first object's head start during the delay.",
+          "Find the closing speed by subtracting the first object's speed from the second object's speed.",
+          `Divide the head start by the closing speed: ${answer}.`,
+        ],
+      };
+    }
+    if (/apart.*(?:toward|towards) (?:each other|one another)/.test(lower)) {
+      return {
+        formula: "v_closing = v₁ + v₂,   t_meet = separation / v_closing",
+        steps: [
+          "Because the objects move toward each other, add their speeds to find the closing speed.",
+          "Divide their initial separation by that closing speed.",
+          `The time until they meet is ${answer}.`,
+        ],
+      };
+    }
+    if (/relative acceleration|acceleration relative to/.test(lower)) {
+      return {
+        formula: "a_A/B = a_A − a_B",
+        steps: [
+          "Choose matching positive directions and resolve both objects' accelerations into components.",
+          "Subtract B's acceleration from A's component-by-component.",
+          `Combine the relative components if magnitude is requested: ${answer}.`,
+        ],
+      };
+    }
+    if (/relative velocity|velocity relative to/.test(lower)) {
+      return {
+        formula: "v_A/B = v_A − v_B,   |v_A/B| = √(v_rel,x² + v_rel,y²)",
+        steps: [
+          "Choose common axes and write both objects' velocity components with signs.",
+          "Subtract B's components from A's to get the relative velocity; combine components for a magnitude or direction.",
+          `The requested relative velocity is ${answer}.`,
+        ],
+      };
+    }
+  }
+
   // 1. Specific prompt-pattern matches (most accurate first)
   if (/velocity.?time graph.*area|area.*velocity.?time/.test(lower)) {
     return {

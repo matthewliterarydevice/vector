@@ -1651,6 +1651,10 @@ function resolveQuestion(r, questionIndex) {
     r.race.finishedAt = { host: null, guest: null };
   }
   sendProgress(r);
+  if (r.practice) {
+    r.phase = "practice_review";
+    return;
+  }
   if (raceComplete(r.race, r.total)) {
     showFinalScoreAndEnd(r, correctAnswers, timedOutAnswers);
     return;
@@ -1991,7 +1995,7 @@ function onAnswer(r, role, questionIndex, v, cheatViolation = false, recordedRes
     });
   }
   const tiebreakerRound = r.tiebreakerActive && questionIndex === r.baseTotal;
-  if (tiebreakerRound && ok) {
+  if (tiebreakerRound && ok && !r.practice) {
     const correctAnswers = {
       host: r.race.answers.host === "correct",
       guest: r.race.answers.guest === "correct",
@@ -2688,6 +2692,13 @@ async function initializeSocket(ws, req) {
     }
 
     else if (m.type === "answer" && ws.room) onAnswer(ws.room, ws.role, m.questionIndex, m.value);
+    else if (m.type === "practice_continue" && ws.room) {
+      const r = ws.room;
+      if (!r.practice || ws.role !== "host" || r.players.host.ws !== ws ||
+          r.phase !== "practice_review" || m.questionIndex !== r.questionIndex) return;
+      if (raceComplete(r.race, r.total)) void endMatch(r);
+      else sendQuestion(r);
+    }
     else if (m.type === "cheat_violation" && ws.room) onCheatViolation(ws.room, ws.role, m.questionIndex, m.reason);
     else if (m.type === "laugh" && ws.room) onLaugh(ws.room, ws.role);
     else if (m.type === "chat" && (ws.room || ws.rematch)) onChat(ws, m.text);
@@ -2734,9 +2745,6 @@ function parseMatchTopicScope(units, mode, rawTopics) {
     return { ok: false, topicScope: null, message: "Choose valid subtopics for this subject." };
   }
   if (!requestedTopics.length) return { ok: true, topicScope: null };
-  if (mode === "ranked") {
-    return { ok: false, topicScope: null, message: "Topic filters are available in Casual matches only." };
-  }
   if (units.length !== 1) {
     return { ok: false, topicScope: null, message: "Choose one subject to limit a match to subtopics." };
   }

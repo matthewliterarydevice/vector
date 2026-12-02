@@ -2957,6 +2957,7 @@ body.theme-bg--cosmos .streak-banner strong,:root[data-theme="dark"] .streak-ban
     "prompt diagram"
     "answers answers"
     "frq frq"
+    "feedback feedback"
     "note note";
   align-items:start;
   column-gap:16px;
@@ -2971,6 +2972,7 @@ body.theme-bg--cosmos .streak-banner strong,:root[data-theme="dark"] .streak-ban
 }
 .question-diagram-side>#chs{grid-area:answers}
 .question-diagram-side>#frq{grid-area:frq}
+.question-diagram-side>#practiceFeedback{grid-area:feedback}
 .question-diagram-side>#note{grid-area:note}
 @media(max-width:480px){
   .question-diagram-side{
@@ -2981,7 +2983,7 @@ body.theme-bg--cosmos .streak-banner strong,:root[data-theme="dark"] .streak-ban
 @media(max-width:360px){
   .question-diagram-side{
     grid-template-columns:minmax(0,1fr);
-    grid-template-areas:"meta" "prompt" "diagram" "answers" "frq" "note";
+    grid-template-areas:"meta" "prompt" "diagram" "answers" "frq" "feedback" "note";
   }
 }
 .review-diagram-toggle{
@@ -3099,6 +3101,21 @@ body.theme-bg--cosmos .streak-banner strong,:root[data-theme="dark"] .streak-ban
   line-height:1.5;
 }
 .review-process-steps li{padding-left:2px}
+
+.practice-feedback{
+  margin-top:18px;
+  padding-top:16px;
+  border-top:1px solid var(--line);
+}
+.practice-feedback-outcome{
+  margin:0 0 8px;
+  font-size:18px;
+}
+.practice-feedback-outcome.is-correct{color:var(--ok)}
+.practice-feedback-outcome.is-incorrect{color:var(--bad)}
+.practice-feedback-answer{margin:0 0 14px}
+.practice-process h3{margin:0;font-size:14px}
+#practiceContinue{width:100%;margin-top:16px}
 
 .profile-stats{grid-template-columns:repeat(6,minmax(0,1fr))}
 .result-badge.practice{background:var(--tint);color:var(--acc)}
