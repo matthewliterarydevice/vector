@@ -746,4 +746,155 @@ module.exports = [
       block: { submergedFraction: 0.75, label: `A = ${p.A} m², +${p.m} kg`, showForces: true },
       description: `Flat-bottomed barge of area ${p.A} m² sinking deeper under an added ${p.m} kg truck.`,
     }) },
+
+  // ------------------------------------------------------------------ AP Physics 1 CED coverage additions
+  { type: "mc", id: "W-pascal-piston-pressure-compare-mc", unit: "W", diff: "e",
+    gen: r => ({ k: r.pick([4, 5, 8, 10]), F: r.pick([20, 40, 50]) }),
+    example: { k: 5, F: 40 },
+    text: p => `A hydraulic press filled with an incompressible liquid has an input piston of area A and an output piston of area ${p.k}A at the same horizontal level. When a ${p.F} N downward force is pushed on the input piston, how does the increase in liquid pressure just beneath the output piston compare to that beneath the input piston?`,
+    correct: "Equal in magnitude (ΔP = F/A throughout the enclosed fluid)",
+    wrong: p => [
+      `${p.k} times larger beneath the output piston`,
+      `${p.k} times smaller beneath the output piston`,
+      "Zero beneath the output piston until the piston rises",
+    ],
+    diagram: p => ({
+      type: "fluid-pipe",
+      variant: "hydraulic",
+      leftLabel: `F = ${p.F} N`,
+      leftAreaLabel: "Area = A",
+      rightLabel: "ΔP_out = ?",
+      rightAreaLabel: `Area = ${p.k}A`,
+      description: `Hydraulic lift with left piston area A pressed by ${p.F} N and right piston area ${p.k}A at the same level.`,
+    }) },
+
+  { type: "frq", id: "W-barometer-column-height-frq", unit: "W", diff: "m", label: "m",
+    gen: r => r.pick([
+      { pKpa: 100, rho: 10000, h: 1.0 },
+      { pKpa: 100, rho: 12500, h: 0.8 },
+      { pKpa: 100, rho: 8000, h: 1.25 },
+      { pKpa: 120, rho: 8000, h: 1.5 },
+      { pKpa: 80, rho: 10000, h: 0.8 },
+    ]),
+    example: { pKpa: 100, rho: 10000, h: 1.0 },
+    text: p => `A closed-top vertical barometer tube inverted into an open reservoir contains a liquid of density ${p.rho} kg/m³ with zero pressure in the sealed space above the column (g = 10 m/s²). If ambient air pressure is ${p.pKpa} kPa, what is the vertical height of the liquid column?`,
+    answer: p => (1000 * p.pKpa) / (10 * p.rho),
+    diagram: p => ({
+      type: "fluid-depth",
+      depth: p.h,
+      fluidLabel: `ρ = ${p.rho} kg/m³`,
+      depthLabel: `h = ? (P_atm = ${p.pKpa} kPa)`,
+      description: `Barometer column supporting a liquid of density ${p.rho} kg/m³ under ${p.pKpa} kPa ambient pressure.`,
+    }) },
+
+  { type: "mc", id: "W-elevator-buoyant-force-mc", unit: "W", diff: "h",
+    gen: r => r.pick([
+      { dir: "upward", a: 5, ans: "increases to 1.5 times its rest value", wrong: ["remains equal to its rest value", "decreases to 0.5 times its rest value", "increases to 5 times its rest value"] },
+      { dir: "upward", a: 10, ans: "doubles (2 times its rest value)", wrong: ["remains equal to its rest value", "is cut in half (0.5 times)", "becomes zero"] },
+      { dir: "downward", a: 5, ans: "decreases to 0.5 times its rest value", wrong: ["remains equal to its rest value", "increases to 1.5 times its rest value", "becomes zero"] },
+    ]),
+    example: { dir: "upward", a: 5, ans: "increases to 1.5 times its rest value", wrong: ["remains equal to its rest value", "decreases to 0.5 times its rest value", "increases to 5 times its rest value"] },
+    text: p => `A waterproof block of fixed volume V is held completely submerged beneath the surface of a water tank inside an elevator (g = 10 m/s²). When the elevator accelerates ${p.dir} at ${p.a} m/s², what happens to the upward buoyant force exerted by the water on the block compared to when the elevator is at rest?`,
+    correct: p => `It ${p.ans}`,
+    wrong: p => p.wrong.map(w => `It ${w}`),
+    diagram: p => ({
+      type: "fluid-depth",
+      depth: 1,
+      fluidLabel: `elevator a = ${p.a} m/s² ${p.dir}`,
+      block: { submergedFraction: 1, label: "submerged V", showForces: true },
+      description: `Completely submerged block in a water tank inside an elevator accelerating ${p.dir} at ${p.a} m/s².`,
+    }) },
+
+  { type: "frq", id: "W-submerged-tension-support-frq", unit: "W", diff: "m", label: "N",
+    gen: r => {
+      const m = r.pick([4, 5, 6, 8]), V = r.pick([0.001, 0.002, 0.003]);
+      return { m, V, T: 10 * m - 10000 * V };
+    },
+    ok: p => p.T > 0 && isInt(p.T),
+    example: { m: 5, V: 0.002, T: 30 },
+    text: p => `A ${p.m} kg solid metal block of volume ${f3(p.V)} m³ is completely submerged in water (ρ = 1000 kg/m³, g = 10 m/s²) while hanging at rest from a vertical string. What is the tension in the string?`,
+    answer: p => 10 * p.m - 10000 * p.V,
+    diagram: p => ({
+      type: "fluid-depth",
+      depth: 1,
+      fluidLabel: "water (ρ = 1000 kg/m³)",
+      block: { submergedFraction: 1, label: `${p.m} kg, T = ?`, showForces: true },
+      description: `A ${p.m} kg metal block of volume ${f3(p.V)} m³ suspended completely underwater by a string.`,
+    }) },
+
+  { type: "mc", id: "W-floating-ice-vs-cargo-block-mc", unit: "W", diff: "m",
+    gen: r => ({ m: r.pick([5, 10, 20]), rho: r.pick([4000, 5000, 8000]) }),
+    example: { m: 10, rho: 5000 },
+    text: p => `A small boat floating in a water tank carries a ${p.m} kg metal anchor of density ${p.rho} kg/m³ inside the boat. If the anchor is dropped over the side and sinks completely to the bottom of the tank, what happens to the water level in the tank?`,
+    correct: "The water level drops, because the sunken anchor displaces only its own volume rather than a weight of water equal to its weight",
+    wrong: [
+      "The water level rises, because the anchor enters the water directly",
+      "The water level stays exactly the same because the total mass inside the tank is unchanged",
+      "The water level rises only if the boat weighs less than the anchor",
+    ],
+    diagram: p => ({
+      type: "fluid-depth",
+      depth: 1,
+      fluidLabel: "water tank level = ?",
+      block: { submergedFraction: 0.6, label: `boat + ${p.m} kg anchor`, showForces: true },
+      description: `Floating boat carrying a dense ${p.m} kg anchor before the anchor is dropped to the tank bottom.`,
+    }) },
+
+  { type: "frq", id: "W-bernoulli-roof-lift-force-frq", unit: "W", diff: "h", label: "N",
+    gen: r => {
+      const v = r.pick([10, 20, 30]), A = r.pick([10, 15, 20, 25]);
+      return { v, A, F: 0.6 * v * v * A };
+    },
+    ok: p => isInt(p.F),
+    example: { v: 20, A: 10, F: 2400 },
+    text: p => `Air of density 1.2 kg/m³ blows horizontally at ${p.v} m/s across the flat ${p.A} m² roof of a shed while the air inside the shed directly beneath the roof is stationary (same elevation). What is the magnitude of the upward net aerodynamic force on the roof?`,
+    answer: p => 0.6 * p.v * p.v * p.A,
+    diagram: p => ({
+      type: "fluid-system",
+      variant: "pressure-surface",
+      forceLabel: `wind: ${p.v} m/s outside vs 0 inside`,
+      areaLabel: `roof area A = ${p.A} m²`,
+      pressureLabel: "upward lift F = ?",
+      description: `Horizontal wind at ${p.v} m/s blowing over a flat ${p.A} m² roof with calm air underneath.`,
+    }) },
+
+  { type: "frq", id: "W-bernoulli-elevated-pipe-pressure-frq", unit: "W", diff: "h", label: "kPa",
+    gen: r => {
+      const v1 = r.pick([2, 4]), v2 = v1 + 2, h = r.pick([2, 3, 4]), P1 = r.pick([120, 150, 180]);
+      const dKeKpa = 0.5 * (v2 * v2 - v1 * v1);
+      const dPeKpa = 10 * h;
+      return { v1, v2, h, P1, P2: P1 - dKeKpa - dPeKpa };
+    },
+    ok: p => p.P2 > 20 && isInt(p.P2),
+    example: { v1: 2, v2: 4, h: 2, P1: 120, P2: 94 },
+    text: p => `Water (ρ = 1000 kg/m³, g = 10 m/s²) flows at ${p.v1} m/s and pressure ${p.P1} kPa through a lower pipe, then narrows and rises ${p.h} m upward to an elevated section where its flow speed is ${p.v2} m/s. What is the water pressure in the elevated section?`,
+    answer: p => p.P1 - 0.5 * (p.v2 * p.v2 - p.v1 * p.v1) - 10 * p.h,
+    diagram: p => ({
+      type: "fluid-pipe",
+      variant: "pipe",
+      leftLabel: `P_1 = ${p.P1} kPa`,
+      leftSubLabel: `v_1 = ${p.v1} m/s`,
+      rightLabel: `v_2 = ${p.v2} m/s`,
+      rightSubLabel: `Δy = +${p.h} m`,
+      description: `Water flowing from ${p.v1} m/s and ${p.P1} kPa up ${p.h} m into a narrower section at ${p.v2} m/s.`,
+    }) },
+
+  { type: "frq", id: "W-continuity-branching-pipe-speed-frq", unit: "W", diff: "m", label: "m/s",
+    gen: r => {
+      const k = r.pick([2, 3, 4]), Abranch = r.pick([4, 5, 6]), mult = r.pick([2, 3]), Amain = k * Abranch * mult;
+      const vMain = r.pick([2, 3, 4]);
+      return { k, Abranch, Amain, vMain, vBranch: mult * vMain };
+    },
+    example: { k: 3, Abranch: 4, Amain: 24, vMain: 3, vBranch: 6 },
+    text: p => `Incompressible water flows at ${p.vMain} m/s through a main horizontal pipe of cross-sectional area ${p.Amain} cm², which then splits symmetrically into ${p.k} identical smaller branch pipes each of area ${p.Abranch} cm². What is the water speed in each branch pipe?`,
+    answer: p => (p.Amain * p.vMain) / (p.k * p.Abranch),
+    diagram: p => ({
+      type: "fluid-pipe",
+      variant: "pipe",
+      leftLabel: `v = ${p.vMain} m/s`,
+      leftSubLabel: `A_main = ${p.Amain} cm²`,
+      rightLabel: "v_branch = ?",
+      rightSubLabel: `${p.k} × ${p.Abranch} cm²`,
+      description: `Main pipe of area ${p.Amain} cm² carrying water at ${p.vMain} m/s splitting into ${p.k} branches of area ${p.Abranch} cm².`,
+    }) },
 ];

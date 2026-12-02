@@ -797,4 +797,196 @@ module.exports = [
       dimLabel: "T' = ?",
       description: `Same mass hung from two identical springs joined in series (effective spring constant k/2).`,
     }) },
+
+  // ------------------------------------------------------------------ AP Physics 1 CED coverage additions
+  { type: "mc", id: "O-incline-spring-period-mc", unit: "O", diff: "m",
+    gen: r => r.pick([
+      { T: 1.2, deg: 30, factor: 0.5 },
+      { T: 2.0, deg: 30, factor: 0.5 },
+      { T: 1.6, deg: 37, factor: 0.6 },
+      { T: 2.0, deg: 37, factor: 0.6 },
+    ]),
+    example: { T: 2.0, deg: 30, factor: 0.5 },
+    text: p => `A block attached to an ideal spring oscillates horizontally on a frictionless table with period ${f1(p.T)} s. The same block and spring are moved onto a frictionless ${p.deg}° inclined plane and oscillate parallel to the ramp. What is the new period of oscillation?`,
+    correct: p => `${f1(p.T)} s (unchanged)`,
+    wrong: p => [
+      `${f1(p.T * p.factor)} s`,
+      `${f1(p.T / p.factor)} s`,
+      `${f1(p.T * 0.8)} s`,
+    ],
+    diagram: p => ({
+      type: "incline-plane",
+      angleDegrees: p.deg,
+      massLabel: "m (on spring)",
+      muLabel: "μ = 0",
+      description: `Spring-block oscillator placed on a frictionless ${p.deg}° inclined plane.`,
+    }) },
+
+  { type: "frq", id: "O-pendulum-physical-rod-period-frq", unit: "O", diff: "h", label: "s",
+    gen: r => r.pick([
+      { L: 0.6, sq: 0.2, pi: 3.14 },
+      { L: 2.4, sq: 0.4, pi: 3.14 },
+      { L: 3.75, sq: 0.5, pi: 3.14 },
+      { L: 5.4, sq: 0.6, pi: 3.14 },
+    ]),
+    example: { L: 2.4, sq: 0.4, pi: 3.14 },
+    text: p => `A uniform thin rod of length ${n(p.L)} m (rotational inertia I = ML²/3 about one end, center of mass at d = L/2) swings as a physical pendulum from a pivot at one end through small angles (g = 10 m/s²). What is its period? (Use π = ${n(p.pi)}.)`,
+    answer: p => 2 * p.pi * Math.sqrt((2 * p.L) / 30),
+    diagram: p => ({
+      type: "rotational-system",
+      variant: "rod-collision",
+      rodLabel: `L = ${n(p.L)} m`,
+      ballLabel: "top pivot",
+      omegaLabel: "T_phys = ?",
+      description: `Uniform rod of length ${n(p.L)} m pivoted at its top end as a physical pendulum.`,
+    }) },
+
+  { type: "frq", id: "O-ax-graph-angular-frequency-frq", unit: "O", diff: "m", label: "rad/s",
+    gen: r => {
+      const w = r.pick([2, 3, 4, 5, 6]), xMax = r.pick([0.2, 0.25, 0.5, 1]);
+      return { w, xMax, aMax: w * w * xMax };
+    },
+    ok: p => dp(p.aMax, 2),
+    example: { w: 4, xMax: 0.5, aMax: 8 },
+    text: p => `An object in simple harmonic motion has an acceleration–position graph that is a straight line with a = 0 at x = 0 and a = −${n(p.aMax)} m/s² at x = +${n(p.xMax)} m. What is the angular frequency ω of the oscillation?`,
+    answer: p => Math.sqrt(p.aMax / p.xMax),
+    diagram: p => ({
+      type: "xy-graph",
+      points: [
+        { x: -p.xMax, y: p.aMax, label: `+${n(p.aMax)}` },
+        { x: 0, y: 0 },
+        { x: p.xMax, y: -p.aMax, label: `-${n(p.aMax)}` },
+      ],
+      xTicks: [{ value: p.xMax, label: `+${n(p.xMax)} m` }],
+      yLabel: "a (m/s²)",
+      xLabel: "x (m)",
+      shadeArea: false,
+      description: `Linear acceleration-position graph passing through (-${n(p.xMax)} m, +${n(p.aMax)} m/s²) and (+${n(p.xMax)} m, -${n(p.aMax)} m/s²).`,
+    }) },
+
+  { type: "mc", id: "O-shm-phase-velocity-acceleration-mc", unit: "O", diff: "e",
+    gen: r => ({ pos: r.pick(["+A", "-A", "0-right"]), A: r.pick([0.2, 0.4, 0.5]) }),
+    example: { pos: "+A", A: 0.4 },
+    text: p => (p.pos === "+A"
+      ? `A block on a horizontal frictionless spring oscillates between −${n(p.A)} m and +${n(p.A)} m. At the instant the block is at x = +${n(p.A)} m, what are its velocity and acceleration?`
+      : p.pos === "-A"
+        ? `A block on a horizontal frictionless spring oscillates between −${n(p.A)} m and +${n(p.A)} m. At the instant the block is at x = −${n(p.A)} m, what are its velocity and acceleration?`
+        : `A block on a horizontal frictionless spring oscillates between −${n(p.A)} m and +${n(p.A)} m. As the block passes x = 0 moving rightward, what are its velocity and acceleration?`),
+    correct: p => (p.pos === "+A"
+      ? "Velocity is 0 and acceleration has maximum magnitude directed toward −x"
+      : p.pos === "-A"
+        ? "Velocity is 0 and acceleration has maximum magnitude directed toward +x"
+        : "Speed is at maximum in the +x direction and acceleration is 0"),
+    wrong: p => [
+      "Velocity is 0 and acceleration has maximum magnitude directed toward −x",
+      "Velocity is 0 and acceleration has maximum magnitude directed toward +x",
+      "Speed is at maximum in the +x direction and acceleration is 0",
+      "Both velocity and acceleration are at their maximum magnitudes",
+    ].filter(opt => opt !== (p.pos === "+A"
+      ? "Velocity is 0 and acceleration has maximum magnitude directed toward −x"
+      : p.pos === "-A"
+        ? "Velocity is 0 and acceleration has maximum magnitude directed toward +x"
+        : "Speed is at maximum in the +x direction and acceleration is 0")),
+    diagram: p => ({
+      type: "oscillation",
+      orientation: "horizontal",
+      amplitude: p.A,
+      stretched: p.pos === "+A",
+      massLabel: p.pos === "+A" ? "x = +A" : p.pos === "-A" ? "x = -A" : "x = 0",
+      description: `Horizontal spring oscillator showing block state at ${p.pos}.`,
+    }) },
+
+  { type: "mc", id: "O-shm-phase-shift-initial-mc", unit: "O", diff: "m",
+    gen: r => ({ init: r.pick(["+A", "-A", "0-pos", "0-neg"]), A: r.pick([0.2, 0.3, 0.5]) }),
+    example: { init: "0-pos", A: 0.3 },
+    text: p => (p.init === "+A"
+      ? `A block on a horizontal spring of amplitude A = ${n(p.A)} m is released from rest at x = +A at t = 0. Which function gives x(t)?`
+      : p.init === "-A"
+        ? `A block on a horizontal spring of amplitude A = ${n(p.A)} m is released from rest at x = −A at t = 0. Which function gives x(t)?`
+        : p.init === "0-pos"
+          ? `A block on a horizontal spring of amplitude A = ${n(p.A)} m passes through x = 0 moving in the +x direction at t = 0. Which function gives x(t)?`
+          : `A block on a horizontal spring of amplitude A = ${n(p.A)} m passes through x = 0 moving in the −x direction at t = 0. Which function gives x(t)?`),
+    correct: p => ({ "+A": "A cos(ωt)", "-A": "−A cos(ωt)", "0-pos": "A sin(ωt)", "0-neg": "−A sin(ωt)" })[p.init],
+    wrong: p => ["A cos(ωt)", "−A cos(ωt)", "A sin(ωt)", "−A sin(ωt)"].filter(
+      opt => opt !== ({ "+A": "A cos(ωt)", "-A": "−A cos(ωt)", "0-pos": "A sin(ωt)", "0-neg": "−A sin(ωt)" })[p.init],
+    ),
+    diagram: p => ({
+      type: "oscillation",
+      orientation: "horizontal",
+      amplitude: p.A,
+      stretched: p.init === "+A",
+      massLabel: "t = 0",
+      description: `Mass-spring oscillator of amplitude ${n(p.A)} m starting at ${p.init} at t = 0.`,
+    }) },
+
+  { type: "mc", id: "O-energy-frequency-doubled-mc", unit: "O", diff: "m",
+    gen: r => ({ E: r.pick([10, 12, 20]), k: r.pick([2, 3]) }),
+    example: { E: 10, k: 2 },
+    text: p => `A mass–spring oscillator of mass m and amplitude A oscillates at frequency f with total mechanical energy ${p.E} J. If the spring is replaced so the same mass m oscillates with the same amplitude A at frequency ${p.k}f, what is the new total mechanical energy?`,
+    correct: p => `${p.k * p.k * p.E} J`,
+    wrong: p => [`${p.k * p.E} J`, `${p.E} J`, `${n(p.E / p.k)} J`],
+    diagram: p => ({
+      type: "oscillation",
+      orientation: "horizontal",
+      amplitude: 1,
+      massLabel: "same m",
+      kLabel: `f to ${p.k}f`,
+      dimLabel: "same A",
+      description: `Spring oscillator whose frequency increases by ${p.k}x at constant mass and amplitude.`,
+    }) },
+
+  { type: "mc", id: "O-drop-mass-at-endpoint-vs-eq-mc", unit: "O", diff: "h",
+    gen: r => ({ at: r.pick(["endpoint", "equilibrium"]), M: r.pick([2, 3, 4]) }),
+    example: { at: "endpoint", M: 2 },
+    text: p => (p.at === "endpoint"
+      ? `A ${p.M} kg cart oscillates horizontally on a spring with amplitude A and period T. At the instant the cart reaches its turning point x = +A (momentarily at rest), an identical ${p.M} kg block is dropped vertically onto it and sticks. How do the amplitude and period change?`
+      : `A ${p.M} kg cart oscillates horizontally on a spring with amplitude A and total energy E. As the cart passes through equilibrium x = 0 at maximum speed, an identical ${p.M} kg block is dropped vertically onto it and sticks. How do the total energy and amplitude change?`),
+    correct: p => (p.at === "endpoint"
+      ? "The amplitude stays equal to A, and the period increases by √2"
+      : "The total energy drops to E/2, and the amplitude decreases to A/√2"),
+    wrong: p => (p.at === "endpoint"
+      ? [
+          "The amplitude drops to A/√2, and the period stays equal to T",
+          "Both the amplitude and the period stay unchanged",
+          "The amplitude drops to A/2, and the period doubles",
+        ]
+      : [
+          "The total energy stays equal to E, and the amplitude stays equal to A",
+          "The total energy drops to E/2, and the amplitude drops to A/2",
+          "The total energy doubles to 2E, and the amplitude stays equal to A",
+        ]),
+    diagram: p => ({
+      type: "oscillation",
+      orientation: "horizontal",
+      amplitude: 1,
+      stretched: p.at === "endpoint",
+      massLabel: p.at === "endpoint" ? `drop at +A` : `drop at x = 0`,
+      kLabel: `M + M`,
+      description: `An identical mass dropped vertically onto a ${p.M} kg oscillating cart at ${p.at}.`,
+    }) },
+
+  { type: "frq", id: "O-ux-parabola-spring-constant-frq", unit: "O", diff: "m", label: "N/m",
+    gen: r => {
+      const k = r.pick([50, 80, 100, 120, 200]), A = r.pick([0.2, 0.4, 0.5, 1.0]);
+      return { k, A, Umax: 0.5 * k * A * A };
+    },
+    ok: p => isInt(p.Umax),
+    example: { k: 100, A: 0.4, Umax: 8 },
+    text: p => `The potential energy graph U(x) of a horizontal mass–spring oscillator is a parabola symmetric about x = 0 that reaches U = ${p.Umax} J at maximum displacement x = ±${n(p.A)} m. What is the spring constant k?`,
+    answer: p => (2 * p.Umax) / (p.A * p.A),
+    diagram: p => ({
+      type: "xy-graph",
+      points: [
+        { x: -p.A, y: p.Umax, label: `${p.Umax} J` },
+        { x: -p.A / 2, y: p.Umax / 4 },
+        { x: 0, y: 0 },
+        { x: p.A / 2, y: p.Umax / 4 },
+        { x: p.A, y: p.Umax, label: `${p.Umax} J` },
+      ],
+      xTicks: [{ value: -p.A, label: `-${n(p.A)} m` }, { value: p.A, label: `+${n(p.A)} m` }],
+      yLabel: "U (J)",
+      xLabel: "x (m)",
+      shadeArea: false,
+      description: `Parabolic potential energy graph U(x) reaching ${p.Umax} J at amplitude ±${n(p.A)} m.`,
+    }) },
 ];

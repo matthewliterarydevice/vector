@@ -890,4 +890,313 @@ module.exports = [
       muLabel: `μ_s = ${f2(p.mu)}`,
       description: `A person against the inner vertical wall of a spinning cylindrical rotor of radius ${n(p.R)} m.`,
     }) },
+
+  // ------------------------------------------------------------------ AP Physics 1 CED coverage additions
+  { type: "mc", id: "F-newton-third-law-pair-mc", unit: "F", diff: "e",
+    gen: r => {
+      const m = r.pick([800, 1000, 1200]), factor = r.pick([4, 5, 8, 10]);
+      return { m, factor, M: m * factor };
+    },
+    example: { m: 1000, factor: 5, M: 5000 },
+    text: p => `A ${p.M} kg truck collides head-on with a ${p.m} kg car. During the collision, how does the magnitude of the force the car exerts on the truck compare to the force the truck exerts on the car?`,
+    correct: "They are equal in magnitude and opposite in direction",
+    wrong: p => [
+      `The truck exerts a force ${p.factor} times as large as the car’s force`,
+      `The car exerts a force ${p.factor} times as large because it accelerates more`,
+      "The truck exerts a force only if the car is initially at rest",
+    ],
+    diagram: p => ({
+      type: "collision-track",
+      m1: p.M,
+      m2: p.m,
+      speed: 10,
+      v2: -10,
+      outcome: "rebound",
+      afterLeftLabel: "F_car→truck",
+      afterRightLabel: "F_truck→car",
+      description: `A ${p.M} kg truck and ${p.m} kg car colliding head-on.`,
+    }) },
+
+  { type: "frq", id: "F-static-equilibrium-two-angles-frq", unit: "F", diff: "h", label: "N",
+    gen: r => {
+      const tri = r.pick(TRI);
+      const mult = tri.deg === 37 ? r.pick([8, 16, 24]) : r.pick([6, 12, 18]);
+      return { deg: tri.deg, c: tri.c, s: tri.s, m: mult, T2: (10 * mult) / tri.c };
+    },
+    ok: p => isInt(p.T2),
+    example: { deg: 37, c: 0.8, s: 0.6, m: 8, T2: 100 },
+    text: p => `A ${p.m} kg crate hangs at rest (g = 10 m/s²) supported by a horizontal rope pulling left and a second cable attached to the ceiling at ${p.deg}° from the vertical. What is the tension in the angled cable?`,
+    answer: p => p.T2,
+    diagram: p => ({
+      type: "force-diagram",
+      surface: "none",
+      massLabel: `${p.m} kg`,
+      forces: [
+        { x: 0, y: -10 * p.m, label: `${10 * p.m} N` },
+        { x: -10 * p.m * (p.s / p.c), y: 0, label: "T_1" },
+        { x: 10 * p.m * (p.s / p.c), y: 10 * p.m, label: `T_2 (${p.deg}°)` },
+      ],
+      description: `A ${p.m} kg crate in static equilibrium with a horizontal rope left and angled cable at ${p.deg}° from vertical.`,
+    }) },
+
+  { type: "mc", id: "F-inertial-vs-gravitational-mass-mc", unit: "F", diff: "e",
+    gen: r => {
+      const m = r.pick([3, 4, 5, 6]), a = r.pick([2, 3, 4]);
+      return { m, a, F: m * a, W: 10 * m };
+    },
+    example: { m: 4, a: 3, F: 12, W: 40 },
+    text: p => `On a frictionless horizontal track, a constant ${p.F} N push gives a sealed crate an acceleration of ${p.a} m/s². Later, a vertical spring scale measures the crate’s weight as ${p.W} N (g = 10 m/s²). Which statement explains why both tests yield ${p.m} kg?`,
+    correct: "Inertial mass and gravitational mass are equivalent for all objects",
+    wrong: [
+      "Acceleration and gravitational field strength are always equal in magnitude",
+      "A spring scale directly measures net horizontal force divided by speed",
+      "Gravitational mass only exists when an object has nonzero acceleration",
+    ],
+    diagram: p => ({
+      type: "force-diagram",
+      surface: "floor",
+      massLabel: "m = ?",
+      accelLabel: `${p.a} m/s²`,
+      accelDir: "right",
+      forces: [
+        { x: p.F, y: 0, label: `${p.F} N` },
+        { x: 0, y: p.W, label: "F_N" },
+        { x: 0, y: -p.W, label: `${p.W} N` },
+      ],
+      description: `Horizontal push ${p.F} N producing ${p.a} m/s² acceleration alongside vertical weight ${p.W} N.`,
+    }) },
+
+  { type: "frq", id: "F-two-dimensional-net-force-accel-frq", unit: "F", diff: "m", label: "m/s²",
+    gen: r => {
+      const m = r.pick([2, 4, 5]), k = r.pick([2, 4, 6, 8]);
+      return { m, k, Fx: 3 * k, Fy: 4 * k, a: (5 * k) / m };
+    },
+    ok: p => dp(p.a, 2),
+    example: { m: 4, k: 4, Fx: 12, Fy: 16, a: 5 },
+    text: p => `Two horizontal ropes pull simultaneously on a ${p.m} kg crate sliding on frictionless ice: one pulls east with ${p.Fx} N and the other pulls north with ${p.Fy} N. What is the magnitude of the crate’s acceleration?`,
+    answer: p => Math.hypot(p.Fx, p.Fy) / p.m,
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.Fx,
+      y: p.Fy,
+      xLabel: `${p.Fx} N (E)`,
+      yLabel: `${p.Fy} N (N)`,
+      resultLabel: "F_net = ?",
+      description: `Perpendicular horizontal forces ${p.Fx} N east and ${p.Fy} N north acting on a ${p.m} kg crate.`,
+    }) },
+
+  { type: "frq", id: "F-grav-field-null-point-frq", unit: "F", diff: "h", label: "m",
+    gen: r => {
+      const ratio = r.pick([2, 3]);
+      const mult = ratio * ratio;
+      const d = (1 + ratio) * r.pick([10, 15, 20, 25, 30]);
+      return { ratio, mult, d, x: d / (1 + ratio) };
+    },
+    ok: p => isInt(p.x),
+    example: { ratio: 2, mult: 4, d: 60, x: 20 },
+    text: p => `Two planets of masses M and ${p.mult}M have centers separated by ${p.d} m. How far from the center of the smaller planet M (between the two planets) is the net gravitational field zero?`,
+    answer: p => p.d / (1 + p.ratio),
+    diagram: p => ({
+      type: "force-diagram",
+      surface: "none",
+      massLabel: "P (g = 0)",
+      forces: [
+        { x: -40, y: 0, label: "g_M" },
+        { x: 40, y: 0, label: `g_${p.mult}M` },
+      ],
+      description: `Balanced gravitational field vectors at the null point between masses M and ${p.mult}M separated by ${p.d} m.`,
+    }) },
+
+  { type: "mc", id: "F-kepler-third-law-period-ratio-mc", unit: "F", diff: "m",
+    gen: r => {
+      const T = r.pick([1, 2, 3]), k = r.pick([4, 9]);
+      return { T, k, T2: T * Math.pow(k, 1.5), sqrtK: Math.sqrt(k) };
+    },
+    example: { T: 2, k: 4, T2: 16, sqrtK: 2 },
+    text: p => `Planet A orbits a star in a circular orbit of radius R with an orbital period of ${p.T} yr. Planet B orbits the same star in a circular orbit of radius ${p.k}R. What is Planet B’s orbital period?`,
+    correct: p => `${p.T2} yr`,
+    wrong: p => [`${p.T * p.k} yr`, `${p.T * p.k * p.k} yr`, `${p.T * p.sqrtK} yr`],
+    diagram: p => ({
+      type: "circular-motion",
+      variant: "orbit",
+      radiusLabel: `R_B = ${p.k}R`,
+      speedLabel: `T_A = ${p.T} yr`,
+      inwardLabel: "F_g",
+      description: `Circular orbit of radius ${p.k}R compared with inner circular orbit of radius R.`,
+    }) },
+
+  { type: "frq", id: "F-flat-curve-max-speed-frq", unit: "F", diff: "m", label: "m/s",
+    gen: r => {
+      const pairs = [
+        { v: 10, mu: 0.5, R: 20 },
+        { v: 12, mu: 0.4, R: 36 },
+        { v: 15, mu: 0.5, R: 45 },
+        { v: 16, mu: 0.4, R: 64 },
+        { v: 20, mu: 0.4, R: 100 },
+        { v: 20, mu: 0.5, R: 80 },
+        { v: 20, mu: 0.8, R: 50 },
+      ];
+      return r.pick(pairs);
+    },
+    example: { v: 15, mu: 0.5, R: 45 },
+    text: p => `A car drives around a flat horizontal circular curve of radius ${p.R} m. If the coefficient of static friction between the tires and the road is ${f1(p.mu)} (g = 10 m/s²), what is the maximum speed the car can have without skidding?`,
+    answer: p => Math.sqrt(p.mu * 10 * p.R),
+    diagram: p => ({
+      type: "circular-motion",
+      variant: "flat-curve",
+      radiusLabel: `R = ${p.R} m`,
+      speedLabel: "v_max = ?",
+      inwardLabel: `f_s (μ_s = ${f1(p.mu)})`,
+      description: `Top view of a car on a flat circular curve of radius ${p.R} m with static friction coefficient ${f1(p.mu)}.`,
+    }) },
+
+  { type: "frq", id: "F-banked-curve-speed-frq", unit: "F", diff: "h", label: "m/s",
+    gen: r => r.pick([
+      { deg: 45, R: 10, v: 10, tan: 1 },
+      { deg: 45, R: 40, v: 20, tan: 1 },
+      { deg: 45, R: 90, v: 30, tan: 1 },
+      { deg: 37, R: 30, v: 15, tan: 0.75 },
+      { deg: 37, R: 120, v: 30, tan: 0.75 },
+    ]),
+    example: { deg: 45, R: 40, v: 20, tan: 1 },
+    text: p => `A car drives around a frictionless curve of radius ${p.R} m banked at ${p.deg}° above the horizontal${p.deg === 37 ? " (take tan 37° = 0.75)" : ""} with g = 10 m/s². At what speed does the car round the curve without relying on friction?`,
+    answer: p => Math.sqrt(10 * p.R * p.tan),
+    diagram: p => ({
+      type: "circular-motion",
+      variant: "flat-curve",
+      radiusLabel: `R = ${p.R} m`,
+      speedLabel: `banked ${p.deg}°`,
+      inwardLabel: "N sin θ",
+      description: `Car on a frictionless curve of radius ${p.R} m banked at ${p.deg}°.`,
+    }) },
+
+  { type: "frq", id: "F-vertical-circle-bottom-normal-frq", unit: "F", diff: "m", label: "N",
+    gen: r => {
+      const m = r.pick([2, 3, 4, 5]), R = r.pick([2, 4, 5]), v = r.pick([4, 6, 8, 10]);
+      return { m, R, v, ac: (v * v) / R };
+    },
+    ok: p => isInt(p.m * (10 + p.ac)),
+    example: { m: 2, R: 4, v: 8, ac: 16 },
+    text: p => `A ${p.m} kg cart moves at ${p.v} m/s through the bottom of a vertical circular dip of radius ${p.R} m (g = 10 m/s²). What upward normal force does the track exert on the cart at the bottom?`,
+    answer: p => p.m * (10 + (p.v * p.v) / p.R),
+    diagram: p => ({
+      type: "circular-motion",
+      variant: "dip",
+      massLabel: `${p.m} kg`,
+      speedLabel: `${p.v} m/s`,
+      radiusLabel: `R = ${p.R} m`,
+      description: `A ${p.m} kg cart passing at ${p.v} m/s through the bottom of a circular dip of radius ${p.R} m.`,
+    }) },
+
+  { type: "mc", id: "F-vertical-circle-top-min-speed-mc", unit: "F", diff: "m",
+    gen: r => {
+      const R = r.pick([10, 40, 90, 160]);
+      return { R, v: Math.sqrt(10 * R) };
+    },
+    example: { R: 40, v: 20 },
+    text: p => `A roller-coaster cart travels around the inside of a vertical circular loop of radius ${p.R} m (g = 10 m/s²). What is the minimum speed at the very top of the loop needed for the cart to remain in contact with the track?`,
+    correct: p => `${p.v} m/s`,
+    wrong: p => [`${p.v / 2} m/s`, `${2 * p.v} m/s`, `${10 * p.R} m/s`],
+    diagram: p => ({
+      type: "circular-motion",
+      variant: "orbit",
+      radiusLabel: `R = ${p.R} m`,
+      speedLabel: "v_min = ?",
+      inwardLabel: "F_g (N = 0)",
+      description: `Cart at the top of a vertical circular loop of radius ${p.R} m at threshold contact.`,
+    }) },
+
+  { type: "mc", id: "F-incline-min-static-mu-mc", unit: "F", diff: "m",
+    gen: r => r.pick([
+      { deg: 30, ans: "0.58", wrong: ["0.50", "0.87", "1.73"] },
+      { deg: 37, ans: "0.75", wrong: ["0.60", "0.80", "1.33"] },
+      { deg: 45, ans: "1.00", wrong: ["0.50", "0.71", "1.41"] },
+      { deg: 53, ans: "1.33", wrong: ["0.60", "0.75", "0.80"] },
+    ]),
+    example: { deg: 37, ans: "0.75", wrong: ["0.60", "0.80", "1.33"] },
+    text: p => `A wooden crate rests on an adjustable ramp whose angle above the horizontal is slowly increased. The crate just begins to slip when the ramp reaches ${p.deg}°. What is the coefficient of static friction between the crate and the ramp?`,
+    correct: p => p.ans,
+    wrong: p => p.wrong,
+    diagram: p => ({
+      type: "incline-plane",
+      angleDegrees: p.deg,
+      massLabel: "crate",
+      muLabel: "μ_s = ?",
+      motionDir: "down",
+      description: `Crate on a ${p.deg}° ramp at the threshold of slipping.`,
+    }) },
+
+  { type: "frq", id: "F-stacked-blocks-max-force-frq", unit: "F", diff: "h", label: "N",
+    gen: r => {
+      const m1 = r.pick([2, 3, 4]), m2 = r.pick([3, 5, 6]), mu = r.pick([0.2, 0.3, 0.4, 0.5]);
+      return { m1, m2, mu, F: (m1 + m2) * 10 * mu };
+    },
+    ok: p => isInt(p.F),
+    example: { m1: 2, m2: 3, mu: 0.4, F: 20 },
+    text: p => `A ${p.m1} kg block rests directly on top of a ${p.m2} kg block that sits on a frictionless horizontal floor. The coefficient of static friction between the two blocks is ${f1(p.mu)} (g = 10 m/s²). What is the maximum horizontal pulling force F that can be applied to the lower ${p.m2} kg block before the top block slips?`,
+    answer: p => (p.m1 + p.m2) * 10 * p.mu,
+    diagram: p => ({
+      type: "force-diagram",
+      surface: "floor",
+      massLabel: `${p.m1}+${p.m2} kg`,
+      muLabel: `μ_s(top) = ${f1(p.mu)}`,
+      forces: [
+        { x: 60, y: 0, label: "F = ?" },
+        { x: 0, y: 50, label: "F_N" },
+        { x: 0, y: -50, label: `${10 * (p.m1 + p.m2)} N` },
+      ],
+      description: `Stacked ${p.m1} kg and ${p.m2} kg blocks pulled by horizontal force F on a frictionless floor.`,
+    }) },
+
+  { type: "frq", id: "F-parallel-springs-extension-frq", unit: "F", diff: "m", label: "m",
+    gen: r => {
+      const pairs = [
+        { k1: 40, k2: 60, m: 5 },
+        { k1: 50, k2: 150, m: 4 },
+        { k1: 100, k2: 150, m: 5 },
+        { k1: 80, k2: 120, m: 6 },
+        { k1: 100, k2: 300, m: 8 },
+      ];
+      const pick = r.pick(pairs);
+      return { ...pick, x: (10 * pick.m) / (pick.k1 + pick.k2) };
+    },
+    example: { k1: 40, k2: 60, m: 5, x: 0.5 },
+    text: p => `A ${p.m} kg block hangs at rest side-by-side from two vertical springs connected in parallel, with spring constants ${p.k1} N/m and ${p.k2} N/m (g = 10 m/s²). By how much do the springs stretch?`,
+    answer: p => (10 * p.m) / (p.k1 + p.k2),
+    diagram: p => ({
+      type: "oscillation",
+      orientation: "vertical",
+      amplitude: 1,
+      stretched: true,
+      massLabel: `${p.m} kg`,
+      kLabel: `parallel: ${p.k1}, ${p.k2} N/m`,
+      dimLabel: "Δx = ?",
+      description: `A ${p.m} kg block suspended in equilibrium from parallel springs of constants ${p.k1} N/m and ${p.k2} N/m.`,
+    }) },
+
+  { type: "frq", id: "F-series-springs-extension-frq", unit: "F", diff: "h", label: "m",
+    gen: r => {
+      const pairs = [
+        { k1: 100, k2: 100, m: 4 },
+        { k1: 100, k2: 200, m: 6 },
+        { k1: 50, k2: 100, m: 3 },
+        { k1: 150, k2: 300, m: 9 },
+        { k1: 200, k2: 200, m: 6 },
+      ];
+      const pick = r.pick(pairs);
+      return { ...pick, x: (10 * pick.m) / pick.k1 + (10 * pick.m) / pick.k2 };
+    },
+    example: { k1: 100, k2: 200, m: 6, x: 0.9 },
+    text: p => `Two massless springs of constants ${p.k1} N/m and ${p.k2} N/m are connected end-to-end in series and hung vertically with a ${p.m} kg block at the bottom (g = 10 m/s²). What is the total stretch of the two-spring system at equilibrium?`,
+    answer: p => (10 * p.m) / p.k1 + (10 * p.m) / p.k2,
+    diagram: p => ({
+      type: "oscillation",
+      orientation: "vertical",
+      amplitude: 1,
+      stretched: true,
+      massLabel: `${p.m} kg`,
+      kLabel: `series: ${p.k1}, ${p.k2} N/m`,
+      dimLabel: "Δx_total = ?",
+      description: `A ${p.m} kg block suspended from series springs of constants ${p.k1} N/m and ${p.k2} N/m.`,
+    }) },
 ];

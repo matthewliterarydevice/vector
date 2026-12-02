@@ -824,4 +824,244 @@ module.exports = [
       dimLabel: `drop = ${n(p.L + p.x)} m`,
       description: `A ${p.m} kg block attached to a vertical spring of natural length ${p.L} m dropping ${n(p.L + p.x)} m.`,
     }) },
+
+  // ------------------------------------------------------------------ AP Physics 1 CED coverage additions
+  { type: "mc", id: "E-ke-reference-frame-mc", unit: "E", diff: "e",
+    gen: r => {
+      const m = r.pick([4, 6, 8]), v = r.pick([5, 10, 12]);
+      return { m, v, K: 0.5 * m * v * v };
+    },
+    example: { m: 4, v: 10, K: 200 },
+    text: p => `A ${p.m} kg crate sits at rest on the floor of a train moving along a straight track at ${p.v} m/s relative to the ground. What is the crate’s kinetic energy relative to the ground vs relative to the train?`,
+    correct: p => `${p.K} J relative to the ground, 0 J relative to the train`,
+    wrong: p => [
+      "0 J relative to both frames because the crate does not slide on the train floor",
+      `${p.K} J relative to both frames because kinetic energy is invariant across frames`,
+      `${2 * p.K} J relative to the ground, ${p.K} J relative to the train`,
+    ],
+    diagram: p => ({
+      type: "force-diagram",
+      surface: "floor",
+      massLabel: `${p.m} kg`,
+      accelLabel: `train: ${p.v} m/s`,
+      accelDir: "right",
+      forces: [
+        { x: 0, y: 40, label: "F_N" },
+        { x: 0, y: -40, label: `${10 * p.m} N` },
+      ],
+      description: `A ${p.m} kg crate resting on the floor of a train moving at ${p.v} m/s.`,
+    }) },
+
+  { type: "frq", id: "E-fx-graph-signed-net-work-frq", unit: "E", diff: "m", label: "J",
+    gen: r => {
+      const F1 = r.pick([10, 12, 16]), x1 = r.pick([4, 5, 6]), F2 = r.pick([4, 6]), dx = r.pick([2, 3]);
+      return { F1, x1, F2, dx, x2: x1 + dx, W: F1 * x1 - F2 * dx };
+    },
+    ok: p => p.W > 0,
+    example: { F1: 12, x1: 5, F2: 4, dx: 3, x2: 8, W: 48 },
+    text: p => `A crate moves along the +x axis from x = 0 to x = ${p.x2} m under a horizontal force F_x that equals +${p.F1} N from x = 0 to x = ${p.x1} m and reverses to −${p.F2} N from x = ${p.x1} m to x = ${p.x2} m. What is the net work done on the crate?`,
+    answer: p => p.F1 * p.x1 - p.F2 * p.dx,
+    diagram: p => ({
+      type: "xy-graph",
+      points: [
+        { x: 0, y: p.F1, label: `+${p.F1}` },
+        { x: p.x1, y: p.F1 },
+        { x: p.x1, y: -p.F2 },
+        { x: p.x2, y: -p.F2, label: `-${p.F2}` },
+      ],
+      xTicks: [{ value: p.x1, label: `${p.x1} m` }, { value: p.x2, label: `${p.x2} m` }],
+      yLabel: "F_x (N)",
+      xLabel: "x (m)",
+      shadeArea: true,
+      areaLabel: "W_net = ?",
+      description: `Force-position graph with +${p.F1} N over ${p.x1} m followed by -${p.F2} N over ${p.dx} m.`,
+    }) },
+
+  { type: "frq", id: "E-spring-work-between-extensions-frq", unit: "E", diff: "h", label: "J",
+    gen: r => {
+      const k = r.pick([200, 400]);
+      const [x1, x2] = r.pick([[0.1, 0.2], [0.1, 0.3], [0.2, 0.4], [0.1, 0.4]]);
+      return { k, x1, x2, W: 0.5 * k * (x2 * x2 - x1 * x1) };
+    },
+    example: { k: 200, x1: 0.1, x2: 0.3, W: 8 },
+    text: p => `An external hand slowly stretches a horizontal spring of spring constant ${p.k} N/m from an initial extension of ${f1(p.x1)} m to a final extension of ${f1(p.x2)} m. How much work does the hand do on the spring?`,
+    answer: p => 0.5 * p.k * (p.x2 * p.x2 - p.x1 * p.x1),
+    diagram: p => ({
+      type: "oscillation",
+      orientation: "horizontal",
+      amplitude: p.x2,
+      stretched: true,
+      massLabel: "block",
+      kLabel: `k = ${p.k} N/m`,
+      dimLabel: `${f1(p.x1)} m to ${f1(p.x2)} m`,
+      description: `Horizontal spring with k = ${p.k} N/m stretched from ${f1(p.x1)} m to ${f1(p.x2)} m.`,
+    }) },
+
+  { type: "mc", id: "E-grav-potential-universal-mc", unit: "E", diff: "m",
+    gen: r => {
+      const k = r.pick([2, 3, 4]), U0 = k * k * r.pick([10, 20]);
+      return { k, U0 };
+    },
+    example: { k: 2, U0: 40 },
+    text: p => `A satellite orbits a planet at distance r from the planet’s center, where the planet–satellite gravitational potential energy is −${p.U0} MJ (with U = 0 at infinite separation). If the satellite moves to a circular orbit of radius ${p.k}r, what is the new gravitational potential energy?`,
+    correct: p => `-${p.U0 / p.k} MJ`,
+    wrong: p => [`-${p.U0 * p.k} MJ`, `+${p.U0 / p.k} MJ`, `-${p.U0 / (p.k * p.k)} MJ`],
+    diagram: p => ({
+      type: "circular-motion",
+      variant: "orbit",
+      radiusLabel: `r to ${p.k}r`,
+      speedLabel: `U_i = -${p.U0} MJ`,
+      inwardLabel: "F_g",
+      description: `Satellite moving from orbital radius r to ${p.k}r around a planet.`,
+    }) },
+
+  { type: "frq", id: "E-grav-potential-two-masses-change-frq", unit: "E", diff: "h", label: "MJ",
+    gen: r => {
+      const k = r.pick([2, 3, 4]), U0 = k * r.pick([20, 30, 40]);
+      return { k, U0, dU: U0 - U0 / k };
+    },
+    example: { k: 3, U0: 90, dU: 60 },
+    text: p => `A probe starts at distance R from a planet’s center where the planet–probe gravitational potential energy is −${p.U0} MJ. How much work must the probe’s engines do to move it slowly (negligible kinetic energy change) out to distance ${p.k}R?`,
+    answer: p => p.U0 - p.U0 / p.k,
+    diagram: p => ({
+      type: "circular-motion",
+      variant: "orbit",
+      radiusLabel: `R to ${p.k}R`,
+      speedLabel: `U_i = -${p.U0} MJ`,
+      inwardLabel: "ΔU_g = ?",
+      description: `Probe moving slowly from radius R to ${p.k}R from a planet center.`,
+    }) },
+
+  { type: "mc", id: "E-escape-speed-scaling-mc", unit: "E", diff: "m",
+    gen: r => r.pick([
+      { kM: 4, kR: 1, ans: "2 v_esc", wrong: ["4 v_esc", "v_esc / 2", "v_esc"] },
+      { kM: 8, kR: 2, ans: "2 v_esc", wrong: ["4 v_esc", "16 v_esc", "√2 v_esc"] },
+      { kM: 9, kR: 1, ans: "3 v_esc", wrong: ["9 v_esc", "√3 v_esc", "v_esc / 3"] },
+      { kM: 1, kR: 4, ans: "v_esc / 2", wrong: ["v_esc / 4", "2 v_esc", "4 v_esc"] },
+      { kM: 2, kR: 8, ans: "v_esc / 2", wrong: ["v_esc / 4", "4 v_esc", "v_esc / √2"] },
+    ]),
+    example: { kM: 4, kR: 1, ans: "2 v_esc", wrong: ["4 v_esc", "v_esc / 2", "v_esc"] },
+    text: p => `Planet X has mass M, radius R, and surface escape speed v_esc. Planet Y has mass ${p.kM}M and radius ${p.kR}R. What is the surface escape speed from Planet Y?`,
+    correct: p => p.ans,
+    wrong: p => p.wrong,
+    diagram: p => ({
+      type: "circular-motion",
+      variant: "orbit",
+      radiusLabel: `R_Y = ${p.kR}R`,
+      speedLabel: `M_Y = ${p.kM}M`,
+      inwardLabel: "v_esc = ?",
+      description: `Escape speed comparison for a planet with mass ${p.kM}M and radius ${p.kR}R.`,
+    }) },
+
+  { type: "frq", id: "E-escape-from-surface-g-frq", unit: "E", diff: "h", label: "km/s",
+    gen: r => r.pick([
+      { g: 10, Rkm: 1250, v: 5 },
+      { g: 9, Rkm: 2000, v: 6 },
+      { g: 8, Rkm: 4000, v: 8 },
+      { g: 10, Rkm: 5000, v: 10 },
+      { g: 10, Rkm: 7200, v: 12 },
+    ]),
+    example: { g: 10, Rkm: 5000, v: 10 },
+    text: p => `A spherical planet has radius ${p.Rkm} km and surface gravitational field strength ${p.g} m/s². Neglecting atmospheric drag, what is the escape speed from the planet’s surface in km/s?`,
+    answer: p => Math.sqrt(2 * p.g * p.Rkm * 1000) / 1000,
+    diagram: p => ({
+      type: "circular-motion",
+      variant: "orbit",
+      radiusLabel: `R = ${p.Rkm} km`,
+      speedLabel: "v_esc = ?",
+      inwardLabel: `g = ${p.g} m/s²`,
+      description: `Spherical planet of radius ${p.Rkm} km and surface field ${p.g} m/s².`,
+    }) },
+
+  { type: "frq", id: "E-potential-curve-kinetic-frq", unit: "E", diff: "m", label: "J",
+    gen: r => {
+      const uMin = r.pick([10, 15, 20]), uEdge = uMin + r.pick([20, 30]), E = uEdge + r.pick([10, 15, 20]);
+      return { uMin, uEdge, E, K: E - uMin };
+    },
+    example: { uMin: 15, uEdge: 35, E: 55, K: 40 },
+    text: p => `A particle in a conservative system has total mechanical energy ${p.E} J and potential energy U(x) shown in the graph (equal to ${p.uEdge} J at x = 0 and x = 4 m, and dipping to ${p.uMin} J at x = 2 m). What is the particle’s kinetic energy when it passes x = 2 m?`,
+    answer: p => p.E - p.uMin,
+    diagram: p => ({
+      type: "xy-graph",
+      points: [
+        { x: 0, y: p.uEdge, label: `${p.uEdge}` },
+        { x: 2, y: p.uMin, label: `${p.uMin} J` },
+        { x: 4, y: p.uEdge, label: `${p.uEdge}` },
+      ],
+      xTicks: [{ value: 2, label: "2 m" }, { value: 4, label: "4 m" }],
+      yLabel: "U (J)",
+      xLabel: "x (m)",
+      shadeArea: false,
+      areaLabel: `E_tot = ${p.E} J`,
+      description: `Potential energy curve U(x) dipping to ${p.uMin} J at x = 2 m with total energy ${p.E} J.`,
+    }) },
+
+  { type: "mc", id: "E-potential-curve-turning-point-mc", unit: "E", diff: "m",
+    gen: r => {
+      const E = r.pick([40, 50, 60]), xTurn = r.pick([3, 4, 5]), u0 = 10, uMax = E + 20;
+      return { E, xTurn, u0, uMax };
+    },
+    example: { E: 40, xTurn: 4, u0: 10, uMax: 60 },
+    text: p => `An object moving along the x-axis has total mechanical energy ${p.E} J and potential energy U(x) increasing steadily from ${p.u0} J at x = 0 to ${p.E} J at x = ${p.xTurn} m and ${p.uMax} J at x = ${p.xTurn + 2} m. Moving rightward from x = 0, what happens at x = ${p.xTurn} m?`,
+    correct: p => `It reaches a turning point (K = 0) at x = ${p.xTurn} m and reverses direction`,
+    wrong: p => [
+      `It achieves maximum speed at x = ${p.xTurn} m and keeps moving past x = ${p.xTurn + 2} m`,
+      `Its kinetic energy becomes −${p.uMax - p.E} J beyond x = ${p.xTurn} m`,
+      `It stops permanently at x = ${p.xTurn} m because potential energy cannot decrease`,
+    ],
+    diagram: p => ({
+      type: "xy-graph",
+      points: [
+        { x: 0, y: p.u0, label: `${p.u0}` },
+        { x: p.xTurn, y: p.E, label: `${p.E} J` },
+        { x: p.xTurn + 2, y: p.uMax, label: `${p.uMax}` },
+      ],
+      xTicks: [{ value: p.xTurn, label: `${p.xTurn} m` }],
+      yLabel: "U (J)",
+      xLabel: "x (m)",
+      shadeArea: false,
+      areaLabel: `E_tot = ${p.E} J`,
+      description: `Rising potential energy curve reaching E_tot = ${p.E} J at x = ${p.xTurn} m.`,
+    }) },
+
+  { type: "mc", id: "E-system-choice-earth-included-mc", unit: "E", diff: "e",
+    gen: r => ({ m: r.pick([2, 3, 4, 5]), h: r.pick([5, 8, 10, 12]) }),
+    example: { m: 2, h: 10 },
+    text: p => `A ${p.m} kg ball is dropped from rest from a height of ${p.h} m above the ground (ignoring air resistance). Comparing the ball-only system with the ball + Earth system as the ball falls, which statement is true?`,
+    correct: "Gravity does positive external work on the ball-only system, whereas total mechanical energy is conserved in the ball + Earth system",
+    wrong: p => [
+      "Gravitational potential energy decreases in both the ball-only system and the ball + Earth system",
+      `The net external work done on the ball + Earth system equals ${10 * p.m * p.h} J`,
+      "Total mechanical energy is conserved in the ball-only system because gravity acts downward",
+    ],
+    diagram: p => ({
+      type: "energy-transfer",
+      fromLabel: `y = ${p.h} m`,
+      toLabel: "y = 0 (ground)",
+      transferLabel: "system choice",
+      note: `Ball (${p.m} kg) vs Ball + Earth`,
+      description: `Comparison of ball-only and ball+Earth energy systems as a ${p.m} kg ball falls ${p.h} m.`,
+    }) },
+
+  { type: "frq", id: "E-instantaneous-power-accelerating-frq", unit: "E", diff: "m", label: "W",
+    gen: r => {
+      const m = r.pick([2, 3, 4, 5]), a = r.pick([2, 3, 4]), t = r.pick([2, 3, 4, 5]);
+      return { m, a, t, F: m * a, v: a * t, P: m * a * a * t };
+    },
+    example: { m: 2, a: 3, t: 4, F: 6, v: 12, P: 72 },
+    text: p => `A ${p.m} kg cart starts from rest on a frictionless horizontal track and is pulled by a constant horizontal net force of ${p.F} N. What instantaneous power is delivered to the cart at t = ${p.t} s?`,
+    answer: p => p.F * (p.F / p.m) * p.t,
+    diagram: p => ({
+      type: "force-diagram",
+      surface: "floor",
+      massLabel: `${p.m} kg`,
+      accelLabel: `t = ${p.t} s (P = ?)`,
+      accelDir: "right",
+      forces: [
+        { x: p.F, y: 0, label: `${p.F} N` },
+        { x: 0, y: 10 * p.m, label: "F_N" },
+        { x: 0, y: -10 * p.m, label: `${10 * p.m} N` },
+      ],
+      description: `A ${p.m} kg cart starting from rest pulled by ${p.F} N for ${p.t} s.`,
+    }) },
 ];

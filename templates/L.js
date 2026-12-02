@@ -837,4 +837,166 @@ module.exports = [
       noteLabel: "Top pivot, K_after = ?",
       description: `A ${p.m} kg putty ball sticking to the bottom tip of a top-pivoted ${p.M} kg rod.`,
     }) },
+
+  // ------------------------------------------------------------------ AP Physics 1 CED coverage additions
+  { type: "frq", id: "L-torque-angle-graph-work-frq", unit: "L", diff: "m", label: "J",
+    gen: r => ({ tauMax: r.pick([10, 12, 16, 20]), theta: r.pick([3, 4, 5, 6]) }),
+    example: { tauMax: 12, theta: 4 },
+    text: p => `A flywheel initially at rest experiences a net torque that increases linearly from 0 N·m at θ = 0 to ${p.tauMax} N·m at θ = ${p.theta} rad. What is the rotational work done on the flywheel (and thus its final rotational kinetic energy) at θ = ${p.theta} rad?`,
+    answer: p => 0.5 * p.tauMax * p.theta,
+    diagram: p => ({
+      type: "xy-graph",
+      points: [
+        { x: 0, y: 0 },
+        { x: p.theta, y: p.tauMax, label: `${p.tauMax} N·m` },
+      ],
+      xTicks: [{ value: p.theta, label: `${p.theta} rad` }],
+      yLabel: "τ (N·m)",
+      xLabel: "θ (rad)",
+      shadeArea: true,
+      areaLabel: "W = ?",
+      description: `Triangular torque-angle graph rising from 0 to ${p.tauMax} N·m over ${p.theta} rad.`,
+    }) },
+
+  { type: "mc", id: "L-rolling-static-friction-work-mc", unit: "L", diff: "e",
+    gen: r => ({ m: r.pick([2, 3, 4, 5]), h: r.pick([2, 3, 4, 5]), deg: r.pick([30, 37]) }),
+    example: { m: 3, h: 4, deg: 30 },
+    text: p => `A ${p.m} kg uniform solid sphere rolls without slipping down a rough ${p.deg}° ramp of vertical height ${p.h} m. How much work does static friction do on the sphere during the descent?`,
+    correct: "0 J, because the instantaneous contact point on the ramp is at rest",
+    wrong: p => [
+      `−${5 * p.m * p.h} J, because friction points up the ramp opposite the motion`,
+      `+${2 * p.m * p.h} J, because friction causes the sphere’s angular acceleration`,
+      `−${10 * p.m * p.h} J, equal to the loss in gravitational potential energy`,
+    ],
+    diagram: p => ({
+      type: "incline-plane",
+      angleDegrees: p.deg,
+      massLabel: `${p.m} kg sphere`,
+      muLabel: "rolls (no slip)",
+      motionDir: "down",
+      description: `A ${p.m} kg solid sphere rolling without slipping down a ${p.deg}° ramp of height ${p.h} m.`,
+    }) },
+
+  { type: "mc", id: "L-rolling-race-incline-ranking-mc", unit: "L", diff: "m",
+    gen: r => ({ h: r.pick([2, 3, 4]), deg: r.pick([30, 37]) }),
+    example: { h: 3, deg: 30 },
+    text: p => `A solid sphere (I = 2MR²/5), a solid cylinder (I = ½MR²), and a thin hoop (I = MR²) of identical mass and radius are released together from rest at the top of a rough ${p.deg}° ramp of height ${p.h} m and roll without slipping. In what order do they reach the bottom?`,
+    correct: "Solid sphere first, solid cylinder second, thin hoop last",
+    wrong: [
+      "Thin hoop first, solid cylinder second, solid sphere last",
+      "Solid cylinder first, solid sphere second, thin hoop last",
+      "All three reach the bottom simultaneously because they have equal mass and radius",
+    ],
+    diagram: p => ({
+      type: "rotational-system",
+      variant: "rolling-flat",
+      shape: "disk",
+      speedLabel: "race from rest",
+      inertiaLabel: `sphere vs cylinder vs hoop (${p.deg}° ramp)`,
+      description: `Rolling race comparing solid sphere, solid cylinder, and thin hoop on a ${p.deg}° ramp.`,
+    }) },
+
+  { type: "mc", id: "L-rolling-vs-frictionless-slide-height-mc", unit: "L", diff: "h",
+    gen: r => r.pick([
+      { obj: "solid disk (I = ½MR²)", ratio: "1.5 times", wrongRatio: "half" },
+      { obj: "thin hoop (I = MR²)", ratio: "2 times", wrongRatio: "half" },
+      { obj: "solid sphere (I = 2MR²/5)", ratio: "1.4 times", wrongRatio: "0.4 times" },
+    ]),
+    example: { obj: "solid disk (I = ½MR²)", ratio: "1.5 times", wrongRatio: "half" },
+    text: p => `A ${p.obj} rolls without slipping along a level track at speed v and ascends a rough ramp, while an identical-mass block slides without friction at the same speed v up an identical frictionless ramp. How do their maximum vertical heights compare?`,
+    correct: p => `The rolling object reaches ${p.ratio} the block’s maximum height because both translational and rotational kinetic energy convert to potential energy`,
+    wrong: p => [
+      "They reach the exact same height because both start with speed v and the same mass",
+      "The sliding block reaches higher because rotation wastes mechanical energy going uphill",
+      `The rolling object reaches ${p.wrongRatio} the block’s height because only rotational energy lifts it`,
+    ],
+    diagram: p => ({
+      type: "rotational-system",
+      variant: "rolling-flat",
+      shape: p.obj.includes("hoop") ? "hoop" : "disk",
+      speedLabel: "same initial v",
+      omegaLabel: "rolls vs slides",
+      inertiaLabel: p.obj,
+      description: `Comparison of rolling ${p.obj} and sliding block both ascending ramps from equal initial speed v.`,
+    }) },
+
+  { type: "frq", id: "L-satellite-perigee-apogee-speed-frq", unit: "L", diff: "m", label: "km/s",
+    gen: r => {
+      const r1 = r.pick([2, 3, 4]), k = r.pick([2, 3, 4]), v2 = r.pick([2, 3, 4]);
+      return { r1, r2: r1 * k, k, v2, v1: v2 * k };
+    },
+    example: { r1: 2, r2: 6, k: 3, v2: 3, v1: 9 },
+    text: p => `A satellite travels in an elliptical orbit around a planet. At closest approach (${p.r1}×10⁴ km from the planet’s center), its speed is ${p.v1} km/s. What is its speed at the farthest point of the orbit (${p.r2}×10⁴ km from the planet’s center)?`,
+    answer: p => (p.v1 * p.r1) / p.r2,
+    diagram: p => ({
+      type: "rotational-system",
+      variant: "elliptical-orbit",
+      focusLabel: "planet",
+      r1Label: `${p.r1}×10⁴ km`,
+      r2Label: `${p.r2}×10⁴ km`,
+      v1Label: `${p.v1} km/s`,
+      v2Label: "v_2 = ?",
+      description: `Elliptical orbit with perigee radius ${p.r1}e4 km (speed ${p.v1} km/s) and apogee radius ${p.r2}e4 km.`,
+    }) },
+
+  { type: "frq", id: "L-point-particle-linear-to-angular-L-frq", unit: "L", diff: "m", label: "kg·m²/s",
+    gen: r => ({ m: r.pick([2, 3, 4]), v: r.pick([3, 4, 5, 6]), d: r.pick([2, 3, 4]) }),
+    example: { m: 2, v: 5, d: 3 },
+    text: p => `A ${p.m} kg puck slides along a straight line at constant speed ${p.v} m/s on a frictionless horizontal ice sheet. The perpendicular distance from a fixed origin O to the puck’s line of motion is ${p.d} m. What is the magnitude of the puck’s angular momentum about O?`,
+    answer: p => p.m * p.v * p.d,
+    diagram: p => ({
+      type: "circular-motion",
+      variant: "flat-curve",
+      radiusLabel: `d = ${p.d} m`,
+      speedLabel: `${p.m} kg @ ${p.v} m/s`,
+      inwardLabel: "about O",
+      description: `A ${p.m} kg puck moving straight at ${p.v} m/s at perpendicular distance ${p.d} m from origin O.`,
+    }) },
+
+  { type: "frq", id: "L-angular-impulse-tau-t-final-omega-frq", unit: "L", diff: "m", label: "rad/s",
+    gen: r => {
+      const I = r.pick([2, 4, 5]), w0 = r.pick([4, 6, 8]), tauMax = r.pick([8, 12, 16, 20]), t = r.pick([2, 4, 5]);
+      return { I, w0, tauMax, t, dw: (0.5 * tauMax * t) / I };
+    },
+    ok: p => isInt(p.dw),
+    example: { I: 2, w0: 4, tauMax: 12, t: 2, dw: 6 },
+    text: p => `A turntable of rotational inertia ${p.I} kg·m² spins initially at ${p.w0} rad/s. A net torque in the direction of rotation ramps linearly from 0 to ${p.tauMax} N·m and back to 0 over ${p.t} s (a triangular τ–t pulse). What is the turntable’s final angular speed?`,
+    answer: p => p.w0 + (0.5 * p.tauMax * p.t) / p.I,
+    diagram: p => ({
+      type: "xy-graph",
+      points: [
+        { x: 0, y: 0 },
+        { x: p.t / 2, y: p.tauMax, label: `${p.tauMax} N·m` },
+        { x: p.t, y: 0 },
+      ],
+      xTicks: [{ value: p.t, label: `${p.t} s` }],
+      yLabel: "τ (N·m)",
+      xLabel: "t (s)",
+      shadeArea: true,
+      areaLabel: `I = ${p.I}, ω_0 = ${p.w0}`,
+      description: `Triangular torque-time pulse peaking at ${p.tauMax} N·m over ${p.t} s applied to a ${p.I} kg·m² turntable.`,
+    }) },
+
+  { type: "mc", id: "L-rolling-plus-slipping-transition-mc", unit: "L", diff: "h",
+    gen: r => {
+      const vf = r.pick([5, 10, 15]);
+      return { vf, v0: (vf * 7) / 5 };
+    },
+    example: { vf: 5, v0: 7 },
+    text: p => `A uniform solid bowling ball (I = 2MR²/5) is launched horizontally onto a rough bowling lane with initial forward speed ${p.v0} m/s and zero initial spin (ω_0 = 0). Sliding kinetic friction acts until the ball rolls without slipping. Which statement correctly describes this transition and the ball’s speed once pure rolling begins?`,
+    correct: p => `Kinetic friction slows the center of mass while spinning the ball up until v = ωR, reaching ${p.vf} m/s`,
+    wrong: p => [
+      `Kinetic friction speeds up both linear motion and spin until v = ${p.v0} m/s`,
+      `Angular momentum about the lane surface is zero, so the ball eventually stops at 0 m/s`,
+      `No mechanical energy is lost to slipping friction, so pure rolling begins at ${p.v0} m/s`,
+    ],
+    diagram: p => ({
+      type: "rotational-system",
+      variant: "rolling-flat",
+      shape: "disk",
+      speedLabel: `v_0 = ${p.v0} m/s`,
+      omegaLabel: "ω_0 = 0",
+      inertiaLabel: "slips until v = ωR",
+      description: `Solid bowling ball launched at ${p.v0} m/s with zero initial spin transitioning to pure rolling.`,
+    }) },
 ];

@@ -691,12 +691,17 @@ function renderVelocityChangeDiagram(ctx, diagram) {
   ctx.svg.appendChild(svgNode(ctx.doc, "circle", { cx: originX, cy: originY, r: 3.5, class: "question-diagram-point" }));
 
   if (angleDegrees > 0 && angleDegrees < 180) {
-    drawAngleArc(ctx, originX, originY, 22, 0, angleDegrees, `${formatDiagramNumber(angleDegrees)}°`, 13);
+    const arcLabel = diagram.angleLabel || `${formatDiagramNumber(angleDegrees)}°`;
+    drawAngleArc(ctx, originX, originY, 22, 0, angleDegrees, arcLabel, 13);
   }
 
-  svgRichText(ctx, (originX + initialX) / 2, originY + 21, `v_i = ${formatDiagramNumber(initialSpeed)} m/s`, "question-diagram-component-label", "middle");
+  const initialLabel = diagram.initialLabel || `v_i = ${formatDiagramNumber(initialSpeed)} m/s`;
+  const finalLabel = diagram.finalLabel || `v_f = ${formatDiagramNumber(finalSpeed)} m/s`;
+  const diffLabel = diagram.diffLabel || "Δv";
+
+  svgRichText(ctx, (originX + initialX) / 2, originY + 21, initialLabel, "question-diagram-component-label", "middle");
   const vfAnchor = finalX >= originX ? "start" : "end";
-  svgRichText(ctx, finalX + (finalX >= originX ? 8 : -8), finalY - 6, `v_f = ${formatDiagramNumber(finalSpeed)} m/s`, "question-diagram-value", vfAnchor);
+  svgRichText(ctx, finalX + (finalX >= originX ? 8 : -8), finalY - 6, finalLabel, "question-diagram-value", vfAnchor);
 
   // Offset Δv label outward perpendicular to (initial -> final)
   const dvx = finalX - initialX;
@@ -710,7 +715,7 @@ function renderVelocityChangeDiagram(ctx, diagram) {
     ctx,
     (initialX + finalX) / 2 + nx * outSign * 16,
     (originY + finalY) / 2 + ny * outSign * 14,
-    "Δv",
+    diffLabel,
     "question-diagram-change-label",
     "middle",
   );

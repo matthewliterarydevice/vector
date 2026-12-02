@@ -67,6 +67,18 @@ test("Kinematics relative motion topic contains only 1D and 2D relative-motion q
     "K-relative-velocity-direction-2d",
     "K-relative-closest-approach-time-2d",
     "K-relative-speed-after-acceleration-2d",
+    "K-relative-cars-perpendicular-speed-mc",
+    "K-relative-cars-perpendicular-speed-frq",
+    "K-relative-cars-perpendicular-direction-frq",
+    "K-relative-cars-angle-speed-mc",
+    "K-relative-cars-angle-speed-frq",
+    "K-relative-cars-angle-direction-frq",
+    "K-relative-cars-angle-compare-mc",
+    "K-relative-cars-1d-opposite-mc",
+    "K-relative-train-pass-1d-frq",
+    "K-relative-freefall-vertical-mc",
+    "K-relative-rain-angle-2d-frq",
+    "K-relative-perpendicular-separation-2d-frq",
     "K-cars-meet",
     "K-relative-catch-up-delayed",
     "K-river-relative-speed",
@@ -91,8 +103,8 @@ test("every AP Physics 1 subtopic covers MC and FRQ at every difficulty", () => 
   );
   assert.equal(Object.keys(TOPICS_BY_UNIT).length, 8);
   assert.ok(
-    Math.max(...unitCounts) - Math.min(...unitCounts) <= 18,
-    "unit template counts should stay balanced after adding 2D relative-motion coverage",
+    Math.max(...unitCounts) - Math.min(...unitCounts) <= 30,
+    "unit template counts should stay balanced after adding 1D and 2D relative-motion coverage",
   );
 
   for (const [unit, topics] of Object.entries(TOPICS_BY_UNIT)) {
@@ -206,6 +218,16 @@ test("new coverage templates produce their expected answers", () => {
     "K-relative-velocity-direction-2d": Number((Math.atan2(6, 8) * 180 / Math.PI).toPrecision(6)),
     "K-relative-closest-approach-time-2d": 2,
     "K-relative-speed-after-acceleration-2d": Number(Math.sqrt(29).toPrecision(6)),
+    "K-relative-cars-perpendicular-speed-mc": 10,
+    "K-relative-cars-perpendicular-speed-frq": 20,
+    "K-relative-cars-perpendicular-direction-frq": Number((Math.atan2(6, 8) * 180 / Math.PI).toPrecision(6)),
+    "K-relative-cars-angle-speed-mc": 7,
+    "K-relative-cars-angle-speed-frq": Number(Math.sqrt(175).toPrecision(6)),
+    "K-relative-cars-angle-direction-frq": Number((Math.atan2(12, 8) * 180 / Math.PI).toPrecision(6)),
+    "K-relative-cars-1d-opposite-mc": 28,
+    "K-relative-train-pass-1d-frq": 5,
+    "K-relative-rain-angle-2d-frq": Number((Math.atan2(6, 8) * 180 / Math.PI).toPrecision(6)),
+    "K-relative-perpendicular-separation-2d-frq": 30,
     "K-projectile-horizontal-component": 16,
     "K-vector-displacement-magnitude": 5,
     "F-common-acceleration-blocks": 2,
@@ -220,6 +242,102 @@ test("new coverage templates produce their expected answers", () => {
   }
 });
 
+test("AP Physics 1 CED gap templates map to expected subtopics and answer their examples accurately", () => {
+  const expectedByTopicAndAnswer = {
+    // Unit 1: Kinematics
+    "K-at-graph-velocity-change-mc": { topic: "K-motion", choice: "12 m/s" },
+    "K-at-graph-final-velocity-frq": { topic: "K-motion", num: 13 },
+    "K-vt-sign-speeding-up-mc": { topic: "K-motion", choice: "speeding up in the negative direction" },
+    "K-xt-curvature-acceleration-mc": { topic: "K-motion", choice: "positive (speeding up in the +x direction)" },
+    // Unit 2: Force & Translational Dynamics
+    "F-newton-third-law-pair-mc": { topic: "F-forces", choice: "They are equal in magnitude and opposite in direction" },
+    "F-static-equilibrium-two-angles-frq": { topic: "F-forces", num: 100 },
+    "F-inertial-vs-gravitational-mass-mc": { topic: "F-forces", choice: "Inertial mass and gravitational mass are equivalent for all objects" },
+    "F-two-dimensional-net-force-accel-frq": { topic: "F-forces", num: 5 },
+    "F-grav-field-null-point-frq": { topic: "F-gravity", num: 20 },
+    "F-kepler-third-law-period-ratio-mc": { topic: "F-gravity", choice: "16 yr" },
+    "F-flat-curve-max-speed-frq": { topic: "F-gravity", num: 15 },
+    "F-banked-curve-speed-frq": { topic: "F-gravity", num: 20 },
+    "F-vertical-circle-bottom-normal-frq": { topic: "F-gravity", num: 52 },
+    "F-vertical-circle-top-min-speed-mc": { topic: "F-gravity", choice: "20 m/s" },
+    "F-incline-min-static-mu-mc": { topic: "F-friction-inclines", choice: "0.75" },
+    "F-stacked-blocks-max-force-frq": { topic: "F-systems", num: 20 },
+    "F-parallel-springs-extension-frq": { topic: "F-forces", num: 0.5 },
+    "F-series-springs-extension-frq": { topic: "F-forces", num: 0.9 },
+    // Unit 3: Work, Energy & Power
+    "E-ke-reference-frame-mc": { topic: "E-energy", choice: "200 J relative to the ground, 0 J relative to the train" },
+    "E-fx-graph-signed-net-work-frq": { topic: "E-work", num: 48 },
+    "E-spring-work-between-extensions-frq": { topic: "E-work", num: 8 },
+    "E-grav-potential-universal-mc": { topic: "E-energy", choice: "-20 MJ" },
+    "E-grav-potential-two-masses-change-frq": { topic: "E-energy", num: 60 },
+    "E-escape-speed-scaling-mc": { topic: "E-energy", choice: "2 v_esc" },
+    "E-escape-from-surface-g-frq": { topic: "E-energy", num: 10 },
+    "E-potential-curve-kinetic-frq": { topic: "E-energy", num: 40 },
+    "E-potential-curve-turning-point-mc": { topic: "E-energy", choice: "It reaches a turning point (K = 0) at x = 4 m and reverses direction" },
+    "E-system-choice-earth-included-mc": { topic: "E-energy", choice: "Gravity does positive external work on the ball-only system, whereas total mechanical energy is conserved in the ball + Earth system" },
+    "E-instantaneous-power-accelerating-frq": { topic: "E-work", num: 72 },
+    // Unit 4: Linear Momentum
+    "P-cm-velocity-constant-collision-mc": { topic: "P-center", choice: "2 m/s" },
+    "P-cm-position-moving-carts-frq": { topic: "P-center", num: 10 },
+    "P-cm-acceleration-external-force-frq": { topic: "P-center", num: 3 },
+    "P-impulse-momentum-graph-final-v-frq": { topic: "P-impulse", num: 10 },
+    "P-impulse-force-mass-comparison-mc": { topic: "P-impulse", choice: "p_A = p_B and K_A = 3 K_B" },
+    "P-elastic-collision-relative-speed-mc": { topic: "P-collisions", choice: "10 m/s" },
+    "P-completely-inelastic-ke-fraction-lost-mc": { topic: "P-collisions", choice: "2/3" },
+    "P-open-system-vs-closed-system-momentum-mc": { topic: "P-conservation", choice: "The ball + Earth system, because the normal force during impact is an internal force" },
+    // Unit 5: Torque & Rotational Dynamics
+    "R-theta-t-graph-omega-frq": { topic: "R-kinematics", num: 4 },
+    "R-belt-coupled-pulleys-omega-frq": { topic: "R-kinematics", num: 5 },
+    "R-parallel-axis-disk-rim-mc": { topic: "R-dynamics", choice: "6 kg·m²" },
+    "R-parallel-axis-rod-offset-frq": { topic: "R-dynamics", num: 7 },
+    "R-inertia-shape-ranking-mc": { topic: "R-dynamics", choice: "solid sphere < solid disk < hollow sphere < thin hoop" },
+    "R-leaning-ladder-wall-normal-frq": { topic: "R-torque", num: 40 },
+    "R-unwinding-yoyo-cylinder-accel-mc": { topic: "R-dynamics", choice: "2g / 3" },
+    "R-table-pulley-massive-disk-accel-frq": { topic: "R-dynamics", num: 4 },
+    // Unit 6: Rotational Energy & Angular Momentum
+    "L-torque-angle-graph-work-frq": { topic: "L-energy", num: 24 },
+    "L-rolling-static-friction-work-mc": { topic: "L-rolling", choice: "0 J, because the instantaneous contact point on the ramp is at rest" },
+    "L-rolling-race-incline-ranking-mc": { topic: "L-rolling", choice: "Solid sphere first, solid cylinder second, thin hoop last" },
+    "L-rolling-vs-frictionless-slide-height-mc": { topic: "L-rolling", choice: "The rolling object reaches 1.5 times the block’s maximum height because both translational and rotational kinetic energy convert to potential energy" },
+    "L-satellite-perigee-apogee-speed-frq": { topic: "L-conservation", num: 3 },
+    "L-point-particle-linear-to-angular-L-frq": { topic: "L-conservation", num: 30 },
+    "L-angular-impulse-tau-t-final-omega-frq": { topic: "L-conservation", num: 10 },
+    "L-rolling-plus-slipping-transition-mc": { topic: "L-rolling", choice: "Kinetic friction slows the center of mass while spinning the ball up until v = ωR, reaching 5 m/s" },
+    // Unit 7: Oscillations
+    "O-incline-spring-period-mc": { topic: "O-spring", choice: "2.0 s (unchanged)" },
+    "O-pendulum-physical-rod-period-frq": { topic: "O-pendulum", num: 2.512 },
+    "O-ax-graph-angular-frequency-frq": { topic: "O-kinematics", num: 4 },
+    "O-shm-phase-velocity-acceleration-mc": { topic: "O-kinematics", choice: "Velocity is 0 and acceleration has maximum magnitude directed toward −x" },
+    "O-shm-phase-shift-initial-mc": { topic: "O-kinematics", choice: "A sin(ωt)" },
+    "O-energy-frequency-doubled-mc": { topic: "O-kinematics", choice: "40 J" },
+    "O-drop-mass-at-endpoint-vs-eq-mc": { topic: "O-spring", choice: "The amplitude stays equal to A, and the period increases by √2" },
+    "O-ux-parabola-spring-constant-frq": { topic: "O-kinematics", num: 100 },
+    // Unit 8: Fluids
+    "W-pascal-piston-pressure-compare-mc": { topic: "W-static", choice: "Equal in magnitude (ΔP = F/A throughout the enclosed fluid)" },
+    "W-barometer-column-height-frq": { topic: "W-static", num: 1 },
+    "W-elevator-buoyant-force-mc": { topic: "W-buoyancy", choice: "It increases to 1.5 times its rest value" },
+    "W-submerged-tension-support-frq": { topic: "W-buoyancy", num: 30 },
+    "W-floating-ice-vs-cargo-block-mc": { topic: "W-buoyancy", choice: "The water level drops, because the sunken anchor displaces only its own volume rather than a weight of water equal to its weight" },
+    "W-bernoulli-roof-lift-force-frq": { topic: "W-flow", num: 2400 },
+    "W-bernoulli-elevated-pipe-pressure-frq": { topic: "W-flow", num: 94 },
+    "W-continuity-branching-pipe-speed-frq": { topic: "W-flow", num: 6 },
+  };
+  attachTemplates({ bank: freshBank(), mcVariants: {}, frqVariants: {} });
+  for (const [id, spec] of Object.entries(expectedByTopicAndAnswer)) {
+    const template = templates.baseList.find(candidate => candidate.id === id);
+    assert.ok(template, `${id}: CED template is missing`);
+    const generated = fromParams(template, template.example);
+    assert.ok(generated, `${id}: example parameters were rejected`);
+    assert.equal(TEMPLATE_TOPIC_BY_ID.get(id), spec.topic, `${id}: wrong topic routing`);
+    assert.equal(TEMPLATE_TOPIC_BY_ID.get(`alt-${id}`), spec.topic, `alt-${id}: wrong scenario topic routing`);
+    if (spec.choice !== undefined) {
+      assert.equal(generated.choices[generated.answer], spec.choice, `${id}: incorrect MC answer`);
+    } else {
+      assert.ok(Math.abs(generated.answer - spec.num) < 1e-6, `${id}: expected ${spec.num}, got ${generated.answer}`);
+    }
+  }
+});
+
 test("2D relative separation trend uses both position and relative velocity", () => {
   const template = templates.baseList.find(candidate => candidate.id === "K-relative-separation-trend-2d");
   assert.ok(template);
@@ -230,6 +348,44 @@ test("2D relative separation trend uses both position and relative velocity", ()
     rx: 4, ry: 7, vx: 3, vy: 2, xDir: "east", yDir: "north",
   });
   assert.equal(separating.choices[separating.answer], "getting farther apart");
+});
+
+test("2D relative-position prompts clearly identify objects A and B in generated variants", () => {
+  for (const id of [
+    "K-relative-separation-trend-2d",
+    "K-relative-separation-after-time-2d",
+    "K-relative-closest-approach-time-2d",
+  ]) {
+    const variants = templates.list.filter(template => template.id === id || template.id === `alt-${id}`);
+    assert.equal(variants.length, 2, `${id}: expected base and scenario variants`);
+    for (const template of variants) {
+      const question = fromParams(template, template.example);
+      assert.match(question.q, /position of (?:object|glider) A relative to (?:object|glider) B/);
+      assert.doesNotMatch(question.q, /\bAn is\b/);
+    }
+  }
+});
+
+test("equal-speed diverging cars and vertical free-fall relative templates match all expected cases", () => {
+  const angleCompare = templates.baseList.find(template => template.id === "K-relative-cars-angle-compare-mc");
+  assert.ok(angleCompare);
+  for (const [target, ans] of [
+    ["0", "0°"],
+    ["v", "60°"],
+    ["√2 v", "90°"],
+    ["√3 v", "120°"],
+    ["2v", "180°"],
+  ]) {
+    const sample = fromParams(angleCompare, { target, ans, wrong: ["15°", "30°", "75°"].filter(x => x !== ans) });
+    assert.equal(sample.choices[sample.answer], ans);
+  }
+
+  const freefallRel = templates.baseList.find(template => template.id === "K-relative-freefall-vertical-mc");
+  assert.ok(freefallRel);
+  const accelCase = fromParams(freefallRel, { v0: 15, h: 30, ask: "accel" });
+  assert.equal(accelCase.choices[accelCase.answer], "0 m/s²");
+  const speedCase = fromParams(freefallRel, { v0: 20, h: 40, ask: "speed" });
+  assert.equal(speedCase.choices[speedCase.answer], "stays constant at 20 m/s");
 });
 
 test("replaced static questions retain their original prompt and answer", () => {

@@ -29,7 +29,7 @@ export const SUBUNIT_FORMULAS = {
   "F-forces": {
     label: "Newton's laws",
     constants: "g ≈ 10 m/s²",
-    formulas: ["ΣF = ma", "F_g = mg", "F_N − mg = ma (vertical)", "F_AB = −F_BA", "|F_s| = k|Δx|"],
+    formulas: ["ΣF = ma", "F_g = mg", "F_N − mg = ma (vertical)", "F_AB = −F_BA", "|F_s| = k|Δx|", "k_parallel = k₁ + k₂", "1/k_series = 1/k₁ + 1/k₂"],
   },
   "F-friction-inclines": {
     label: "Friction & inclines",
@@ -44,7 +44,7 @@ export const SUBUNIT_FORMULAS = {
   "F-gravity": {
     label: "Gravity & Circular Motion",
     constants: "G = 6.67×10⁻¹¹ N·m²/kg²",
-    formulas: ["F_g = G m₁m₂ / r²", "g = GM / r²", "a_c = v² / r", "ΣF_c = mv² / r"],
+    formulas: ["F_g = G m₁m₂ / r²", "g = GM / r²", "a_c = v² / r", "ΣF_c = mv² / r", "T² = (4π² / GM) r³", "tan θ = v² / (rg)"],
   },
   "E-work": {
     label: "Work & Power",
@@ -54,7 +54,7 @@ export const SUBUNIT_FORMULAS = {
   "E-energy": {
     label: "Energy Stores, Transfers & Conservation",
     constants: "1 J = 1 kg·m²/s²",
-    formulas: ["K = ½mv²", "W_net = ΔK = K_f − K_i", "v = √(2K / m)", "ΔU_g = mgΔy", "U_s = ½k(Δx)²", "K_i + U_i + W_nc = K_f + U_f", "W_f = −f_k d"],
+    formulas: ["K = ½mv²", "W_net = ΔK = K_f − K_i", "v = √(2K / m)", "ΔU_g = mgΔy", "U_g = −GMm / r", "U_s = ½k(Δx)²", "K_i + U_i + W_nc = K_f + U_f", "W_f = −f_k d"],
   },
   "P-impulse": {
     label: "Impulse & Force",
@@ -84,7 +84,7 @@ export const SUBUNIT_FORMULAS = {
   "R-dynamics": {
     label: "Rotational Dynamics & Inertia",
     constants: "Disk: ½MR² · Hoop: MR² · Rod(end): ⅓ML²",
-    formulas: ["I = Σmᵢrᵢ²", "Στ = Iα", "K_rot = ½Iω²"],
+    formulas: ["I = Σmᵢrᵢ²", "I = I_cm + Md²", "Στ = Iα", "K_rot = ½Iω²"],
   },
   "R-torque": {
     label: "Torque & Rotational Equilibrium",
@@ -99,7 +99,7 @@ export const SUBUNIT_FORMULAS = {
   "L-energy": {
     label: "Rotational Work & Energy",
     constants: "K_rot = ½Iω²",
-    formulas: ["W = τΔθ", "K_rot = ½Iω²", "W_net = ΔK_rot", "P = τω"],
+    formulas: ["W = τΔθ", "K_rot = ½Iω²", "W_net = ΔK_rot", "P = τω", "W = ∫τ dθ (area)"],
   },
   "L-conservation": {
     label: "Angular Momentum & Conservation",

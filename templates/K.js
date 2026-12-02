@@ -118,7 +118,17 @@ module.exports = [
     example: { walker: 4, walkway: 1 },
     text: p => `A person walks east on a moving walkway at ${p.walker} m/s relative to the walkway. The walkway moves east at ${p.walkway} m/s relative to the ground. What is the person's velocity relative to the ground?`,
     answer: p => p.walker + p.walkway,
-    wrong: p => [p.walker - p.walkway, p.walker, p.walkway], suffix: "m/s" },
+    wrong: p => [p.walker - p.walkway, p.walker, p.walkway], suffix: "m/s",
+    diagram: p => ({
+      type: "linear-motion",
+      variant: "horizontal",
+      objects: [
+        { label: "Person", speedLabel: `${p.walker} m/s (vs walkway)`, dir: "right", xFrac: 0.3 },
+        { label: "Walkway", speedLabel: `${p.walkway} m/s east`, dir: "right", xFrac: 0.7 },
+      ],
+      noteLabel: "v_ground = ?",
+      description: `Person walking east at ${p.walker} m/s on a walkway moving east at ${p.walkway} m/s.`,
+    }) },
 
   { type: "mc", id: "K-relative-velocity-2d-mc", unit: "K", diff: "m",
     gen: r => r.pick([
@@ -133,14 +143,32 @@ module.exports = [
       Math.abs(p.ax - p.bx) + Math.abs(p.ay - p.by),
       Math.hypot(p.ax, p.ay),
       Math.hypot(p.ax + p.bx, p.ay + p.by),
-    ], suffix: "m/s" },
+    ], suffix: "m/s",
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.ax - p.bx,
+      y: p.ay - p.by,
+      xLabel: `east: ${p.ax} − ${p.bx} m/s`,
+      yLabel: `north: ${p.ay} − ${p.by} m/s`,
+      resultLabel: "v_rel = ?",
+      description: `Relative velocity vector components for drone A (${p.ax} m/s E, ${p.ay} m/s N) minus drone B (${p.bx} m/s E, ${p.by} m/s N).`,
+    }) },
 
   { type: "mc", id: "K-relative-velocity-2d-east-component", unit: "K", diff: "e",
     gen: r => r.pick([{ ax: 8, ay: 2, bx: 3, by: 6 }, { ax: 6, ay: 4, bx: 2, by: 5 }, { ax: 9, ay: 3, bx: 4, by: 7 }]),
     example: { ax: 8, ay: 2, bx: 3, by: 6 },
     text: p => `Drone A moves ${p.ax} m/s east and ${p.ay} m/s north. Drone B moves ${p.bx} m/s west and ${p.by} m/s north. Taking east as positive, what is the east component of A's velocity relative to B?`,
     answer: p => p.ax + p.bx,
-    wrong: p => [p.ax - p.bx, p.ay - p.by, p.bx], suffix: "m/s" },
+    wrong: p => [p.ax - p.bx, p.ay - p.by, p.bx], suffix: "m/s",
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.ax + p.bx,
+      y: Math.abs(p.ay - p.by),
+      xLabel: `east: ${p.ax} vs ${p.bx} W`,
+      yLabel: `north: ${p.ay} vs ${p.by}`,
+      resultLabel: "east comp = ?",
+      description: `Drone A (${p.ax} m/s E, ${p.ay} m/s N) and Drone B (${p.bx} m/s W, ${p.by} m/s N).`,
+    }) },
 
   { type: "mc", id: "K-relative-velocity-2d-speed", unit: "K", diff: "m",
     gen: r => r.pick([
@@ -155,21 +183,49 @@ module.exports = [
       Math.abs(p.ax - p.bx) + Math.abs(p.ay - p.by),
       p.ax,
       p.ay,
-    ], suffix: "m/s" },
+    ], suffix: "m/s",
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.ax - p.bx,
+      y: p.ay - p.by,
+      xLabel: `east: ${p.ax} − ${p.bx} m/s`,
+      yLabel: `north: ${p.ay} − ${p.by} m/s`,
+      resultLabel: "v_rel = ?",
+      description: `Relative velocity magnitude of drone A (${p.ax} m/s E, ${p.ay} m/s N) relative to drone B (${p.bx} m/s E, ${p.by} m/s N).`,
+    }) },
 
   { type: "mc", id: "K-relative-acceleration-1d", unit: "K", diff: "m",
     gen: r => r.pick([{ a: 4, b: 1 }, { a: 5, b: 1 }, { a: 5, b: 2 }, { a: 6, b: 1 }, { a: 6, b: 2 }]),
     example: { a: 4, b: 1 },
     text: p => `Two cars move east on a straight road. Car A accelerates at ${p.a} m/s² and car B at ${p.b} m/s². What is car A's acceleration relative to car B?`,
     answer: p => p.a - p.b,
-    wrong: p => [p.b - p.a, p.a, p.b], suffix: "m/s²" },
+    wrong: p => [p.b - p.a, p.a, p.b], suffix: "m/s²",
+    diagram: p => ({
+      type: "linear-motion",
+      variant: "horizontal",
+      objects: [
+        { label: "Car A", speedLabel: `a = ${p.a} m/s²`, dir: "right", xFrac: 0.3 },
+        { label: "Car B", speedLabel: `a = ${p.b} m/s²`, dir: "right", xFrac: 0.7 },
+      ],
+      noteLabel: "a_rel = ?",
+      description: `Car A accelerating east at ${p.a} m/s² and car B accelerating east at ${p.b} m/s².`,
+    }) },
 
   { type: "mc", id: "K-relative-acceleration-2d-east-component", unit: "K", diff: "m",
     gen: r => r.pick([{ ax: 5, ay: 4, bx: 2, by: 1 }, { ax: 7, ay: 3, bx: 1, by: 2 }, { ax: 4, ay: 6, bx: 3, by: 5 }]),
     example: { ax: 5, ay: 4, bx: 2, by: 1 },
     text: p => `Object A accelerates ${p.ax} m/s² east and ${p.ay} m/s² north. Object B accelerates ${p.bx} m/s² west and ${p.by} m/s² north. Taking east as positive, what is the east component of A's acceleration relative to B?`,
     answer: p => p.ax + p.bx,
-    wrong: p => [p.ax - p.bx, p.ay - p.by, p.bx], suffix: "m/s²" },
+    wrong: p => [p.ax - p.bx, p.ay - p.by, p.bx], suffix: "m/s²",
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.ax + p.bx,
+      y: Math.abs(p.ay - p.by),
+      xLabel: `east: ${p.ax} vs ${p.bx} W`,
+      yLabel: `north: ${p.ay} vs ${p.by}`,
+      resultLabel: "east a_rel = ?",
+      description: `Object A accelerating (${p.ax} E, ${p.ay} N) m/s² and object B (${p.bx} W, ${p.by} N) m/s².`,
+    }) },
 
   { type: "mc", id: "K-relative-separation-trend-2d", unit: "K", diff: "h",
     gen: r => r.pick([
@@ -178,13 +234,130 @@ module.exports = [
       { rx: 4, ry: 7, vx: 3, vy: 2, xDir: "east", yDir: "north" },
     ]),
     example: { rx: 10, ry: 4, vx: 3, vy: 1, xDir: "west", yDir: "south" },
-    text: p => `A is ${p.rx} m east and ${p.ry} m north of B. A's velocity relative to B is ${p.vx} m/s ${p.xDir} and ${p.vy} m/s ${p.yDir}. At this instant, are they getting closer or farther apart?`,
+    text: p => `The position of object A relative to object B is ${p.rx} m east and ${p.ry} m north. The velocity of object A relative to object B is ${p.vx} m/s ${p.xDir} and ${p.vy} m/s ${p.yDir}. At this instant, are the objects getting closer or farther apart?`,
     correct: p => {
       const vx = p.xDir === "east" ? p.vx : -p.vx;
       const vy = p.yDir === "north" ? p.vy : -p.vy;
       return p.rx * vx + p.ry * vy < 0 ? "getting closer" : "getting farther apart";
     },
-    wrong: ["getting closer", "getting farther apart", "maintaining the same separation at this instant", "not enough information to tell"] },
+    wrong: ["getting closer", "getting farther apart", "maintaining the same separation at this instant", "not enough information to tell"],
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.rx,
+      y: p.ry,
+      xLabel: `r_x = ${p.rx} m E, v_x = ${p.vx} m/s ${p.xDir}`,
+      yLabel: `r_y = ${p.ry} m N, v_y = ${p.vy} m/s ${p.yDir}`,
+      resultLabel: "closer or farther?",
+      description: `Relative position (${p.rx} m E, ${p.ry} m N) and relative velocity (${p.vx} m/s ${p.xDir}, ${p.vy} m/s ${p.yDir}).`,
+    }) },
+
+  { type: "mc", id: "K-relative-cars-perpendicular-speed-mc", unit: "K", diff: "e",
+    gen: r => {
+      const [vA, vB] = r.pick([[6, 8], [9, 12], [12, 16], [5, 12], [15, 20], [8, 15]]);
+      return { vA, vB, dirA: r.pick(["east", "west"]), dirB: r.pick(["north", "south"]) };
+    },
+    example: { vA: 6, vB: 8, dirA: "east", dirB: "north" },
+    text: p => `Two cars move along perpendicular roads: car A moves ${p.dirA} at ${p.vA} m/s and car B moves ${p.dirB} at ${p.vB} m/s. What is the speed of car A relative to car B?`,
+    answer: p => Math.hypot(p.vA, p.vB),
+    wrong: p => [p.vA + p.vB, Math.abs(p.vA - p.vB), Math.round((p.vA + p.vB) / 2)], suffix: "m/s",
+    diagram: p => ({
+      type: "velocity-change",
+      initialSpeed: p.vB,
+      finalSpeed: p.vA,
+      angleDegrees: 90,
+      initialLabel: `v_B = ${p.vB} m/s (${p.dirB})`,
+      finalLabel: `v_A = ${p.vA} m/s (${p.dirA})`,
+      diffLabel: "v_rel = ?",
+      description: `Car A moving ${p.dirA} at ${p.vA} m/s and car B moving ${p.dirB} at ${p.vB} m/s along perpendicular roads.`,
+    }) },
+
+  { type: "mc", id: "K-relative-cars-angle-speed-mc", unit: "K", diff: "m",
+    gen: r => r.pick([
+      { vA: 8, vB: 3, deg: 60, c: 0.5, wrong: [5, 11, 10] },
+      { vA: 8, vB: 5, deg: 60, c: 0.5, wrong: [3, 13, 11] },
+      { vA: 15, vB: 8, deg: 60, c: 0.5, wrong: [7, 23, 17] },
+      { vA: 10, vB: 10, deg: 60, c: 0.5, wrong: [14, 17, 20] },
+      { vA: 6, vB: 8, deg: 90, c: 0, wrong: [2, 14, 7] },
+      { vA: 9, vB: 12, deg: 90, c: 0, wrong: [3, 21, 10] },
+      { vA: 3, vB: 5, deg: 120, c: -0.5, wrong: [2, 8, 4] },
+      { vA: 6, vB: 10, deg: 120, c: -0.5, wrong: [4, 16, 8] },
+      { vA: 7, vB: 8, deg: 120, c: -0.5, wrong: [1, 15, 11] },
+    ]),
+    example: { vA: 8, vB: 5, deg: 60, c: 0.5, wrong: [3, 13, 11] },
+    text: p => `Two cars drive along straight roads that diverge at an angle of ${p.deg}°. Car A moves at ${p.vA} m/s and car B moves at ${p.vB} m/s${p.deg === 90 ? "" : ` (cos ${p.deg}° = ${p.c < 0 ? "−0.50" : "0.50"})`}. What is the speed of car A relative to car B?`,
+    answer: p => Math.round(Math.sqrt(p.vA * p.vA + p.vB * p.vB - 2 * p.vA * p.vB * p.c)),
+    wrong: p => p.wrong, suffix: "m/s",
+    diagram: p => ({
+      type: "velocity-change",
+      initialSpeed: p.vB,
+      finalSpeed: p.vA,
+      angleDegrees: p.deg,
+      initialLabel: `v_B = ${p.vB} m/s`,
+      finalLabel: `v_A = ${p.vA} m/s`,
+      diffLabel: "v_rel = ?",
+      description: `Two cars moving at ${p.vA} m/s and ${p.vB} m/s along roads diverging at ${p.deg} degrees.`,
+    }) },
+
+  { type: "mc", id: "K-relative-cars-angle-compare-mc", unit: "K", diff: "m",
+    gen: r => r.pick([
+      { target: "0", ans: "0°", wrong: ["60°", "90°", "180°"] },
+      { target: "v", ans: "60°", wrong: ["45°", "90°", "120°"] },
+      { target: "√2 v", ans: "90°", wrong: ["60°", "120°", "180°"] },
+      { target: "√3 v", ans: "120°", wrong: ["60°", "90°", "180°"] },
+      { target: "2v", ans: "180°", wrong: ["0°", "90°", "120°"] },
+    ]),
+    example: { target: "√2 v", ans: "90°", wrong: ["60°", "120°", "180°"] },
+    text: p => `Two cars both drive at the same speed v along straight roads that diverge at an angle θ (between 0° and 180°). At what angle θ is the speed of car A relative to car B equal to ${p.target}?`,
+    correct: p => p.ans,
+    wrong: p => p.wrong,
+    diagram: p => ({
+      type: "velocity-change",
+      initialSpeed: 10,
+      finalSpeed: 10,
+      angleDegrees: 72,
+      initialLabel: "v_B = v",
+      finalLabel: "v_A = v",
+      diffLabel: `v_rel = ${p.target}`,
+      angleLabel: "θ = ?",
+      description: `Two cars with equal speed v diverging at angle theta with relative speed ${p.target}.`,
+    }) },
+
+  { type: "mc", id: "K-relative-cars-1d-opposite-mc", unit: "K", diff: "e",
+    gen: r => ({ vA: r.pick([12, 15, 18, 20, 24, 25]), vB: r.pick([5, 6, 8, 10]), dirB: r.pick(["west", "east"]) }),
+    ok: p => p.vA > p.vB && p.vA - p.vB !== p.vB,
+    example: { vA: 20, vB: 8, dirB: "west" },
+    text: p => `On a straight highway, car A travels east at ${p.vA} m/s and car B travels ${p.dirB} at ${p.vB} m/s. What is the speed of car A relative to car B?`,
+    answer: p => (p.dirB === "west" ? p.vA + p.vB : p.vA - p.vB),
+    wrong: p => [p.dirB === "west" ? p.vA - p.vB : p.vA + p.vB, p.vA, p.vB], suffix: "m/s",
+    diagram: p => ({
+      type: "linear-motion",
+      variant: "horizontal",
+      objects: [
+        { label: "Car A", speedLabel: `${p.vA} m/s`, dir: "right", xFrac: 0.28 },
+        { label: "Car B", speedLabel: `${p.vB} m/s`, dir: p.dirB === "west" ? "left" : "right", xFrac: 0.72 },
+      ],
+      noteLabel: "v_rel = ?",
+      description: `Car A moving east at ${p.vA} m/s and car B moving ${p.dirB} at ${p.vB} m/s on a straight highway.`,
+    }) },
+
+  { type: "mc", id: "K-relative-freefall-vertical-mc", unit: "K", diff: "m",
+    gen: r => ({ v0: r.pick([10, 15, 20, 25]), h: r.pick([20, 30, 40, 50]), ask: r.pick(["accel", "speed"]) }),
+    example: { v0: 15, h: 30, ask: "accel" },
+    text: p => `In vertical free fall (g = 10 m/s², ignore air resistance), object A is dropped from rest at a height of ${p.h} m at the exact instant object B is launched straight upward from the ground at ${p.v0} m/s. While both objects are in midair, ${p.ask === "accel" ? "what is the acceleration of object A relative to object B?" : "how does the speed of object A relative to object B behave?"}`,
+    correct: p => (p.ask === "accel" ? "0 m/s²" : `stays constant at ${p.v0} m/s`),
+    wrong: p => (p.ask === "accel"
+      ? ["10 m/s² downward", "20 m/s² downward", "10 m/s² upward"]
+      : ["increases at 10 m/s²", "decreases at 10 m/s²", "is zero while both fall"]),
+    diagram: p => ({
+      type: "linear-motion",
+      variant: "vertical",
+      dir: "collide",
+      massLabel: "Object A (v_0 = 0)",
+      initialLabel: `Object B: ${p.v0} m/s`,
+      heightLabel: `${p.h} m`,
+      finalLabel: p.ask === "accel" ? "a_rel = ?" : "v_rel = ?",
+      description: `Object A dropped from ${p.h} m while object B is launched upward at ${p.v0} m/s.`,
+    }) },
 
   { type: "mc", id: "K-reversal-distance", unit: "K", diff: "h",
     gen: r => {
@@ -553,7 +726,16 @@ module.exports = [
     gen: r => r.pick([{ runner: 3, cyclist: 5, delay: 4 }, { runner: 4, cyclist: 7, delay: 6 }, { runner: 5, cyclist: 8, delay: 6 }]),
     example: { runner: 3, cyclist: 5, delay: 4 },
     text: p => `A runner passes a marker moving east at ${p.runner} m/s. ${p.delay} s later, a cyclist passes the same marker moving east at ${p.cyclist} m/s. How long after the cyclist passes the marker will it catch the runner?`,
-    answer: p => p.runner * p.delay / (p.cyclist - p.runner) },
+    answer: p => p.runner * p.delay / (p.cyclist - p.runner),
+    diagram: p => ({
+      type: "linear-motion",
+      variant: "same-origin",
+      objects: [
+        { label: "Runner", speedLabel: `${p.runner} m/s (+${p.delay} s head start)`, dir: "right" },
+        { label: "Cyclist", speedLabel: `${p.cyclist} m/s`, dir: "right" },
+      ],
+      description: `Runner at ${p.runner} m/s with a ${p.delay} s head start ahead of a cyclist moving at ${p.cyclist} m/s.`,
+    }) },
 
   { type: "frq", id: "K-relative-acceleration-2d", unit: "K", diff: "m", label: "m/s²",
     gen: r => r.pick([
@@ -563,7 +745,16 @@ module.exports = [
     ]),
     example: { ax: 5, ay: 4, bx: 2, by: 0 },
     text: p => `Two drones are moving horizontally. At an instant, drone A accelerates ${p.ax} m/s² east and ${p.ay} m/s² north, while drone B accelerates ${p.bx} m/s² east and ${p.by} m/s² north. What is the magnitude of A's acceleration relative to B?`,
-    answer: p => Math.hypot(p.ax - p.bx, p.ay - p.by) },
+    answer: p => Math.hypot(p.ax - p.bx, p.ay - p.by),
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.ax - p.bx,
+      y: p.ay - p.by,
+      xLabel: `east: ${p.ax} − ${p.bx} m/s²`,
+      yLabel: `north: ${p.ay} − ${p.by} m/s²`,
+      resultLabel: "a_rel = ?",
+      description: `Relative acceleration components for drone A (${p.ax} E, ${p.ay} N) minus drone B (${p.bx} E, ${p.by} N).`,
+    }) },
 
   { type: "frq", id: "K-relative-separation-after-time-2d", unit: "K", diff: "e", label: "m",
     gen: r => r.pick([
@@ -572,8 +763,17 @@ module.exports = [
       { rx: 4, ry: 3, vx: 1, vy: 2, xDir: "east", yDir: "north", sx: 1, sy: 1, t: 2 },
     ]),
     example: { rx: 12, ry: 5, vx: 2, vy: 1, xDir: "west", yDir: "south", sx: -1, sy: -1, t: 2 },
-    text: p => `At t = 0, A is ${p.rx} m east and ${p.ry} m north of B. A's velocity relative to B is ${p.vx} m/s ${p.xDir} and ${p.vy} m/s ${p.yDir}. Assuming constant velocities, what is their separation after ${p.t} s?`,
-    answer: p => Math.hypot(p.rx + p.sx * p.vx * p.t, p.ry + p.sy * p.vy * p.t) },
+    text: p => `At t = 0, the position of object A relative to object B is ${p.rx} m east and ${p.ry} m north. The velocity of object A relative to object B is ${p.vx} m/s ${p.xDir} and ${p.vy} m/s ${p.yDir}. Assuming constant velocities, what is their separation after ${p.t} s?`,
+    answer: p => Math.hypot(p.rx + p.sx * p.vx * p.t, p.ry + p.sy * p.vy * p.t),
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.rx,
+      y: p.ry,
+      xLabel: `r_x0 = ${p.rx} m E`,
+      yLabel: `r_y0 = ${p.ry} m N`,
+      resultLabel: `after ${p.t} s: d = ?`,
+      description: `Initial 2D separation (${p.rx} m east, ${p.ry} m north) changing at relative velocity (${p.vx} m/s ${p.xDir}, ${p.vy} m/s ${p.yDir}).`,
+    }) },
 
   { type: "frq", id: "K-relative-velocity-direction-2d", unit: "K", diff: "m", label: "°",
     gen: r => r.pick([
@@ -583,7 +783,17 @@ module.exports = [
     ]),
     example: { ax: 10, ay: 3, bx: 2, by: 9 },
     text: p => `Drone A moves ${p.ax} m/s east and ${p.ay} m/s north. Drone B moves ${p.bx} m/s east and ${p.by} m/s north. At what angle south of east is A's velocity relative to B?`,
-    answer: p => Math.atan2(p.by - p.ay, p.ax - p.bx) * 180 / Math.PI },
+    answer: p => Math.atan2(p.by - p.ay, p.ax - p.bx) * 180 / Math.PI,
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.ax - p.bx,
+      y: p.by - p.ay,
+      xLabel: `east: ${p.ax} − ${p.bx} m/s`,
+      yLabel: `south: ${p.by} − ${p.ay} m/s`,
+      resultLabel: "v_rel",
+      angleLabel: "θ = ?",
+      description: `Relative velocity vector for drone A minus drone B, pointing east and south.`,
+    }) },
 
   { type: "frq", id: "K-relative-closest-approach-time-2d", unit: "K", diff: "h", label: "s",
     gen: r => r.pick([
@@ -592,8 +802,17 @@ module.exports = [
       { west: 18, south: 6, east: 3, north: 2 },
     ]),
     example: { west: 10, south: 5, east: 3, north: 4 },
-    text: p => `A is currently ${p.west} m west and ${p.south} m south of B. A's velocity relative to B is ${p.east} m/s east and ${p.north} m/s north. Assuming constant velocities, how long from now until their separation is smallest?`,
-    answer: p => (p.west * p.east + p.south * p.north) / (p.east * p.east + p.north * p.north) },
+    text: p => `The position of object A relative to object B is ${p.west} m west and ${p.south} m south. The velocity of object A relative to object B is ${p.east} m/s east and ${p.north} m/s north. Assuming constant velocities, how long from now until their separation is smallest?`,
+    answer: p => (p.west * p.east + p.south * p.north) / (p.east * p.east + p.north * p.north),
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.west,
+      y: p.south,
+      xLabel: `r_x = ${p.west} m W, v_x = ${p.east} m/s E`,
+      yLabel: `r_y = ${p.south} m S, v_y = ${p.north} m/s N`,
+      resultLabel: "t_min = ?",
+      description: `Relative position (${p.west} m W, ${p.south} m S) and relative velocity (${p.east} m/s E, ${p.north} m/s N).`,
+    }) },
 
   { type: "frq", id: "K-relative-speed-after-acceleration-2d", unit: "K", diff: "h", label: "m/s",
     gen: r => r.pick([
@@ -606,7 +825,157 @@ module.exports = [
     answer: p => Math.hypot(
       p.vae - p.vbe - (p.aaw + p.abe) * p.t,
       p.van - p.vbn + (p.aan + p.abs) * p.t,
-    ) },
+    ),
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.vae,
+      y: p.van,
+      xLabel: `v_Ax = ${p.vae}, v_Bx = ${p.vbe}`,
+      yLabel: `v_Ay = ${p.van}, v_By = ${p.vbn}`,
+      resultLabel: `after ${p.t} s: v_rel = ?`,
+      description: `Two accelerating 2D objects over ${p.t} s; find final relative speed.`,
+    }) },
+
+  { type: "frq", id: "K-relative-cars-perpendicular-speed-frq", unit: "K", diff: "e", label: "m/s",
+    gen: r => ({
+      vA: r.pick([6, 8, 9, 10, 12, 15, 16, 20]),
+      vB: r.pick([6, 8, 12, 15, 16, 20]),
+      dirA: r.pick(["east", "west"]),
+      dirB: r.pick(["north", "south"]),
+    }),
+    example: { vA: 12, vB: 16, dirA: "east", dirB: "north" },
+    text: p => `Car A drives ${p.dirA} at ${p.vA} m/s and car B drives ${p.dirB} at ${p.vB} m/s on perpendicular straight roads. What is the magnitude of car A's velocity relative to car B?`,
+    answer: p => Math.hypot(p.vA, p.vB),
+    diagram: p => ({
+      type: "velocity-change",
+      initialSpeed: p.vB,
+      finalSpeed: p.vA,
+      angleDegrees: 90,
+      initialLabel: `v_B = ${p.vB} m/s`,
+      finalLabel: `v_A = ${p.vA} m/s`,
+      diffLabel: "v_rel = ?",
+      description: `Car A moving ${p.dirA} at ${p.vA} m/s and car B moving ${p.dirB} at ${p.vB} m/s on perpendicular roads.`,
+    }) },
+
+  { type: "frq", id: "K-relative-cars-perpendicular-direction-frq", unit: "K", diff: "m", label: "°", tol: 0.03,
+    gen: r => ({ vA: r.pick([6, 8, 10, 12, 15, 16, 20]), vB: r.pick([6, 8, 10, 12, 15, 20]) }),
+    example: { vA: 8, vB: 6 },
+    text: p => `Car A drives east at ${p.vA} m/s while car B drives north at ${p.vB} m/s along perpendicular roads. At what angle south of east is car A's velocity relative to car B?`,
+    answer: p => Math.atan2(p.vB, p.vA) * 180 / Math.PI,
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.vA,
+      y: p.vB,
+      xLabel: `v_A = ${p.vA} m/s E`,
+      yLabel: `−v_B = ${p.vB} m/s S`,
+      resultLabel: "v_rel",
+      angleLabel: "θ = ?",
+      description: `Car A moving east at ${p.vA} m/s and car B moving north at ${p.vB} m/s.`,
+    }) },
+
+  { type: "frq", id: "K-relative-cars-angle-speed-frq", unit: "K", diff: "h", label: "m/s", tol: 0.03,
+    gen: r => ({
+      vA: r.pick([10, 12, 15, 18, 20, 25]),
+      vB: r.pick([6, 8, 10, 12, 15]),
+      ...r.pick([{ deg: 30 }, { deg: 37, c: 0.8 }, { deg: 45 }, { deg: 53, c: 0.6 }, { deg: 60 }, { deg: 90 }, { deg: 120 }, { deg: 135 }]),
+    }),
+    ok: p => !(p.vA === p.vB && p.deg === 0),
+    example: { vA: 15, vB: 10, deg: 60 },
+    text: p => `Car A drives due east at ${p.vA} m/s while car B drives at ${p.vB} m/s in a direction ${p.deg}° north of east${p.c ? ` (cos ${p.deg}° = ${f2(p.c)})` : ""}. What is the speed of car A relative to car B?`,
+    answer: p => Math.sqrt(p.vA * p.vA + p.vB * p.vB - 2 * p.vA * p.vB * (p.c ?? Math.cos(p.deg * Math.PI / 180))),
+    diagram: p => ({
+      type: "velocity-change",
+      initialSpeed: p.vB,
+      finalSpeed: p.vA,
+      angleDegrees: p.deg,
+      initialLabel: `v_B = ${p.vB} m/s`,
+      finalLabel: `v_A = ${p.vA} m/s`,
+      diffLabel: "v_rel = ?",
+      description: `Car A east at ${p.vA} m/s and car B at ${p.vB} m/s angled ${p.deg} degrees north of east.`,
+    }) },
+
+  { type: "frq", id: "K-relative-cars-angle-direction-frq", unit: "K", diff: "h", label: "°", tol: 0.03,
+    gen: r => ({
+      vA: r.pick([15, 20, 25, 30]),
+      vB: r.pick([4, 6, 8, 10]),
+      ...r.pick([
+        { deg: 37, s: 0.6, c: 0.8, show: true },
+        { deg: 53, s: 0.8, c: 0.6, show: true },
+        { deg: 60, s: Math.sqrt(3) / 2, c: 0.5, show: false },
+      ]),
+    }),
+    ok: p => p.vA * p.c - p.vB >= 2,
+    example: { vA: 20, vB: 8, deg: 37, s: 0.6, c: 0.8, show: true },
+    text: p => `Car A drives at ${p.vA} m/s at ${p.deg}° north of east${p.show ? ` (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)})` : ""}, while car B drives due east at ${p.vB} m/s. At what angle north of east is car A's velocity relative to car B?`,
+    answer: p => Math.atan2(p.vA * p.s, p.vA * p.c - p.vB) * 180 / Math.PI,
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.vA * p.c - p.vB,
+      y: p.vA * p.s,
+      xLabel: "east: v_Ax − v_B",
+      yLabel: "north: v_Ay",
+      resultLabel: "v_rel",
+      angleLabel: "θ = ?",
+      description: `Car A moving at ${p.vA} m/s at ${p.deg} degrees north of east relative to car B moving east at ${p.vB} m/s.`,
+    }) },
+
+  { type: "frq", id: "K-relative-train-pass-1d-frq", unit: "K", diff: "m", label: "s",
+    gen: r => ({
+      L1: r.pick([60, 80, 100, 120]),
+      L2: r.pick([60, 80, 100, 120]),
+      vA: r.pick([15, 20, 25, 30]),
+      vB: r.pick([10, 15, 20]),
+      dir: r.pick(["opposite", "same"]),
+    }),
+    ok: p => (p.dir === "opposite"
+      ? dp((p.L1 + p.L2) / (p.vA + p.vB), 2)
+      : (p.vA > p.vB && dp((p.L1 + p.L2) / (p.vA - p.vB), 2))),
+    example: { L1: 80, L2: 120, vA: 25, vB: 15, dir: "opposite" },
+    text: p => `A train of length ${p.L1} m moving at ${p.vA} m/s and a second train of length ${p.L2} m moving at ${p.vB} m/s travel in ${p.dir === "opposite" ? "opposite directions" : "the same direction"} on parallel straight tracks. How long does it take from the instant the front of the faster train reaches the ${p.dir === "opposite" ? "front" : "rear"} of the other train until the trains completely pass each other?`,
+    answer: p => (p.dir === "opposite" ? (p.L1 + p.L2) / (p.vA + p.vB) : (p.L1 + p.L2) / (p.vA - p.vB)),
+    diagram: p => ({
+      type: "linear-motion",
+      variant: "horizontal",
+      objects: [
+        { label: `Train A (${p.L1} m)`, speedLabel: `${p.vA} m/s`, dir: "right", xFrac: 0.28 },
+        { label: `Train B (${p.L2} m)`, speedLabel: `${p.vB} m/s`, dir: p.dir === "opposite" ? "left" : "right", xFrac: 0.72 },
+      ],
+      noteLabel: "t_pass = ?",
+      description: `A ${p.L1} m train at ${p.vA} m/s passing a ${p.L2} m train at ${p.vB} m/s traveling in ${p.dir === "opposite" ? "opposite directions" : "the same direction"}.`,
+    }) },
+
+  { type: "frq", id: "K-relative-rain-angle-2d-frq", unit: "K", diff: "m", label: "°", tol: 0.03,
+    gen: r => ({ vCar: r.pick([6, 8, 10, 12, 15, 16]), vRain: r.pick([6, 8, 10, 12, 16, 20]) }),
+    example: { vCar: 6, vRain: 8 },
+    text: p => `Raindrops fall straight down at ${p.vRain} m/s relative to the ground while a car drives horizontally at ${p.vCar} m/s. Relative to a passenger in the car, at what angle from the vertical do the raindrops appear to fall?`,
+    answer: p => Math.atan2(p.vCar, p.vRain) * 180 / Math.PI,
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.vCar,
+      y: p.vRain,
+      xLabel: `−v_car = ${p.vCar} m/s`,
+      yLabel: `v_rain = ${p.vRain} m/s ↓`,
+      resultLabel: "v_rel",
+      angleLabel: "θ = ?",
+      description: `Rain falling vertically at ${p.vRain} m/s observed from a car moving horizontally at ${p.vCar} m/s.`,
+    }) },
+
+  { type: "frq", id: "K-relative-perpendicular-separation-2d-frq", unit: "K", diff: "h", label: "m",
+    gen: r => ({ vA: r.pick([6, 8, 9, 12, 15]), vB: r.pick([8, 12, 15, 16, 20]), t: r.pick([2, 3, 4, 5]) }),
+    ok: p => isInt(Math.hypot(p.vA, p.vB)),
+    example: { vA: 6, vB: 8, t: 3 },
+    text: p => `Two cars start simultaneously from the same intersection and drive along perpendicular straight roads: car A moves east at ${p.vA} m/s and car B moves north at ${p.vB} m/s. What is the straight-line distance between the two cars after ${p.t} s?`,
+    answer: p => Math.hypot(p.vA, p.vB) * p.t,
+    diagram: p => ({
+      type: "vector-addition",
+      x: p.vA * p.t,
+      y: p.vB * p.t,
+      xLabel: `car A: ${p.vA} m/s × ${p.t} s`,
+      yLabel: `car B: ${p.vB} m/s × ${p.t} s`,
+      resultLabel: "d = ?",
+      angleLabel: "90°",
+      description: `Car A driving east at ${p.vA} m/s and car B driving north at ${p.vB} m/s from a common intersection over ${p.t} s.`,
+    }) },
 
   { type: "frq", id: "K-max-height-angle", unit: "K", diff: "h", label: "m",
     gen: r => ({ v0: r.pick([10, 15, 20, 25, 30]), ...r.pick(TRI) }),
@@ -1085,5 +1454,130 @@ module.exports = [
       knownRange: null,
       description: `A ball leaves a cliff horizontally at ${p.vx} meters per second from a height of ${p.h} meters. The horizontal range is unknown.`,
     }) },
+
+  // ------------------------------------------------------------------ AP Physics 1 CED coverage additions
+  { type: "mc", id: "K-at-graph-velocity-change-mc", unit: "K", diff: "e",
+    gen: r => ({ a: r.pick([2, 3, 4, 5]), t1: r.pick([2, 3, 5]), t2: r.pick([2, 3, 4]) }),
+    ok: p => p.t2 !== p.t1,
+    example: { a: 4, t1: 3, t2: 2 },
+    text: p => `A cart moves along a straight track with a constant acceleration of ${p.a} m/s² from t = 0 to t = ${p.t1} s, and zero acceleration from t = ${p.t1} s to t = ${p.t1 + p.t2} s. What is the cart’s change in velocity over the full ${p.t1 + p.t2} s interval?`,
+    correct: p => `${p.a * p.t1} m/s`,
+    wrong: p => [`${p.a * (p.t1 + p.t2)} m/s`, `${2 * p.a * p.t1} m/s`, `${n((p.a * p.t1) / 2)} m/s`],
+    diagram: p => ({
+      type: "xy-graph",
+      points: [
+        { x: 0, y: p.a, label: `${p.a}` },
+        { x: p.t1, y: p.a },
+        { x: p.t1, y: 0 },
+        { x: p.t1 + p.t2, y: 0 },
+      ],
+      xTicks: [{ value: p.t1, label: `${p.t1} s` }, { value: p.t1 + p.t2, label: `${p.t1 + p.t2} s` }],
+      yLabel: "a (m/s²)",
+      xLabel: "t (s)",
+      shadeArea: true,
+      areaLabel: "Δv = ?",
+      description: `Acceleration-time step graph equal to ${p.a} m/s² for ${p.t1} s and 0 thereafter.`,
+    }) },
+
+  { type: "frq", id: "K-at-graph-final-velocity-frq", unit: "K", diff: "m", label: "m/s",
+    gen: r => ({ v0: r.pick([2, 4, 6, 8]), aMax: r.pick([2, 4, 6, 8]), t1: r.pick([2, 3, 4, 5]) }),
+    example: { v0: 4, aMax: 6, t1: 3 },
+    text: p => `A block moving initially at ${p.v0} m/s experiences an acceleration that increases linearly from 0 m/s² at t = 0 to ${p.aMax} m/s² at t = ${p.t1} s. What is the block’s speed at t = ${p.t1} s?`,
+    answer: p => p.v0 + 0.5 * p.aMax * p.t1,
+    diagram: p => ({
+      type: "xy-graph",
+      points: [
+        { x: 0, y: 0 },
+        { x: p.t1, y: p.aMax, label: `${p.aMax} m/s²` },
+      ],
+      xTicks: [{ value: p.t1, label: `${p.t1} s` }],
+      yLabel: "a (m/s²)",
+      xLabel: "t (s)",
+      shadeArea: true,
+      areaLabel: `v_0 = ${p.v0} m/s`,
+      description: `Triangular acceleration-time graph rising linearly from 0 to ${p.aMax} m/s² over ${p.t1} s.`,
+    }) },
+
+  { type: "mc", id: "K-vt-sign-speeding-up-mc", unit: "K", diff: "e",
+    gen: r => ({
+      mode: r.pick(["same-neg", "opp-pos-neg", "opp-neg-pos"]),
+      vMag: r.pick([4, 6, 8]),
+      dv: r.pick([4, 6]),
+      t: r.pick([2, 3, 4]),
+    }),
+    ok: p => p.dv < p.vMag || p.mode === "same-neg",
+    example: { mode: "same-neg", vMag: 4, dv: 4, t: 2 },
+    text: p => {
+      const v0 = p.mode === "opp-pos-neg" ? p.vMag : -p.vMag;
+      const v1 = p.mode === "same-neg" ? -(p.vMag + p.dv) : p.mode === "opp-pos-neg" ? p.vMag - p.dv : -(p.vMag - p.dv);
+      return `A cart moves along a straight horizontal track with its velocity changing uniformly from ${v0} m/s at t = 0 to ${v1} m/s at t = ${p.t} s. Over this interval, the cart is:`;
+    },
+    correct: p => (p.mode === "same-neg"
+      ? "speeding up in the negative direction"
+      : p.mode === "opp-pos-neg"
+        ? "slowing down while moving in the positive direction"
+        : "slowing down while moving in the negative direction"),
+    wrong: p => [
+      "speeding up in the negative direction",
+      "slowing down while moving in the positive direction",
+      "slowing down while moving in the negative direction",
+      "moving at constant velocity",
+    ].filter(opt => opt !== (p.mode === "same-neg"
+      ? "speeding up in the negative direction"
+      : p.mode === "opp-pos-neg"
+        ? "slowing down while moving in the positive direction"
+        : "slowing down while moving in the negative direction")),
+    diagram: p => {
+      const v0 = p.mode === "opp-pos-neg" ? p.vMag : -p.vMag;
+      const v1 = p.mode === "same-neg" ? -(p.vMag + p.dv) : p.mode === "opp-pos-neg" ? p.vMag - p.dv : -(p.vMag - p.dv);
+      return {
+        type: "velocity-time",
+        initialVelocity: v0,
+        finalVelocity: v1,
+        duration: p.t,
+        description: `Velocity-time graph of a cart whose velocity varies linearly from ${v0} m/s to ${v1} m/s over ${p.t} s.`,
+      };
+    } },
+
+  { type: "mc", id: "K-xt-curvature-acceleration-mc", unit: "K", diff: "e",
+    gen: r => ({ curve: r.pick(["up", "down", "line"]), scale: r.pick([1, 2]) }),
+    example: { curve: "up", scale: 1 },
+    text: p => (p.curve === "up"
+      ? `The position–time graph of a cart moving along a track curves upward so that its positive slope gets steeper from t = 0 to t = 4 s. What is the sign of the cart’s acceleration?`
+      : p.curve === "down"
+        ? `The position–time graph of a cart moving along a track curves downward so that its positive slope gets flatter from t = 0 to t = 4 s. What is the sign of the cart’s acceleration?`
+        : `The position–time graph of a cart moving along a track is a straight line with constant positive slope from t = 0 to t = 4 s. What is the cart’s acceleration?`),
+    correct: p => (p.curve === "up"
+      ? "positive (speeding up in the +x direction)"
+      : p.curve === "down"
+        ? "negative (slowing down while moving in the +x direction)"
+        : "zero (constant velocity)"),
+    wrong: p => [
+      "positive (speeding up in the +x direction)",
+      "negative (slowing down while moving in the +x direction)",
+      "zero (constant velocity)",
+      "cannot be determined without the cart’s mass",
+    ].filter(opt => opt !== (p.curve === "up"
+      ? "positive (speeding up in the +x direction)"
+      : p.curve === "down"
+        ? "negative (slowing down while moving in the +x direction)"
+        : "zero (constant velocity)")),
+    diagram: p => {
+      const s = p.scale;
+      const pts = p.curve === "up"
+        ? [{ x: 0, y: 0 }, { x: 1, y: s }, { x: 2, y: 4 * s }, { x: 3, y: 9 * s }, { x: 4, y: 16 * s }]
+        : p.curve === "down"
+          ? [{ x: 0, y: 0 }, { x: 1, y: 7 * s }, { x: 2, y: 12 * s }, { x: 3, y: 15 * s }, { x: 4, y: 16 * s }]
+          : [{ x: 0, y: 0 }, { x: 4, y: 16 * s }];
+      return {
+        type: "xy-graph",
+        points: pts,
+        xTicks: [{ value: 2, label: "2 s" }, { value: 4, label: "4 s" }],
+        yLabel: "x (m)",
+        xLabel: "t (s)",
+        shadeArea: false,
+        description: `Position-time graph showing ${p.curve === "up" ? "upward curvature" : p.curve === "down" ? "downward curvature" : "a straight line"}.`,
+      };
+    } },
 
 ];

@@ -891,4 +891,177 @@ module.exports = [
       resultLabel: `${p.m3} kg piece (v_3 = ?)`,
       description: `Momentum vectors of two explosion fragments (${p.m1} kg east and ${p.m2} kg north) balancing the ${p.m3} kg third fragment.`,
     }) },
+
+  // ------------------------------------------------------------------ AP Physics 1 CED coverage additions
+  { type: "mc", id: "P-cm-velocity-constant-collision-mc", unit: "P", diff: "m",
+    gen: r => r.pick([
+      { m1: 2, m2: 4, v1: 6, vcm: 2 },
+      { m1: 3, m2: 6, v1: 9, vcm: 3 },
+      { m1: 2, m2: 6, v1: 12, vcm: 3 },
+      { m1: 4, m2: 4, v1: 10, vcm: 5 },
+    ]),
+    example: { m1: 2, m2: 4, v1: 6, vcm: 2 },
+    text: p => `On a frictionless horizontal track, a ${p.m1} kg cart moving east at ${p.v1} m/s collides with a stationary ${p.m2} kg cart and the two carts rebound without any external horizontal forces. What is the eastward speed of the two-cart system’s center of mass immediately after the collision?`,
+    correct: p => `${p.vcm} m/s`,
+    wrong: p => [`0 m/s`, `${p.v1} m/s`, `${n((p.v1 / 2) + 0.5)} m/s`],
+    diagram: p => ({
+      type: "collision-track",
+      m1: p.m1,
+      m2: p.m2,
+      speed: p.v1,
+      v2: 0,
+      outcome: "elastic",
+      afterLeftLabel: "v_1'",
+      afterRightLabel: "v_cm = ?",
+      description: `A ${p.m1} kg cart at ${p.v1} m/s colliding with a stationary ${p.m2} kg cart with no external horizontal forces.`,
+    }) },
+
+  { type: "frq", id: "P-cm-position-moving-carts-frq", unit: "P", diff: "m", label: "m",
+    gen: r => r.pick([
+      { m1: 2, v1: 4, m2: 2, x20: 8, v2: 0, t: 3 },
+      { m1: 1, v1: 6, m2: 2, x20: 9, v2: 3, t: 2 },
+      { m1: 3, v1: 2, m2: 3, x20: 10, v2: 2, t: 4 },
+      { m1: 2, v1: 5, m2: 3, x20: 10, v2: 0, t: 4 },
+    ]),
+    ok: p => isInt((p.m1 * p.v1 * p.t + p.m2 * (p.x20 + p.v2 * p.t)) / (p.m1 + p.m2)),
+    example: { m1: 2, v1: 4, m2: 2, x20: 8, v2: 0, t: 3 },
+    text: p => `At t = 0, a ${p.m1} kg cart passes x = 0 moving in the +x direction at ${p.v1} m/s, while a ${p.m2} kg cart is at x = ${p.x20} m ${p.v2 === 0 ? "at rest" : `moving in the +x direction at ${p.v2} m/s`} on a frictionless track. What is the center-of-mass position x_cm of the two-cart system at t = ${p.t} s?`,
+    answer: p => (p.m1 * p.v1 * p.t + p.m2 * (p.x20 + p.v2 * p.t)) / (p.m1 + p.m2),
+    diagram: p => ({
+      type: "linear-motion",
+      variant: "same-origin",
+      objects: [
+        { label: `${p.m1} kg (x = 0)`, speedLabel: `${p.v1} m/s`, dir: "right" },
+        { label: `${p.m2} kg (x = ${p.x20} m)`, speedLabel: p.v2 === 0 ? "0 m/s" : `${p.v2} m/s`, dir: p.v2 === 0 ? "none" : "right" },
+      ],
+      description: `Two carts (${p.m1} kg at x = 0 moving at ${p.v1} m/s and ${p.m2} kg at x = ${p.x20} m moving at ${p.v2} m/s).`,
+    }) },
+
+  { type: "frq", id: "P-cm-acceleration-external-force-frq", unit: "P", diff: "m", label: "m/s²",
+    gen: r => {
+      const m1 = r.pick([2, 3, 4]), m2 = r.pick([2, 4, 6]), a = r.pick([2, 3, 4]);
+      return { m1, m2, a, F: (m1 + m2) * a };
+    },
+    example: { m1: 2, m2: 4, a: 3, F: 18 },
+    text: p => `Two unconnected carts of masses ${p.m1} kg and ${p.m2} kg sit on a frictionless horizontal track. A constant horizontal external force of ${p.F} N pushes only the ${p.m1} kg cart rightward, while no horizontal force acts on the ${p.m2} kg cart. What is the magnitude of the acceleration of the two-cart system’s center of mass?`,
+    answer: p => p.F / (p.m1 + p.m2),
+    diagram: p => ({
+      type: "linear-motion",
+      variant: "same-origin",
+      objects: [
+        { label: `${p.m1} kg`, speedLabel: `F_ext = ${p.F} N`, dir: "right" },
+        { label: `${p.m2} kg`, speedLabel: "no horizontal force", dir: "none" },
+      ],
+      description: `Unconnected ${p.m1} kg and ${p.m2} kg carts with a ${p.F} N external force applied only to the ${p.m1} kg cart.`,
+    }) },
+
+  { type: "frq", id: "P-impulse-momentum-graph-final-v-frq", unit: "P", diff: "m", label: "m/s",
+    gen: r => {
+      const m = r.pick([2, 4, 5]), v0 = r.pick([3, 4, 6]), Fmax = r.pick([10, 12, 20]), t = r.pick([2, 4, 5]);
+      return { m, v0, Fmax, t, dv: (0.5 * Fmax * t) / m };
+    },
+    ok: p => isInt(p.dv),
+    example: { m: 2, v0: 4, Fmax: 12, t: 2, dv: 6 },
+    text: p => `A ${p.m} kg cart moving east at ${p.v0} m/s receives an eastward net force whose magnitude varies triangularly from 0 to a peak of ${p.Fmax} N and back to 0 over ${p.t} s. What is the cart’s speed immediately after the impulse?`,
+    answer: p => p.v0 + (0.5 * p.Fmax * p.t) / p.m,
+    diagram: p => ({
+      type: "xy-graph",
+      points: [
+        { x: 0, y: 0 },
+        { x: p.t / 2, y: p.Fmax, label: `${p.Fmax} N` },
+        { x: p.t, y: 0 },
+      ],
+      xTicks: [{ value: p.t, label: `${p.t} s` }],
+      yLabel: "F (N)",
+      xLabel: "t (s)",
+      shadeArea: true,
+      areaLabel: `v_i = ${p.v0} m/s`,
+      description: `Triangular force-time graph peaking at ${p.Fmax} N over ${p.t} s applied to a ${p.m} kg cart.`,
+    }) },
+
+  { type: "mc", id: "P-impulse-force-mass-comparison-mc", unit: "P", diff: "e",
+    gen: r => ({ m: r.pick([2, 3, 4]), k: r.pick([2, 3, 4]), J: r.pick([12, 18, 24]) }),
+    example: { m: 2, k: 3, J: 12 },
+    text: p => `Cart A (mass ${p.m} kg) and Cart B (mass ${p.k * p.m} kg) start from rest on a frictionless track and each receives the same net impulse of ${p.J} N·s. After the impulse, how do Cart A’s momentum p_A and kinetic energy K_A compare with Cart B’s?`,
+    correct: p => `p_A = p_B and K_A = ${p.k} K_B`,
+    wrong: p => [
+      `p_A = ${p.k} p_B and K_A = K_B`,
+      `p_A = p_B and K_A = K_B / ${p.k}`,
+      `p_A = p_B / ${p.k} and K_A = ${p.k} K_B`,
+    ],
+    diagram: p => ({
+      type: "linear-motion",
+      variant: "same-origin",
+      objects: [
+        { label: `Cart A: ${p.m} kg`, speedLabel: `J = ${p.J} N·s`, dir: "right" },
+        { label: `Cart B: ${p.k * p.m} kg`, speedLabel: `J = ${p.J} N·s`, dir: "right" },
+      ],
+      description: `Cart A (${p.m} kg) and Cart B (${p.k * p.m} kg) receiving equal impulse ${p.J} N·s from rest.`,
+    }) },
+
+  { type: "mc", id: "P-elastic-collision-relative-speed-mc", unit: "P", diff: "m",
+    gen: r => {
+      const m1 = r.pick([2, 3, 4]), m2 = r.pick([5, 6, 8]), v1 = r.pick([6, 8, 10]), v2 = r.pick([2, 4]);
+      return { m1, m2, v1, v2, vRel: v1 + v2 };
+    },
+    example: { m1: 2, m2: 5, v1: 8, v2: 2, vRel: 10 },
+    text: p => `On a frictionless track, a ${p.m1} kg cart moving east at ${p.v1} m/s collides head-on elastically with a ${p.m2} kg cart moving west at ${p.v2} m/s. Immediately after the elastic collision, what is the relative speed at which the two carts separate?`,
+    correct: p => `${p.vRel} m/s`,
+    wrong: p => [`${p.v1 - p.v2} m/s`, "0 m/s", `${n(p.vRel / 2)} m/s`],
+    diagram: p => ({
+      type: "collision-track",
+      m1: p.m1,
+      m2: p.m2,
+      speed: p.v1,
+      v2: -p.v2,
+      outcome: "rebound",
+      afterLeftLabel: "v_1'",
+      afterRightLabel: "v_2'",
+      description: `Elastic head-on collision between a ${p.m1} kg cart east at ${p.v1} m/s and a ${p.m2} kg cart west at ${p.v2} m/s.`,
+    }) },
+
+  { type: "mc", id: "P-completely-inelastic-ke-fraction-lost-mc", unit: "P", diff: "h",
+    gen: r => r.pick([
+      { k: 1, ans: "1/2", wrong: ["1/4", "1/3", "2/3"] },
+      { k: 2, ans: "2/3", wrong: ["1/3", "1/2", "3/4"] },
+      { k: 3, ans: "3/4", wrong: ["1/4", "1/3", "2/3"] },
+      { k: 4, ans: "4/5", wrong: ["1/5", "1/4", "3/4"] },
+    ]),
+    example: { k: 2, ans: "2/3", wrong: ["1/3", "1/2", "3/4"] },
+    text: p => `A cart of mass m moving at speed v collides and sticks to a stationary cart of mass ${p.k}m on a frictionless horizontal track. What fraction of the system’s initial kinetic energy is transformed into thermal and internal energy during the collision?`,
+    correct: p => p.ans,
+    wrong: p => p.wrong,
+    diagram: p => ({
+      type: "collision-track",
+      m1: 1,
+      m2: p.k,
+      m1Label: "m",
+      m2Label: `${p.k}m`,
+      speed: 1,
+      v2: 0,
+      outcome: "stick",
+      afterLabel: "ΔK / K_i = ?",
+      afterNote: "carts stick together",
+      description: `Completely inelastic collision between mass m at speed v and stationary mass ${p.k}m.`,
+    }) },
+
+  { type: "mc", id: "P-open-system-vs-closed-system-momentum-mc", unit: "P", diff: "e",
+    gen: r => ({ m: r.pick([1, 2, 3]), v: r.pick([4, 6, 8]) }),
+    example: { m: 2, v: 6 },
+    text: p => `A ${p.m} kg ball falling vertically downward at ${p.v} m/s strikes a concrete floor and bounces straight back upward at ${p.v} m/s. Which choice of system has conserved total momentum during the bounce?`,
+    correct: "The ball + Earth system, because the normal force during impact is an internal force",
+    wrong: [
+      "The ball-only system, because its speed before and after the bounce is identical",
+      "The ball-only system, because gravity is negligible during a brief collision",
+      "Neither system, because kinetic energy is converted during impact",
+    ],
+    diagram: p => ({
+      type: "linear-motion",
+      variant: "wall-rebound",
+      surface: "floor",
+      inLabel: `${p.v} m/s down`,
+      outLabel: `${p.v} m/s up`,
+      noteLabel: `${p.m} kg ball bouncing on Earth`,
+      description: `A ${p.m} kg ball striking the floor downward at ${p.v} m/s and rebounding upward at ${p.v} m/s.`,
+    }) },
 ];

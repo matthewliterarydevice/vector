@@ -820,4 +820,174 @@ module.exports = [
       ],
       description: `A ${p.Mp} kg plank (4.0 m) hinged at left, supported by a post at 3.0 m, carrying a ${p.mBox} kg box at the right end.`,
     }) },
+
+  // ------------------------------------------------------------------ AP Physics 1 CED coverage additions
+  { type: "frq", id: "R-theta-t-graph-omega-frq", unit: "R", diff: "e", label: "rad/s",
+    gen: r => {
+      const w = r.pick([2, 3, 4, 5, 6]), t = r.pick([3, 4, 5]), th0 = r.pick([0, 2, 4]);
+      return { w, t, th0, th1: th0 + w * t };
+    },
+    example: { w: 4, t: 3, th0: 2, th1: 14 },
+    text: p => `The angular position–time graph of a spinning turntable is a straight line passing through (${0} s, ${p.th0} rad) and (${p.t} s, ${p.th1} rad). What is the angular speed of the turntable?`,
+    answer: p => (p.th1 - p.th0) / p.t,
+    diagram: p => ({
+      type: "xy-graph",
+      points: [
+        { x: 0, y: p.th0, label: `${p.th0}` },
+        { x: p.t, y: p.th1, label: `${p.th1} rad` },
+      ],
+      xTicks: [{ value: p.t, label: `${p.t} s` }],
+      yLabel: "θ (rad)",
+      xLabel: "t (s)",
+      shadeArea: false,
+      description: `Linear angular position-time graph rising from ${p.th0} rad to ${p.th1} rad over ${p.t} s.`,
+    }) },
+
+  { type: "frq", id: "R-belt-coupled-pulleys-omega-frq", unit: "R", diff: "m", label: "rad/s",
+    gen: r => {
+      const r1 = r.pick([0.1, 0.2, 0.3]), mult = r.pick([2, 3, 4]), w2 = r.pick([4, 5, 6]);
+      return { r1, r2: r1 * mult, w2, w1: mult * w2 };
+    },
+    example: { r1: 0.2, r2: 0.6, w2: 5, w1: 15 },
+    text: p => `Two pulleys of radii ${f1(p.r1)} m and ${f1(p.r2)} m are connected by a non-slipping drive belt. If the ${f1(p.r1)} m pulley rotates at ${p.w1} rad/s, what is the angular speed of the ${f1(p.r2)} m pulley?`,
+    answer: p => (p.w1 * p.r1) / p.r2,
+    diagram: p => ({
+      type: "rotational-system",
+      variant: "wheel",
+      radiusLabel: `r_1 = ${f1(p.r1)} m`,
+      omegaLabel: `ω_1 = ${p.w1} rad/s`,
+      inertiaLabel: `belt-coupled to r_2 = ${f1(p.r2)} m`,
+      description: `Belt-coupled pulley system with radii ${f1(p.r1)} m rotating at ${p.w1} rad/s and ${f1(p.r2)} m.`,
+    }) },
+
+  { type: "mc", id: "R-parallel-axis-disk-rim-mc", unit: "R", diff: "m",
+    gen: r => {
+      const M = r.pick([2, 4, 6]), R = r.pick([0.5, 1, 2]);
+      return { M, R, Icm: 0.5 * M * R * R, Irim: 1.5 * M * R * R };
+    },
+    example: { M: 4, R: 1, Icm: 2, Irim: 6 },
+    text: p => `A uniform solid disk of mass ${p.M} kg and radius ${n(p.R)} m has rotational inertia I_cm = ½MR² about its center. Using the parallel-axis theorem, what is its rotational inertia about a parallel axis passing through its outer rim?`,
+    correct: p => `${n(p.Irim)} kg·m²`,
+    wrong: p => [`${n(p.Icm)} kg·m²`, `${n(p.M * p.R * p.R)} kg·m²`, `${n(2 * p.M * p.R * p.R)} kg·m²`],
+    diagram: p => ({
+      type: "rotational-system",
+      variant: "wheel",
+      radiusLabel: `R = ${n(p.R)} m`,
+      omegaLabel: "axis at rim",
+      inertiaLabel: `M = ${p.M} kg (I_cm = ½MR²)`,
+      description: `Uniform solid disk (${p.M} kg, radius ${n(p.R)} m) rotated about a parallel rim axis.`,
+    }) },
+
+  { type: "frq", id: "R-parallel-axis-rod-offset-frq", unit: "R", diff: "h", label: "kg·m²",
+    gen: r => r.pick([
+      { M: 3, L: 4, I: 7 },
+      { M: 6, L: 4, I: 14 },
+      { M: 12, L: 2, I: 7 },
+      { M: 12, L: 4, I: 28 },
+    ]),
+    example: { M: 3, L: 4, I: 7 },
+    text: p => `A uniform thin rod of mass ${p.M} kg and length ${p.L} m (I_cm = ML²/12 about its center) is pivoted perpendicular to the rod at a point L/4 from its center. Using the parallel-axis theorem, what is the rod’s rotational inertia about this pivot?`,
+    answer: p => (p.M * p.L * p.L) / 12 + p.M * (p.L / 4) * (p.L / 4),
+    diagram: p => ({
+      type: "rotational-system",
+      variant: "beam",
+      pivotFraction: 0.75,
+      lengthLabel: `L = ${p.L} m (d = L/4)`,
+      loads: [{ pos: 0.5, dir: "down", label: `${p.M} kg` }],
+      description: `Uniform ${p.M} kg rod of length ${p.L} m pivoted at L/4 from its center.`,
+    }) },
+
+  { type: "mc", id: "R-inertia-shape-ranking-mc", unit: "R", diff: "e",
+    gen: r => ({
+      order: r.pick(["smallest to largest", "largest to smallest"]),
+      M: r.pick([2, 3, 4]),
+      R: r.pick([0.5, 1, 2]),
+    }),
+    example: { order: "smallest to largest", M: 2, R: 1 },
+    text: p => `Four uniform objects each have mass ${p.M} kg and outer radius ${n(p.R)} m: a solid sphere, a solid disk, a hollow spherical shell, and a thin hoop. Ranked from ${p.order} rotational inertia about their central axes, which ordering is correct?`,
+    correct: p => (p.order === "smallest to largest"
+      ? "solid sphere < solid disk < hollow sphere < thin hoop"
+      : "thin hoop > hollow sphere > solid disk > solid sphere"),
+    wrong: p => (p.order === "smallest to largest"
+      ? [
+          "thin hoop < hollow sphere < solid disk < solid sphere",
+          "solid disk < solid sphere < thin hoop < hollow sphere",
+          "all four objects have equal rotational inertia because M and R are equal",
+        ]
+      : [
+          "solid sphere > solid disk > hollow sphere > thin hoop",
+          "hollow sphere > thin hoop > solid disk > solid sphere",
+          "all four objects have equal rotational inertia because M and R are equal",
+        ]),
+    diagram: p => ({
+      type: "rotational-system",
+      variant: "wheel",
+      shape: "hoop",
+      radiusLabel: `R = ${n(p.R)} m`,
+      omegaLabel: `same M = ${p.M} kg`,
+      inertiaLabel: "sphere vs disk vs hollow sphere vs hoop",
+      description: `Comparison of four symmetric shapes with equal mass ${p.M} kg and radius ${n(p.R)} m.`,
+    }) },
+
+  { type: "frq", id: "R-leaning-ladder-wall-normal-frq", unit: "R", diff: "h", label: "N",
+    gen: r => r.pick([
+      { M: 6, deg: 37, N: 40 },
+      { M: 9, deg: 37, N: 60 },
+      { M: 12, deg: 37, N: 80 },
+      { M: 8, deg: 53, N: 30 },
+      { M: 12, deg: 53, N: 45 },
+      { M: 16, deg: 53, N: 60 },
+    ]),
+    example: { M: 6, deg: 37, N: 40 },
+    text: p => `A uniform ${p.M} kg ladder leans against a frictionless vertical wall at an angle of ${p.deg}° above a rough horizontal floor (take sin 37° = 0.6, cos 37° = 0.8; g = 10 m/s²). If the ladder remains at rest, what normal force does the vertical wall exert on the top of the ladder?`,
+    answer: p => (p.deg === 37 ? (5 * p.M * 4) / 3 : (5 * p.M * 3) / 4),
+    diagram: p => ({
+      type: "incline-plane",
+      angleDegrees: p.deg,
+      massLabel: `${p.M} kg beam`,
+      muLabel: "wall: μ = 0",
+      description: `Uniform ${p.M} kg ladder leaning at ${p.deg}° against a frictionless wall.`,
+    }) },
+
+  { type: "mc", id: "R-unwinding-yoyo-cylinder-accel-mc", unit: "R", diff: "h",
+    gen: r => r.pick([
+      { shape: "solid cylinder (I = ½MR²)", ans: "2g / 3", wrong: ["g / 2", "g / 3", "g"], M: 2 },
+      { shape: "thin hoop (I = MR²)", ans: "g / 2", wrong: ["2g / 3", "g / 3", "g"], M: 3 },
+      { shape: "solid sphere (I = 2MR²/5)", ans: "5g / 7", wrong: ["g / 2", "2g / 5", "g"], M: 4 },
+    ]),
+    example: { shape: "solid cylinder (I = ½MR²)", ans: "2g / 3", wrong: ["g / 2", "g / 3", "g"], M: 2 },
+    text: p => `A uniform ${p.shape} of mass M and radius R has a light cord wrapped around its outer rim. The free top end of the cord is fixed to a ceiling hook and the object is released from rest to unwind downward without slipping. What is the downward linear acceleration of its center of mass?`,
+    correct: p => p.ans,
+    wrong: p => p.wrong,
+    diagram: p => ({
+      type: "rotational-system",
+      variant: "wheel",
+      shape: p.shape.includes("hoop") ? "hoop" : "disk",
+      radiusLabel: "R",
+      rimLabel: "T (fixed cord)",
+      inertiaLabel: `${p.shape}`,
+      description: `A ${p.shape} unwinding downward from a vertical cord wrapped around its rim.`,
+    }) },
+
+  { type: "frq", id: "R-table-pulley-massive-disk-accel-frq", unit: "R", diff: "h", label: "m/s²",
+    gen: r => r.pick([
+      { m1: 3, Mp: 4, m2: 5 },
+      { m1: 4, Mp: 4, m2: 4 },
+      { m1: 2, Mp: 2, m2: 3 },
+      { m1: 5, Mp: 6, m2: 2 },
+      { m1: 6, Mp: 4, m2: 2 },
+      { m1: 3, Mp: 6, m2: 4 },
+    ]),
+    example: { m1: 4, Mp: 4, m2: 4 },
+    text: p => `A ${p.m1} kg block on a frictionless horizontal table is connected by a light cord over a solid-disk pulley (I = ½M_p R²) of mass ${p.Mp} kg to a hanging ${p.m2} kg block (g = 10 m/s²). Assuming the cord does not slip on the pulley, what is the magnitude of the blocks’ acceleration?`,
+    answer: p => (10 * p.m2) / (p.m1 + p.m2 + 0.5 * p.Mp),
+    diagram: p => ({
+      type: "pulley-system",
+      variant: "table",
+      m1Label: `${p.m1} kg`,
+      m2Label: `${p.m2} kg`,
+      pulleyLabel: `disk M_p = ${p.Mp} kg`,
+      muLabel: "frictionless",
+      description: `Table-pulley system with ${p.m1} kg on a smooth table, ${p.Mp} kg solid-disk pulley, and ${p.m2} kg hanging block.`,
+    }) },
 ];
