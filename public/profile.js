@@ -3,7 +3,7 @@ import { formatMatchScore } from "../match-history.js";
 import { aggregateTopicPerformance, selectWeakestTopics } from "../topic-performance.js";
 import { TOPICS_BY_UNIT } from "../question-topics.js";
 import { PROFILE_FRAMES, SHOP_ITEMS } from "../shop-items.js";
-import { applyThemeCosmetics, renderProfileBadges } from "./cosmetics-fx.js";
+import { applyThemeCosmetics, renderProfileBadges, setPlayerBanner } from "./cosmetics-fx.js";
 import { describeQuestionProcess } from "./question-process.js";
 import { createReviewSplitBar } from "./review-splits.js";
 import { renderQuestionDiagram } from "./question-diagrams.mjs";
@@ -486,6 +486,7 @@ async function loadProfile() {
     }
     renderProfileBadges($("profileBadges"), user.equippedBadges || []);
     applyThemeCosmetics(user.equippedCosmetics || {});
+    setPlayerBanner($("profile"), user.equippedCosmetics?.banner || null);
     const cosmeticsEl = $("profileCosmetics");
     if (cosmeticsEl) {
       cosmeticsEl.replaceChildren();

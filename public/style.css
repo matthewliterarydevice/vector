@@ -5975,6 +5975,22 @@ body.theme-bg--paper {
 .player-banner--hologram.scored > b {
   color: #15803d;
 }
+.public-profile.player-banner--circuit .profile-caption,
+.public-profile.player-banner--inferno .profile-caption,
+.public-profile.player-banner--royal .profile-caption {
+  color: rgba(255, 255, 255, .78);
+}
+.public-profile.player-banner--hologram .profile-caption {
+  color: #4338ca;
+}
+:is(.public-profile.player-banner--circuit, .public-profile.player-banner--inferno, .public-profile.player-banner--royal) .profile-stats div {
+  border-color: rgba(255, 255, 255, .24);
+  background: rgba(13, 20, 37, .66);
+}
+.public-profile.player-banner--hologram .profile-stats div {
+  border-color: rgba(99, 102, 241, .25);
+  background: rgba(255, 255, 255, .66);
+}
 @media (prefers-reduced-motion: reduce) {
   .player-banner--hologram::after {
     animation: none;
