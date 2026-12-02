@@ -146,12 +146,13 @@ module.exports = [
     ], suffix: "m/s",
     diagram: p => ({
       type: "vector-addition",
-      x: p.ax - p.bx,
-      y: p.ay - p.by,
-      xLabel: `east: ${p.ax} − ${p.bx} m/s`,
-      yLabel: `north: ${p.ay} − ${p.by} m/s`,
-      resultLabel: "v_rel = ?",
-      description: `Relative velocity vector components for drone A (${p.ax} m/s E, ${p.ay} m/s N) minus drone B (${p.bx} m/s E, ${p.by} m/s N).`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "DRONE A", x: p.ax, y: p.ay, label: `${p.ax} E, ${p.ay} N (m/s)` },
+        { title: "DRONE B", x: p.bx, y: p.by, label: `${p.bx} E, ${p.by} N (m/s)` },
+      ],
+      noteLabel: "v_rel = ?",
+      description: `Velocity vectors for drone A (${p.ax} m/s E, ${p.ay} m/s N) and drone B (${p.bx} m/s E, ${p.by} m/s N).`,
     }) },
 
   { type: "mc", id: "K-relative-velocity-2d-east-component", unit: "K", diff: "e",
@@ -162,11 +163,12 @@ module.exports = [
     wrong: p => [p.ax - p.bx, p.ay - p.by, p.bx], suffix: "m/s",
     diagram: p => ({
       type: "vector-addition",
-      x: p.ax + p.bx,
-      y: Math.abs(p.ay - p.by),
-      xLabel: `east: ${p.ax} vs ${p.bx} W`,
-      yLabel: `north: ${p.ay} vs ${p.by}`,
-      resultLabel: "east comp = ?",
+      variant: "two-vectors",
+      vectors: [
+        { title: "DRONE A", x: p.ax, y: p.ay, label: `${p.ax} E, ${p.ay} N (m/s)` },
+        { title: "DRONE B", x: -p.bx, y: p.by, label: `${p.bx} W, ${p.by} N (m/s)` },
+      ],
+      noteLabel: "east v_rel = ?",
       description: `Drone A (${p.ax} m/s E, ${p.ay} m/s N) and Drone B (${p.bx} m/s W, ${p.by} m/s N).`,
     }) },
 
@@ -186,12 +188,13 @@ module.exports = [
     ], suffix: "m/s",
     diagram: p => ({
       type: "vector-addition",
-      x: p.ax - p.bx,
-      y: p.ay - p.by,
-      xLabel: `east: ${p.ax} − ${p.bx} m/s`,
-      yLabel: `north: ${p.ay} − ${p.by} m/s`,
-      resultLabel: "v_rel = ?",
-      description: `Relative velocity magnitude of drone A (${p.ax} m/s E, ${p.ay} m/s N) relative to drone B (${p.bx} m/s E, ${p.by} m/s N).`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "DRONE A", x: p.ax, y: p.ay, label: `${p.ax} E, ${p.ay} N (m/s)` },
+        { title: "DRONE B", x: p.bx, y: p.by, label: `${p.bx} E, ${p.by} N (m/s)` },
+      ],
+      noteLabel: "v_rel = ?",
+      description: `Velocity vectors of drone A (${p.ax} m/s E, ${p.ay} m/s N) and drone B (${p.bx} m/s E, ${p.by} m/s N).`,
     }) },
 
   { type: "mc", id: "K-relative-acceleration-1d", unit: "K", diff: "m",
@@ -219,11 +222,12 @@ module.exports = [
     wrong: p => [p.ax - p.bx, p.ay - p.by, p.bx], suffix: "m/s²",
     diagram: p => ({
       type: "vector-addition",
-      x: p.ax + p.bx,
-      y: Math.abs(p.ay - p.by),
-      xLabel: `east: ${p.ax} vs ${p.bx} W`,
-      yLabel: `north: ${p.ay} vs ${p.by}`,
-      resultLabel: "east a_rel = ?",
+      variant: "two-vectors",
+      vectors: [
+        { title: "OBJECT A", x: p.ax, y: p.ay, label: `${p.ax} E, ${p.ay} N (m/s²)` },
+        { title: "OBJECT B", x: -p.bx, y: p.by, label: `${p.bx} W, ${p.by} N (m/s²)` },
+      ],
+      noteLabel: "east a_rel = ?",
       description: `Object A accelerating (${p.ax} E, ${p.ay} N) m/s² and object B (${p.bx} W, ${p.by} N) m/s².`,
     }) },
 
@@ -243,11 +247,12 @@ module.exports = [
     wrong: ["getting closer", "getting farther apart", "maintaining the same separation at this instant", "not enough information to tell"],
     diagram: p => ({
       type: "vector-addition",
-      x: p.rx,
-      y: p.ry,
-      xLabel: `r_x = ${p.rx} m E, v_x = ${p.vx} m/s ${p.xDir}`,
-      yLabel: `r_y = ${p.ry} m N, v_y = ${p.vy} m/s ${p.yDir}`,
-      resultLabel: "closer or farther?",
+      variant: "two-vectors",
+      vectors: [
+        { title: "REL. POSITION", x: p.rx, y: p.ry, label: `${p.rx} m E, ${p.ry} m N` },
+        { title: "REL. VELOCITY", x: p.xDir === "east" ? p.vx : -p.vx, y: p.yDir === "north" ? p.vy : -p.vy, label: `${p.vx} ${p.xDir[0].toUpperCase()}, ${p.vy} ${p.yDir[0].toUpperCase()} (m/s)` },
+      ],
+      noteLabel: "closer or farther?",
       description: `Relative position (${p.rx} m E, ${p.ry} m N) and relative velocity (${p.vx} m/s ${p.xDir}, ${p.vy} m/s ${p.yDir}).`,
     }) },
 
@@ -261,13 +266,13 @@ module.exports = [
     answer: p => Math.hypot(p.vA, p.vB),
     wrong: p => [p.vA + p.vB, Math.abs(p.vA - p.vB), Math.round((p.vA + p.vB) / 2)], suffix: "m/s",
     diagram: p => ({
-      type: "velocity-change",
-      initialSpeed: p.vB,
-      finalSpeed: p.vA,
-      angleDegrees: 90,
-      initialLabel: `v_B = ${p.vB} m/s (${p.dirB})`,
-      finalLabel: `v_A = ${p.vA} m/s (${p.dirA})`,
-      diffLabel: "v_rel = ?",
+      type: "vector-addition",
+      variant: "two-vectors",
+      vectors: [
+        { title: "CAR A", x: p.dirA === "east" ? p.vA : -p.vA, y: 0, label: `${p.vA} m/s ${p.dirA}` },
+        { title: "CAR B", x: 0, y: p.dirB === "north" ? p.vB : -p.vB, label: `${p.vB} m/s ${p.dirB}` },
+      ],
+      noteLabel: "v_rel = ?",
       description: `Car A moving ${p.dirA} at ${p.vA} m/s and car B moving ${p.dirB} at ${p.vB} m/s along perpendicular roads.`,
     }) },
 
@@ -292,6 +297,7 @@ module.exports = [
       initialSpeed: p.vB,
       finalSpeed: p.vA,
       angleDegrees: p.deg,
+      hideDiffArrow: true,
       initialLabel: `v_B = ${p.vB} m/s`,
       finalLabel: `v_A = ${p.vA} m/s`,
       diffLabel: "v_rel = ?",
@@ -748,12 +754,13 @@ module.exports = [
     answer: p => Math.hypot(p.ax - p.bx, p.ay - p.by),
     diagram: p => ({
       type: "vector-addition",
-      x: p.ax - p.bx,
-      y: p.ay - p.by,
-      xLabel: `east: ${p.ax} − ${p.bx} m/s²`,
-      yLabel: `north: ${p.ay} − ${p.by} m/s²`,
-      resultLabel: "a_rel = ?",
-      description: `Relative acceleration components for drone A (${p.ax} E, ${p.ay} N) minus drone B (${p.bx} E, ${p.by} N).`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "DRONE A", x: p.ax, y: p.ay, label: `${p.ax} E, ${p.ay} N (m/s²)` },
+        { title: "DRONE B", x: p.bx, y: p.by, label: `${p.bx} E, ${p.by} N (m/s²)` },
+      ],
+      noteLabel: "a_rel = ?",
+      description: `Acceleration vectors for drone A (${p.ax} E, ${p.ay} N) m/s² and drone B (${p.bx} E, ${p.by} N) m/s².`,
     }) },
 
   { type: "frq", id: "K-relative-separation-after-time-2d", unit: "K", diff: "e", label: "m",
@@ -786,13 +793,13 @@ module.exports = [
     answer: p => Math.atan2(p.by - p.ay, p.ax - p.bx) * 180 / Math.PI,
     diagram: p => ({
       type: "vector-addition",
-      x: p.ax - p.bx,
-      y: p.by - p.ay,
-      xLabel: `east: ${p.ax} − ${p.bx} m/s`,
-      yLabel: `south: ${p.by} − ${p.ay} m/s`,
-      resultLabel: "v_rel",
-      angleLabel: "θ = ?",
-      description: `Relative velocity vector for drone A minus drone B, pointing east and south.`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "DRONE A", x: p.ax, y: p.ay, label: `${p.ax} E, ${p.ay} N (m/s)` },
+        { title: "DRONE B", x: p.bx, y: p.by, label: `${p.bx} E, ${p.by} N (m/s)` },
+      ],
+      noteLabel: "angle θ south of east = ?",
+      description: `Velocity vectors for drone A (${p.ax} m/s E, ${p.ay} m/s N) and drone B (${p.bx} m/s E, ${p.by} m/s N).`,
     }) },
 
   { type: "frq", id: "K-relative-closest-approach-time-2d", unit: "K", diff: "h", label: "s",
@@ -806,11 +813,12 @@ module.exports = [
     answer: p => (p.west * p.east + p.south * p.north) / (p.east * p.east + p.north * p.north),
     diagram: p => ({
       type: "vector-addition",
-      x: p.west,
-      y: p.south,
-      xLabel: `r_x = ${p.west} m W, v_x = ${p.east} m/s E`,
-      yLabel: `r_y = ${p.south} m S, v_y = ${p.north} m/s N`,
-      resultLabel: "t_min = ?",
+      variant: "two-vectors",
+      vectors: [
+        { title: "REL. POSITION", x: -p.west, y: -p.south, label: `${p.west} m W, ${p.south} m S` },
+        { title: "REL. VELOCITY", x: p.east, y: p.north, label: `${p.east} E, ${p.north} N (m/s)` },
+      ],
+      noteLabel: "t_min = ?",
       description: `Relative position (${p.west} m W, ${p.south} m S) and relative velocity (${p.east} m/s E, ${p.north} m/s N).`,
     }) },
 
@@ -828,12 +836,13 @@ module.exports = [
     ),
     diagram: p => ({
       type: "vector-addition",
-      x: p.vae,
-      y: p.van,
-      xLabel: `v_Ax = ${p.vae}, v_Bx = ${p.vbe}`,
-      yLabel: `v_Ay = ${p.van}, v_By = ${p.vbn}`,
-      resultLabel: `after ${p.t} s: v_rel = ?`,
-      description: `Two accelerating 2D objects over ${p.t} s; find final relative speed.`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "OBJECT A (t = 0)", x: p.vae, y: p.van, label: `${p.vae} E, ${p.van} N (m/s)` },
+        { title: "OBJECT B (t = 0)", x: p.vbe, y: p.vbn, label: `${p.vbe} E, ${p.vbn} N (m/s)` },
+      ],
+      noteLabel: `after ${p.t} s: v_rel = ?`,
+      description: `Two accelerating 2D objects starting at t = 0 over ${p.t} s; find final relative speed.`,
     }) },
 
   { type: "frq", id: "K-relative-cars-perpendicular-speed-frq", unit: "K", diff: "e", label: "m/s",
@@ -847,13 +856,13 @@ module.exports = [
     text: p => `Car A drives ${p.dirA} at ${p.vA} m/s and car B drives ${p.dirB} at ${p.vB} m/s on perpendicular straight roads. What is the magnitude of car A's velocity relative to car B?`,
     answer: p => Math.hypot(p.vA, p.vB),
     diagram: p => ({
-      type: "velocity-change",
-      initialSpeed: p.vB,
-      finalSpeed: p.vA,
-      angleDegrees: 90,
-      initialLabel: `v_B = ${p.vB} m/s`,
-      finalLabel: `v_A = ${p.vA} m/s`,
-      diffLabel: "v_rel = ?",
+      type: "vector-addition",
+      variant: "two-vectors",
+      vectors: [
+        { title: "CAR A", x: p.dirA === "east" ? p.vA : -p.vA, y: 0, label: `${p.vA} m/s ${p.dirA}` },
+        { title: "CAR B", x: 0, y: p.dirB === "north" ? p.vB : -p.vB, label: `${p.vB} m/s ${p.dirB}` },
+      ],
+      noteLabel: "v_rel = ?",
       description: `Car A moving ${p.dirA} at ${p.vA} m/s and car B moving ${p.dirB} at ${p.vB} m/s on perpendicular roads.`,
     }) },
 
@@ -864,12 +873,12 @@ module.exports = [
     answer: p => Math.atan2(p.vB, p.vA) * 180 / Math.PI,
     diagram: p => ({
       type: "vector-addition",
-      x: p.vA,
-      y: p.vB,
-      xLabel: `v_A = ${p.vA} m/s E`,
-      yLabel: `−v_B = ${p.vB} m/s S`,
-      resultLabel: "v_rel",
-      angleLabel: "θ = ?",
+      variant: "two-vectors",
+      vectors: [
+        { title: "CAR A", x: p.vA, y: 0, label: `${p.vA} m/s east` },
+        { title: "CAR B", x: 0, y: p.vB, label: `${p.vB} m/s north` },
+      ],
+      noteLabel: "angle θ south of east = ?",
       description: `Car A moving east at ${p.vA} m/s and car B moving north at ${p.vB} m/s.`,
     }) },
 
@@ -888,6 +897,7 @@ module.exports = [
       initialSpeed: p.vB,
       finalSpeed: p.vA,
       angleDegrees: p.deg,
+      hideDiffArrow: true,
       initialLabel: `v_B = ${p.vB} m/s`,
       finalLabel: `v_A = ${p.vA} m/s`,
       diffLabel: "v_rel = ?",
@@ -910,12 +920,12 @@ module.exports = [
     answer: p => Math.atan2(p.vA * p.s, p.vA * p.c - p.vB) * 180 / Math.PI,
     diagram: p => ({
       type: "vector-addition",
-      x: p.vA * p.c - p.vB,
-      y: p.vA * p.s,
-      xLabel: "east: v_Ax − v_B",
-      yLabel: "north: v_Ay",
-      resultLabel: "v_rel",
-      angleLabel: "θ = ?",
+      variant: "two-vectors",
+      vectors: [
+        { title: "CAR A", x: p.vA * p.c, y: p.vA * p.s, label: `${p.vA} m/s (${p.deg}° N of E)` },
+        { title: "CAR B", x: p.vB, y: 0, label: `${p.vB} m/s east` },
+      ],
+      noteLabel: "angle θ north of east = ?",
       description: `Car A moving at ${p.vA} m/s at ${p.deg} degrees north of east relative to car B moving east at ${p.vB} m/s.`,
     }) },
 
@@ -951,12 +961,12 @@ module.exports = [
     answer: p => Math.atan2(p.vCar, p.vRain) * 180 / Math.PI,
     diagram: p => ({
       type: "vector-addition",
-      x: p.vCar,
-      y: p.vRain,
-      xLabel: `−v_car = ${p.vCar} m/s`,
-      yLabel: `v_rain = ${p.vRain} m/s ↓`,
-      resultLabel: "v_rel",
-      angleLabel: "θ = ?",
+      variant: "two-vectors",
+      vectors: [
+        { title: "RAIN (GROUND)", x: 0, y: -p.vRain, label: `${p.vRain} m/s down` },
+        { title: "CAR", x: p.vCar, y: 0, label: `${p.vCar} m/s horiz.` },
+      ],
+      noteLabel: "apparent angle from vertical = ?",
       description: `Rain falling vertically at ${p.vRain} m/s observed from a car moving horizontally at ${p.vCar} m/s.`,
     }) },
 
@@ -968,12 +978,12 @@ module.exports = [
     answer: p => Math.hypot(p.vA, p.vB) * p.t,
     diagram: p => ({
       type: "vector-addition",
-      x: p.vA * p.t,
-      y: p.vB * p.t,
-      xLabel: `car A: ${p.vA} m/s × ${p.t} s`,
-      yLabel: `car B: ${p.vB} m/s × ${p.t} s`,
-      resultLabel: "d = ?",
-      angleLabel: "90°",
+      variant: "two-vectors",
+      vectors: [
+        { title: "CAR A", x: p.vA, y: 0, label: `${p.vA} m/s east` },
+        { title: "CAR B", x: 0, y: p.vB, label: `${p.vB} m/s north` },
+      ],
+      noteLabel: `separation after ${p.t} s = ?`,
       description: `Car A driving east at ${p.vA} m/s and car B driving north at ${p.vB} m/s from a common intersection over ${p.t} s.`,
     }) },
 
@@ -1191,12 +1201,13 @@ module.exports = [
     answer: p => p.current * p.width / p.v,
     diagram: p => ({
       type: "vector-addition",
-      x: p.current,
-      y: p.v,
-      xLabel: `current ${f1(p.current)} m/s`,
-      yLabel: `across ${f1(p.v)} m/s`,
-      resultLabel: "net velocity",
-      description: `Boat velocity ${f1(p.v)} m/s across combined with river current ${f1(p.current)} m/s downstream.`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "BOAT (IN WATER)", x: 0, y: p.v, label: `${f1(p.v)} m/s across` },
+        { title: "CURRENT", x: p.current, y: 0, label: `${f1(p.current)} m/s downstream` },
+      ],
+      noteLabel: `width ${p.width} m · drift = ?`,
+      description: `Boat velocity ${f1(p.v)} m/s straight across a ${p.width} m river with ${f1(p.current)} m/s downstream current.`,
     }) },
 
   { type: "frq", id: "K-river-direct-track-angle", unit: "K", diff: "h", label: "°",
@@ -1206,13 +1217,13 @@ module.exports = [
     answer: p => Math.atan2(p.current, p.v) * 180 / Math.PI,
     diagram: p => ({
       type: "vector-addition",
-      x: p.v,
-      y: p.current,
-      xLabel: `across ${f1(p.v)} m/s`,
-      yLabel: `current ${f1(p.current)} m/s`,
-      resultLabel: "actual path",
-      angleLabel: "θ = ?",
-      description: `Right-angle boat speed ${f1(p.v)} m/s across and downstream current ${f1(p.current)} m/s.`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "BOAT (IN WATER)", x: 0, y: p.v, label: `${f1(p.v)} m/s across` },
+        { title: "CURRENT", x: p.current, y: 0, label: `${f1(p.current)} m/s downstream` },
+      ],
+      noteLabel: "angle θ from straight across = ?",
+      description: `Boat speed ${f1(p.v)} m/s straight across and downstream current ${f1(p.current)} m/s.`,
     }) },
 
   { type: "frq", id: "K-river-straight-crossing-angle", unit: "K", diff: "h", label: "°",
@@ -1222,13 +1233,13 @@ module.exports = [
     answer: p => Math.asin(p.current / p.v) * 180 / Math.PI,
     diagram: p => ({
       type: "vector-addition",
-      x: Math.sqrt(p.v * p.v - p.current * p.current),
-      y: p.current,
-      xLabel: "net across",
-      yLabel: `current ${f1(p.current)} m/s`,
-      resultLabel: `boat ${p.v} m/s`,
-      angleLabel: "θ = ?",
-      description: `Boat headed upstream at speed ${p.v} m/s to cancel a ${f1(p.current)} m/s current and cross straight.`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "BOAT (IN WATER)", x: -p.current, y: Math.sqrt(p.v * p.v - p.current * p.current), label: `${p.v} m/s (θ = ? upstream)` },
+        { title: "CURRENT", x: p.current, y: 0, label: `${f1(p.current)} m/s downstream` },
+      ],
+      noteLabel: "goal: travel straight across",
+      description: `Boat headed upstream at speed ${p.v} m/s alongside a ${f1(p.current)} m/s downstream current to cross straight.`,
     }) },
 
   { type: "frq", id: "K-river-compensated-cross-time", unit: "K", diff: "h", label: "s",
@@ -1238,12 +1249,13 @@ module.exports = [
     answer: p => p.width / Math.sqrt(p.v * p.v - p.current * p.current),
     diagram: p => ({
       type: "vector-addition",
-      x: p.current,
-      y: Math.sqrt(p.v * p.v - p.current * p.current),
-      xLabel: `current ${f1(p.current)} m/s`,
-      yLabel: `across (${p.width} m)`,
-      resultLabel: `boat ${p.v} m/s`,
-      description: `Boat aimed upstream at ${p.v} m/s so net velocity goes straight across a ${p.width} m river with ${f1(p.current)} m/s current.`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "BOAT (IN WATER)", x: -p.current, y: Math.sqrt(p.v * p.v - p.current * p.current), label: `${p.v} m/s (aimed upstream)` },
+        { title: "CURRENT", x: p.current, y: 0, label: `${f1(p.current)} m/s downstream` },
+      ],
+      noteLabel: `width ${p.width} m · crossing time = ?`,
+      description: `Boat aimed upstream at ${p.v} m/s across a ${p.width} m river with ${f1(p.current)} m/s current.`,
     }) },
 
   { type: "frq", id: "K-river-angled-drift", unit: "K", diff: "h", label: "m",
@@ -1257,12 +1269,12 @@ module.exports = [
     answer: p => (p.current - p.v * p.s) * p.width / (p.v * p.c),
     diagram: p => ({
       type: "vector-addition",
-      x: p.current - p.v * p.s,
-      y: p.v * p.c,
-      xLabel: `current ${p.current} m/s`,
-      yLabel: `width ${p.width} m`,
-      resultLabel: `boat ${p.v} m/s`,
-      angleLabel: `${p.deg}°`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "BOAT (IN WATER)", x: -p.v * p.s, y: p.v * p.c, label: `${p.v} m/s (${p.deg}° upstream)` },
+        { title: "CURRENT", x: p.current, y: 0, label: `${p.current} m/s downstream` },
+      ],
+      noteLabel: `width ${p.width} m · drift = ?`,
       description: `Boat pointed ${p.deg} degrees upstream at ${p.v} m/s across a ${p.width} m river with ${p.current} m/s current.`,
     }) },
 
@@ -1273,13 +1285,13 @@ module.exports = [
     answer: p => Math.atan2(p.wind, p.air) * 180 / Math.PI,
     diagram: p => ({
       type: "vector-addition",
-      x: p.air,
-      y: p.wind,
-      xLabel: `north ${p.air} m/s`,
-      yLabel: `east ${p.wind} m/s`,
-      resultLabel: "ground track",
-      angleLabel: "θ = ?",
-      description: `Airspeed ${p.air} m/s north combined with crosswind ${p.wind} m/s east.`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "AIRPLANE", x: 0, y: p.air, label: `${p.air} m/s north` },
+        { title: "WIND", x: p.wind, y: 0, label: `${p.wind} m/s east` },
+      ],
+      noteLabel: "ground track θ east of north = ?",
+      description: `Airspeed ${p.air} m/s north alongside ${p.wind} m/s east wind.`,
     }) },
 
   { type: "frq", id: "K-plane-wind-crosswind-speed", unit: "K", diff: "h", label: "m/s",
@@ -1289,12 +1301,13 @@ module.exports = [
     answer: p => Math.sqrt(p.air * p.air + p.wind * p.wind),
     diagram: p => ({
       type: "vector-addition",
-      x: p.wind,
-      y: p.air,
-      xLabel: `east ${p.wind} m/s`,
-      yLabel: `north ${p.air} m/s`,
-      resultLabel: "ground speed = ?",
-      description: `Airspeed ${p.air} m/s north combined with ${p.wind} m/s east wind.`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "AIRPLANE", x: 0, y: p.air, label: `${p.air} m/s north` },
+        { title: "WIND", x: p.wind, y: 0, label: `${p.wind} m/s east` },
+      ],
+      noteLabel: "ground speed = ?",
+      description: `Airspeed ${p.air} m/s north alongside ${p.wind} m/s east wind.`,
     }) },
 
   { type: "frq", id: "K-plane-wind-corrected-heading", unit: "K", diff: "h", label: "°",
@@ -1304,13 +1317,13 @@ module.exports = [
     answer: p => Math.asin(p.wind / p.air) * 180 / Math.PI,
     diagram: p => ({
       type: "vector-addition",
-      x: p.wind,
-      y: Math.sqrt(p.air * p.air - p.wind * p.wind),
-      xLabel: `wind ${p.wind} m/s east`,
-      yLabel: "net due north",
-      resultLabel: `air ${p.air} m/s`,
-      angleLabel: "θ = ?",
-      description: `Airplane with ${p.air} m/s airspeed compensating for a ${p.wind} m/s eastward wind to fly due north.`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "AIRPLANE (IN AIR)", x: -p.wind, y: Math.sqrt(p.air * p.air - p.wind * p.wind), label: `${p.air} m/s (θ = ? W of N)` },
+        { title: "WIND", x: p.wind, y: 0, label: `${p.wind} m/s east` },
+      ],
+      noteLabel: "goal: travel due north",
+      description: `Airplane with ${p.air} m/s airspeed alongside a ${p.wind} m/s eastward wind to fly due north.`,
     }) },
 
   { type: "frq", id: "K-plane-wind-head-crosswind-track", unit: "K", diff: "h", label: "°",
@@ -1320,13 +1333,13 @@ module.exports = [
     answer: p => Math.atan2(p.crosswind, p.air - p.headwind) * 180 / Math.PI,
     diagram: p => ({
       type: "vector-addition",
-      x: p.air - p.headwind,
-      y: p.crosswind,
-      xLabel: `net N (${p.air} − ${p.headwind})`,
-      yLabel: `east ${p.crosswind} m/s`,
-      resultLabel: "ground track",
-      angleLabel: "θ = ?",
-      description: `Net northward air velocity reduced by ${p.headwind} m/s headwind combined with ${p.crosswind} m/s crosswind.`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "AIRPLANE", x: 0, y: p.air, label: `${p.air} m/s north` },
+        { title: "WIND", x: p.crosswind, y: -p.headwind, label: `${p.headwind} S, ${p.crosswind} E (m/s)` },
+      ],
+      noteLabel: "ground track θ east of north = ?",
+      description: `Northward air velocity of ${p.air} m/s combined with ${p.headwind} m/s southward and ${p.crosswind} m/s eastward wind.`,
     }) },
 
   { type: "frq", id: "K-plane-wind-oblique-resultant", unit: "K", diff: "h", label: "m/s",
@@ -1336,13 +1349,13 @@ module.exports = [
     answer: p => Math.hypot(p.air * p.s - p.west, p.air * p.c + p.north),
     diagram: p => ({
       type: "vector-addition",
-      x: p.air * p.s - p.west,
-      y: p.air * p.c + p.north,
-      xLabel: "net east",
-      yLabel: "net north",
-      resultLabel: "ground speed = ?",
-      angleLabel: `${p.deg}° E of N`,
-      description: `Oblique ${p.air} m/s air velocity at ${p.deg}° east of north combined with wind.`,
+      variant: "two-vectors",
+      vectors: [
+        { title: "AIRPLANE", x: p.air * p.s, y: p.air * p.c, label: `${p.air} m/s (${p.deg}° E of N)` },
+        { title: "WIND", x: -p.west, y: p.north, label: `${p.west} W, ${p.north} N (m/s)` },
+      ],
+      noteLabel: "ground speed = ?",
+      description: `Oblique ${p.air} m/s air velocity at ${p.deg}° east of north alongside wind (${p.west} m/s W, ${p.north} m/s N).`,
     }) },
 
   { type: "frq", id: "K-solve-acceleration-from-displacement", unit: "K", diff: "h", label: "m/s²",
@@ -1579,5 +1592,103 @@ module.exports = [
         description: `Position-time graph showing ${p.curve === "up" ? "upward curvature" : p.curve === "down" ? "downward curvature" : "a straight line"}.`,
       };
     } },
+
+  // ------------------------------------------------------------------ Vector magnitude & direction
+  { type: "mc", id: "K-vector-displacement-mag-dir-mc", unit: "K", diff: "e",
+    gen: r => {
+      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
+      const k = r.pick([5, 10, 20, 30]);
+      return { dx: a * k, dy: b * k, mag: c * k, deg };
+    },
+    example: { dx: 40, dy: 30, mag: 50, deg: 37 },
+    text: p => `A runner travels ${p.dx} m east and then ${p.dy} m north. What are the magnitude and direction of the runner’s net displacement (angle to the nearest degree)?`,
+    correct: p => `${p.mag} m at ${p.deg}° north of east`,
+    wrong: p => [
+      `${p.mag} m at ${90 - p.deg}° north of east`,
+      `${p.dx + p.dy} m at ${p.deg}° north of east`,
+      `${p.mag} m at ${p.deg}° south of east`,
+    ],
+    diagram: p => ({
+      type: "vector-addition",
+      variant: "two-vectors",
+      vectors: [
+        { title: "LEG 1", x: p.dx, y: 0, label: `${p.dx} m east` },
+        { title: "LEG 2", x: 0, y: p.dy, label: `${p.dy} m north` },
+      ],
+      noteLabel: "displacement (mag & θ) = ?",
+      description: `A runner moves ${p.dx} m east and then ${p.dy} m north.`,
+    }) },
+
+  { type: "mc", id: "K-vector-two-leg-mag-dir-mc", unit: "K", diff: "h",
+    gen: r => {
+      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
+      const k = r.pick([2, 4, 5]);
+      const netX = a * k, netY = b * k, mag = c * k;
+      const w2 = r.pick([10, 15, 20]);
+      const e1 = netX + w2;
+      const n1 = Math.floor(netY / 2);
+      const n2 = netY - n1;
+      return { e1, w2, n1, n2, mag, deg, netHDir: r.pick(["east", "west"]) };
+    },
+    example: { e1: 30, w2: 10, n1: 8, n2: 7, mag: 25, deg: 37, netHDir: "east" },
+    text: p => `A car undergoes two consecutive displacements: first ${p.netHDir === "east" ? p.e1 : p.w2} m east and ${p.n1} m north, then ${p.netHDir === "east" ? p.w2 : p.e1} m west and ${p.n2} m north. What are the magnitude and direction of the car’s net displacement (angle to the nearest degree)?`,
+    correct: p => `${p.mag} m at ${p.deg}° north of ${p.netHDir}`,
+    wrong: p => [
+      `${p.mag} m at ${p.deg}° north of ${p.netHDir === "east" ? "west" : "east"}`,
+      `${p.mag} m at ${90 - p.deg}° north of ${p.netHDir}`,
+      `${p.e1 + p.w2 + p.n1 + p.n2} m at ${p.deg}° north of ${p.netHDir}`,
+    ],
+    diagram: p => ({
+      type: "vector-addition",
+      variant: "two-vectors",
+      vectors: [
+        { title: "LEG 1", x: p.netHDir === "east" ? p.e1 : p.w2, y: p.n1, label: `${p.netHDir === "east" ? p.e1 : p.w2} E, ${p.n1} N (m)` },
+        { title: "LEG 2", x: p.netHDir === "east" ? -p.w2 : -p.e1, y: p.n2, label: `${p.netHDir === "east" ? p.w2 : p.e1} W, ${p.n2} N (m)` },
+      ],
+      noteLabel: "resultant (mag & θ) = ?",
+      description: `Two consecutive 2D displacements of a car.`,
+    }) },
+
+  { type: "mc", id: "K-vector-delta-v-mag-dir-mc", unit: "K", diff: "h",
+    gen: r => {
+      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
+      const k = r.pick([1, 2, 3]);
+      return { v1: a * k, v2: b * k, mag: c * k, deg };
+    },
+    example: { v1: 8, v2: 6, mag: 10, deg: 37 },
+    text: p => `A ball initially moves at ${p.v1} m/s east. After colliding with a bumper, it moves at ${p.v2} m/s north. What are the magnitude and direction of the ball’s change in velocity Δv (angle to the nearest degree)?`,
+    correct: p => `${p.mag} m/s at ${p.deg}° north of west`,
+    wrong: p => [
+      `${p.mag} m/s at ${p.deg}° north of east`,
+      `${p.mag} m/s at ${90 - p.deg}° north of west`,
+      `${p.mag} m/s at ${p.deg}° south of east`,
+    ],
+    diagram: p => ({
+      type: "vector-addition",
+      variant: "two-vectors",
+      vectors: [
+        { title: "INITIAL v_i", x: p.v1, y: 0, label: `${p.v1} m/s east` },
+        { title: "FINAL v_f", x: 0, y: p.v2, label: `${p.v2} m/s north` },
+      ],
+      noteLabel: "Δv (mag & θ) = ?",
+      description: `Ball velocity changes from ${p.v1} m/s east to ${p.v2} m/s north.`,
+    }) },
+
+  { type: "frq", id: "K-vector-displacement-direction-frq", unit: "K", diff: "m", label: "°",
+    gen: r => ({ dx: r.pick([20, 30, 40, 50, 60]), dy: r.pick([15, 25, 35, 45, 60]) }),
+    ok: p => p.dx !== p.dy,
+    example: { dx: 40, dy: 30 },
+    text: p => `A runner travels ${p.dx} m east and then ${p.dy} m north. At what angle (in degrees) north of east is the runner’s displacement vector?`,
+    answer: p => Math.atan2(p.dy, p.dx) * 180 / Math.PI,
+    diagram: p => ({
+      type: "vector-addition",
+      variant: "two-vectors",
+      vectors: [
+        { title: "EAST LEG", x: p.dx, y: 0, label: `${p.dx} m east` },
+        { title: "NORTH LEG", x: 0, y: p.dy, label: `${p.dy} m north` },
+      ],
+      noteLabel: "angle θ north of east = ?",
+      description: `A runner moves ${p.dx} m east and then ${p.dy} m north.`,
+    }) },
 
 ];

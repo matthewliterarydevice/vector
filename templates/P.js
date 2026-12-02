@@ -727,7 +727,7 @@ module.exports = [
       type: "pendulum",
       angleDegrees: 35,
       lengthLabel: `L = ${n(p.L)} m`,
-      massLabel: `${n(p.mb)} kg + ${n(p.M)} kg`,
+      massLabel: `${n(p.mb)} kg, ${n(p.M)} kg`,
       heightLabel: "h_max = ?",
       bottomLabel: `v_bullet = ${n(p.vb)} m/s`,
       description: `Ballistic pendulum: a ${n(p.mb)} kg bullet at ${n(p.vb)} m/s embeds in a ${n(p.M)} kg block hung by ${n(p.L)} m strings.`,
@@ -864,7 +864,7 @@ module.exports = [
     diagram: p => ({
       type: "force-diagram",
       surface: "floor",
-      massLabel: `${p.m1} kg + ${p.m2} kg`,
+      massLabel: `${p.m1} kg, ${p.m2} kg`,
       accelLabel: "a_cm = ?",
       forces: [
         { label: `F_1 = ${p.F1} N east`, x: p.F1, y: 0, role: "applied" },
@@ -1063,5 +1063,56 @@ module.exports = [
       outLabel: `${p.v} m/s up`,
       noteLabel: `${p.m} kg ball bouncing on Earth`,
       description: `A ${p.m} kg ball striking the floor downward at ${p.v} m/s and rebounding upward at ${p.v} m/s.`,
+    }) },
+
+  // ------------------------------------------------------------------ Vector magnitude & direction
+  { type: "mc", id: "P-vector-momentum-mag-dir-mc", unit: "P", diff: "m",
+    gen: r => {
+      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
+      const k = r.pick([2, 4, 5]);
+      return { px: a * k, py: b * k, pNet: c * k, deg, hDir: r.pick(["east", "west"]), vDir: r.pick(["north", "south"]) };
+    },
+    example: { px: 16, py: 12, pNet: 20, deg: 37, hDir: "east", vDir: "north" },
+    text: p => `Two objects move on a frictionless surface: one has momentum ${p.px} kg·m/s ${p.hDir} and the other has momentum ${p.py} kg·m/s ${p.vDir}. What are the magnitude and direction of the system’s total momentum (angle to the nearest degree)?`,
+    correct: p => `${p.pNet} kg·m/s at ${p.deg}° ${p.vDir} of ${p.hDir}`,
+    wrong: p => [
+      `${p.pNet} kg·m/s at ${90 - p.deg}° ${p.vDir} of ${p.hDir}`,
+      `${p.px + p.py} kg·m/s at ${p.deg}° ${p.vDir} of ${p.hDir}`,
+      `${p.pNet} kg·m/s at ${p.deg}° ${p.vDir === "north" ? "south" : "north"} of ${p.hDir}`,
+    ],
+    diagram: p => ({
+      type: "vector-addition",
+      variant: "two-vectors",
+      vectors: [
+        { title: "OBJECT 1", x: p.hDir === "east" ? p.px : -p.px, y: 0, label: `${p.px} kg·m/s ${p.hDir}` },
+        { title: "OBJECT 2", x: 0, y: p.vDir === "north" ? p.py : -p.py, label: `${p.py} kg·m/s ${p.vDir}` },
+      ],
+      noteLabel: "p_total (mag & θ) = ?",
+      description: `Two objects moving perpendicularly with momenta ${p.px} kg·m/s ${p.hDir} and ${p.py} kg·m/s ${p.vDir}.`,
+    }) },
+
+  { type: "mc", id: "P-vector-impulse-mag-dir-mc", unit: "P", diff: "h",
+    gen: r => {
+      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
+      const k = r.pick([1, 2, 3]);
+      return { p1: a * k, p2: b * k, J: c * k, deg };
+    },
+    example: { p1: 8, p2: 6, J: 10, deg: 37 },
+    text: p => `A ball initially has momentum ${p.p1} kg·m/s east. After rebounding off a rigid wall, it has momentum ${p.p2} kg·m/s north. What are the magnitude and direction of the impulse delivered to the ball (angle to the nearest degree)?`,
+    correct: p => `${p.J} N·s at ${p.deg}° north of west`,
+    wrong: p => [
+      `${p.J} N·s at ${p.deg}° north of east`,
+      `${p.J} N·s at ${90 - p.deg}° north of west`,
+      `${p.J} N·s at ${p.deg}° south of east`,
+    ],
+    diagram: p => ({
+      type: "vector-addition",
+      variant: "two-vectors",
+      vectors: [
+        { title: "INITIAL p_i", x: p.p1, y: 0, label: `${p.p1} kg·m/s east` },
+        { title: "FINAL p_f", x: 0, y: p.p2, label: `${p.p2} kg·m/s north` },
+      ],
+      noteLabel: "J = Δp (mag & θ) = ?",
+      description: `A ball changes momentum from ${p.p1} kg·m/s east to ${p.p2} kg·m/s north.`,
     }) },
 ];

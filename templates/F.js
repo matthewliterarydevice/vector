@@ -1138,12 +1138,12 @@ module.exports = [
     diagram: p => ({
       type: "force-diagram",
       surface: "floor",
-      massLabel: `${p.m1}+${p.m2} kg`,
+      massLabel: `${p.m1} kg on ${p.m2} kg`,
       muLabel: `μ_s(top) = ${f1(p.mu)}`,
       forces: [
         { x: 60, y: 0, label: "F = ?" },
         { x: 0, y: 50, label: "F_N" },
-        { x: 0, y: -50, label: `${10 * (p.m1 + p.m2)} N` },
+        { x: 0, y: -50, label: "F_g" },
       ],
       description: `Stacked ${p.m1} kg and ${p.m2} kg blocks pulled by horizontal force F on a frictionless floor.`,
     }) },
@@ -1198,5 +1198,66 @@ module.exports = [
       kLabel: `series: ${p.k1}, ${p.k2} N/m`,
       dimLabel: "Δx_total = ?",
       description: `A ${p.m} kg block suspended from series springs of constants ${p.k1} N/m and ${p.k2} N/m.`,
+    }) },
+
+  // ------------------------------------------------------------------ Vector magnitude & direction
+  { type: "mc", id: "F-vector-net-force-mag-dir-mc", unit: "F", diff: "m",
+    gen: r => {
+      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
+      const k = r.pick([2, 4, 5]);
+      return { Fx: a * k, Fy: b * k, Fnet: c * k, deg, hDir: r.pick(["east", "west"]), vDir: r.pick(["north", "south"]) };
+    },
+    example: { Fx: 16, Fy: 12, Fnet: 20, deg: 37, hDir: "east", vDir: "north" },
+    text: p => `Two horizontal ropes pull on a crate on frictionless ice: one pulls with ${aan(p.Fx)} N force ${p.hDir} and the other pulls with ${aan(p.Fy)} N force ${p.vDir}. What are the magnitude and direction of the net force on the crate (angle to the nearest degree)?`,
+    correct: p => `${p.Fnet} N at ${p.deg}° ${p.vDir} of ${p.hDir}`,
+    wrong: p => [
+      `${p.Fnet} N at ${90 - p.deg}° ${p.vDir} of ${p.hDir}`,
+      `${p.Fx + p.Fy} N at ${p.deg}° ${p.vDir} of ${p.hDir}`,
+      `${p.Fnet} N at ${p.deg}° ${p.vDir === "north" ? "south" : "north"} of ${p.hDir}`,
+    ],
+    diagram: p => ({
+      type: "vector-addition",
+      variant: "two-vectors",
+      vectors: [
+        { title: "ROPE 1", x: p.hDir === "east" ? p.Fx : -p.Fx, y: 0, label: `${p.Fx} N ${p.hDir}` },
+        { title: "ROPE 2", x: 0, y: p.vDir === "north" ? p.Fy : -p.Fy, label: `${p.Fy} N ${p.vDir}` },
+      ],
+      noteLabel: "F_net (mag & θ) = ?",
+      description: `Two perpendicular horizontal rope forces of ${p.Fx} N ${p.hDir} and ${p.Fy} N ${p.vDir} acting on a crate.`,
+    }) },
+
+  { type: "mc", id: "F-vector-three-forces-mag-dir-mc", unit: "F", diff: "h",
+    gen: r => {
+      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
+      const k = r.pick([2, 3, 4]);
+      const extra = r.pick([6, 10, 14]);
+      const netHDir = r.pick(["east", "west"]);
+      return {
+        Fe: netHDir === "east" ? a * k + extra : extra,
+        Fw: netHDir === "west" ? a * k + extra : extra,
+        Fn: b * k,
+        Fnet: c * k,
+        deg,
+        netHDir,
+      };
+    },
+    example: { Fe: 26, Fw: 10, Fn: 12, Fnet: 20, deg: 37, netHDir: "east" },
+    text: p => `Three horizontal forces act on a box on a frictionless floor: ${p.Fe} N east, ${p.Fw} N west, and ${p.Fn} N north. What are the magnitude and direction of the net force on the box (angle to the nearest degree)?`,
+    correct: p => `${p.Fnet} N at ${p.deg}° north of ${p.netHDir}`,
+    wrong: p => [
+      `${p.Fnet} N at ${p.deg}° north of ${p.netHDir === "east" ? "west" : "east"}`,
+      `${p.Fnet} N at ${90 - p.deg}° north of ${p.netHDir}`,
+      `${p.Fe + p.Fw + p.Fn} N at ${p.deg}° north of ${p.netHDir}`,
+    ],
+    diagram: p => ({
+      type: "force-diagram",
+      surface: "none",
+      massLabel: "box",
+      forces: [
+        { label: `${p.Fe} N (E)`, x: p.Fe, y: 0, role: "applied" },
+        { label: `${p.Fw} N (W)`, x: -p.Fw, y: 0, role: "friction" },
+        { label: `${p.Fn} N (N)`, x: 0, y: p.Fn, role: "normal" },
+      ],
+      description: `Box with horizontal forces ${p.Fe} N east, ${p.Fw} N west, and ${p.Fn} N north.`,
     }) },
 ];

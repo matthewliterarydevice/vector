@@ -1,13 +1,9 @@
 import { createAuthClient } from "@neon/auth";
 import { createClipboardDecoyText } from "../clipboard-decoys.js";
 import { SHOP_ITEMS } from "../shop-items.js";
-import { selectWeakestTopics } from "../topic-performance.js";
-import { describeQuestionProcess, getFormulasForQuestion } from "./question-process.js";
-import { createReviewSplitBar } from "./review-splits.js";
 import {
   applyThemeCosmetics,
   getEmoteConfig,
-  playCorrectAnswerSound,
   renderProfileBadges,
   setAvatarFrame,
   setPlayerBanner,
@@ -17,9 +13,6 @@ import {
   triggerQuestionEffect,
   triggerWinAnimation,
 } from "./cosmetics-fx.js";
-import {
-  getQuestionTickIntervalMs,
-} from "../question-tick-schedule.js";
 import { defaultAuthProfileUsernames } from "./auth-profile-username.mjs";
 import {
   formatPhysicsNotation,
@@ -27,9 +20,15 @@ import {
   STANDARD_PHYSICS_NOTATION,
 } from "./physics-notation.mjs";
 import { renderQuestionDiagram } from "./question-diagrams.mjs";
+import { createAppAudio } from "./app/audio.js";
+import { createRubyFx } from "./app/ruby-fx.js";
+import { createMatchPopups } from "./app/popups.js";
+import { createMatchChat } from "./app/chat.js";
+import { createPlayerDirectory } from "./app/directory.js";
+import { createQuestionReview } from "./app/review.js";
+import { createTopicPickers } from "./app/topic-pickers.js";
 
 const $ = id => document.getElementById(id);
-const DIAGRAM_SIDE_PREFERENCE_KEY = "vector_diagram_side";
 function readPhysicsNotation() {
   try {
     return localStorage.getItem(PHYSICS_NOTATION_KEY) === "alternate" ? "alternate" : STANDARD_PHYSICS_NOTATION;
@@ -39,15 +38,6 @@ function readPhysicsNotation() {
   }
 }
 let physicsNotation = readPhysicsNotation();
-function readDiagramSidePreference() {
-  try {
-    return localStorage.getItem(DIAGRAM_SIDE_PREFERENCE_KEY) === "side";
-  } catch (error) {
-    console.warn("Could not read the saved diagram placement preference; diagrams will appear below questions.", error);
-    return false;
-  }
-}
-let diagramSidePreference = readDiagramSidePreference();
 window.addEventListener("storage", event => {
   if (event.key === null || event.key === PHYSICS_NOTATION_KEY) {
     physicsNotation = readPhysicsNotation();
@@ -70,22 +60,18 @@ const PRACTICE_TIMER_PRESETS = Object.freeze([
 ]);
 let ws, role = null, names = {}, units = {}, topics = {}, modes = {}, mine = null, questionIndex = null, deadlineAt = null, graceEndsAt = null, timer = null, ready = false;
 let account = null, authMode = "login", queued = false, countdownTimer = null;
-let reportTargetUsername = null, endOpponentUsername = null, endOpponentBlocked = false;
-let onlineTopicPickerUnit = null;
-const onlineTopicSelections = new Map();
-let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false, audioContext = null;
-let audioMasterGain = null, effectsAudioGain = null, tickAudioGain = null;
+let endOpponentUsername = null, endOpponentBlocked = false;
+let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false;
 let reviewQuestions = [], currentReviewQuestion = null, matchAvatars = {}, matchAvatarFrames = {}, matchPlayerCosmetics = {}, opponentFinished = false, lastAnswerMessage = "";
 let suddenDeathInterval = null, suddenDeathActive = false, ownMatchFinished = false, practiceMode = false;
 let laughReactionTimer = null, roundTransitionTimer = null;
-let questionTickTimer = null, questionTickAt = null;
 let questionWarningPlayed = false;
 let questionStartingScores = { host: 0, guest: 0 };
 let matchTotal = 5, roundPips = { host: [], guest: [] };
 let questionDurationMs = null, graceDurationMs = null, wrongShakeTimer = null;
-let roundTransitionQuestionIndex = null, pendingRubyRewards = new Map();
-let activeDiagramTrigger = null;
+let roundTransitionQuestionIndex = null;
 let lastRunId = null;
+let lastWatchId = null;
 let pendingChallengeRunId = new URLSearchParams(location.search).get("run");
 let pendingDrillParams = (() => {
   const params = new URLSearchParams(location.search);
@@ -95,198 +81,28 @@ let pendingDrillParams = (() => {
   const topicIds = String(params.get("topics") || "").split(",").map(s => s.trim()).filter(Boolean);
   return { mode, unit, topicIds };
 })();
-let soundEnabled = true;
-let effectsVolume = readVolumePreference("vector_effects_volume", 0.8);
-let tickVolume = readVolumePreference("vector_tick_volume", 0.55);
-let playerOffset = 0, playerRequestId = 0, playerSearchTimer = null;
 let queueActivityTimer = null;
-try { soundEnabled = localStorage.getItem("vector_sound") !== "off"; } catch {}
 
-function readVolumePreference(key, fallback) {
-  try {
-    const stored = localStorage.getItem(key);
-    if (stored === null) return fallback;
-    const value = Number(stored);
-    return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) / 100 : fallback;
-  } catch {
-    return fallback;
-  }
-}
+const {
+  updateSoundToggle,
+  clearQuestionTicks,
+  scheduleQuestionTick,
+  restartQuestionTickSchedule,
+  playSound,
+  playAnswerSound,
+  playRubyGemTick,
+  bindAudioEvents,
+} = createAppAudio({
+  $,
+  getTickState: () => ({ mine, deadlineAt, graceEndsAt }),
+});
+bindAudioEvents();
 
 async function getAuthToken() {
   const { data, error } = await authClient.getSession();
   if (error) throw new Error(error.message || "Could not retrieve the sign-in session.");
   return data?.session?.token ?? null;
 }
-
-function updateSoundToggle() {
-  const label = soundEnabled ? "Mute sound" : "Unmute sound";
-  $("soundToggle").setAttribute("aria-label", label);
-  $("soundToggle").title = label;
-  $("soundToggle").setAttribute("aria-pressed", String(soundEnabled));
-}
-
-function applyAudioVolumes() {
-  if (!audioContext || !audioMasterGain) return;
-  const now = audioContext.currentTime;
-  audioMasterGain.gain.setTargetAtTime(soundEnabled ? 1 : 0, now, 0.02);
-  effectsAudioGain.gain.setTargetAtTime(effectsVolume, now, 0.02);
-  tickAudioGain.gain.setTargetAtTime(tickVolume, now, 0.02);
-}
-
-function ensureAudioContext() {
-  const AudioContextType = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextType) return false;
-  audioContext ||= new AudioContextType();
-  if (!audioMasterGain) {
-    audioMasterGain = audioContext.createGain();
-    effectsAudioGain = audioContext.createGain();
-    tickAudioGain = audioContext.createGain();
-    effectsAudioGain.connect(audioMasterGain);
-    tickAudioGain.connect(audioMasterGain);
-    audioMasterGain.connect(audioContext.destination);
-  }
-  applyAudioVolumes();
-  if (audioContext.state === "suspended") audioContext.resume();
-  return true;
-}
-
-function clearQuestionTicks() {
-  clearTimeout(questionTickTimer);
-  questionTickTimer = null;
-  questionTickAt = null;
-}
-
-function scheduleQuestionTick() {
-  clearTimeout(questionTickTimer);
-  questionTickTimer = null;
-  if (mine !== null || deadlineAt === null || document.visibilityState !== "visible") return;
-
-  const now = performance.now();
-  const deadline = graceEndsAt ?? deadlineAt;
-  const remaining = deadline - now;
-  if (remaining <= 0) {
-    clearQuestionTicks();
-    return;
-  }
-
-  if (questionTickAt === null) {
-    questionTickAt = now + getQuestionTickIntervalMs(remaining);
-  }
-  const scheduledAt = questionTickAt;
-  questionTickTimer = setTimeout(() => {
-    questionTickTimer = null;
-    const tickNow = performance.now();
-    const currentDeadline = graceEndsAt ?? deadlineAt;
-    const tickRemaining = currentDeadline === null ? 0 : currentDeadline - tickNow;
-    if (mine !== null || tickRemaining <= 0 || document.visibilityState !== "visible") {
-      clearQuestionTicks();
-      return;
-    }
-
-    playSound("tick");
-    const nextInterval = getQuestionTickIntervalMs(tickRemaining);
-    const nextAt = scheduledAt + nextInterval;
-    questionTickAt = nextAt > tickNow ? nextAt : tickNow + nextInterval;
-    scheduleQuestionTick();
-  }, Math.max(0, scheduledAt - now));
-}
-
-function restartQuestionTickSchedule() {
-  clearQuestionTicks();
-  scheduleQuestionTick();
-}
-
-function playSound(kind) {
-  if (!soundEnabled || !audioContext) return;
-  const now = audioContext.currentTime;
-  const output = kind === "tick"
-    ? tickAudioGain || audioContext.destination
-    : effectsAudioGain || audioContext.destination;
-  if (kind === "tick") {
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = 1046.5;
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.035, now + 0.003);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
-    oscillator.connect(gain);
-    gain.connect(output);
-    oscillator.start(now);
-    oscillator.stop(now + 0.05);
-    return;
-  }
-  if (kind === "vs") {
-    const duration = 0.65;
-    const buffer = audioContext.createBuffer(1, audioContext.sampleRate * duration, audioContext.sampleRate);
-    const samples = buffer.getChannelData(0);
-    for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
-
-    const source = audioContext.createBufferSource();
-    const filter = audioContext.createBiquadFilter();
-    const gain = audioContext.createGain();
-    source.buffer = buffer;
-    filter.type = "bandpass";
-    filter.frequency.setValueAtTime(500, now);
-    filter.frequency.exponentialRampToValueAtTime(3200, now + 0.2);
-    filter.frequency.exponentialRampToValueAtTime(650, now + duration);
-    filter.Q.value = 0.8;
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(output);
-    source.start(now);
-    source.stop(now + duration);
-    return;
-  }
-
-  const tones = {
-    countdown: [880],
-    question: [520],
-    answerSubmit: [784],
-    answerCorrect: [740, 988],
-    answerIncorrect: [330, 247],
-    opponentCorrect: [587, 784],
-    opponentIncorrect: [294, 220],
-    warning: [659, 440],
-    timeout: [392, 311, 247],
-    roundTransition: [523, 659, 784],
-    win: [523, 659, 784, 1047, 1318],
-    loss: [392, 349, 311, 262],
-  }[kind] || [];
-  tones.forEach((frequency, index) => {
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    const onset = now + index * (kind === "win" || kind === "loss" ? 0.14 : 0.1);
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.0001, onset);
-    gain.gain.exponentialRampToValueAtTime(kind.startsWith("opponent") ? 0.07 : 0.12, onset + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, onset + (kind === "win" || kind === "loss" ? 0.28 : 0.16));
-    oscillator.connect(gain);
-    gain.connect(output);
-    oscillator.start(onset);
-    oscillator.stop(onset + 0.21);
-  });
-}
-
-document.addEventListener("pointerdown", () => {
-  if (!soundEnabled) return;
-  ensureAudioContext();
-});
-
-document.addEventListener("keydown", () => {
-  if (!soundEnabled) return;
-  ensureAudioContext();
-});
-
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") scheduleQuestionTick();
-  else clearQuestionTicks();
-});
 
 document.addEventListener("copy", event => {
   if (practiceMode) return;
@@ -385,203 +201,19 @@ function hideRoundTransition() {
   roundTransitionQuestionIndex = null;
 }
 
-function playRubyGemTick(stepIndex = 0, isFinal = false) {
-  if (!soundEnabled || !audioContext) return;
-  if (audioContext.state === "suspended") void audioContext.resume().catch(() => {});
-  const now = audioContext.currentTime;
-  const scale = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 1975.53, 2093.0, 2349.32];
-  const baseFreq = scale[Math.min(stepIndex, scale.length - 1)];
-
-  const osc = audioContext.createOscillator();
-  const overtone = audioContext.createOscillator();
-  const gain = audioContext.createGain();
-  osc.type = "triangle";
-  osc.frequency.value = baseFreq;
-  overtone.type = "sine";
-  overtone.frequency.value = baseFreq * 2;
-
-  const peak = isFinal ? 0.036 : 0.024;
-  const dur = isFinal ? 0.22 : 0.12;
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(peak, now + 0.009);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-
-  const overtoneGain = audioContext.createGain();
-  overtoneGain.gain.value = 0.35;
-  osc.connect(gain);
-  overtone.connect(overtoneGain);
-  overtoneGain.connect(gain);
-  gain.connect(effectsAudioGain || audioContext.destination);
-  osc.start(now);
-  overtone.start(now);
-  osc.stop(now + dur + 0.02);
-  overtone.stop(now + dur + 0.02);
-}
-
-function showRubyDeltaPill(amount, rect) {
-  if (!amount || !rect?.width) return;
-  const pill = document.createElement("div");
-  pill.className = "ruby-gain-callout";
-  pill.setAttribute("aria-hidden", "true");
-  pill.innerHTML = `<span class="ruby-gem"></span><strong>+${amount}</strong><span>Rubies</span>`;
-  pill.style.left = `${rect.left + rect.width / 2}px`;
-  pill.style.top = `${Math.max(54, rect.top - 8)}px`;
-  document.body.append(pill);
-  setTimeout(() => pill.remove(), 1450);
-}
-
-function showWalletDeltaBadge(gain) {
-  if (!gain || gain <= 0) return;
-  const wallet = $("rubyWallet");
-  const walletRect = wallet.getBoundingClientRect();
-  const badge = document.createElement("span");
-  badge.className = "ruby-wallet-delta";
-  badge.setAttribute("aria-hidden", "true");
-  badge.textContent = `+${gain}`;
-  badge.style.left = `${walletRect.left + walletRect.width / 2}px`;
-  badge.style.top = `${walletRect.bottom + 6}px`;
-  document.body.append(badge);
-  setTimeout(() => badge.remove(), 1250);
-}
-
-function pulseRubyWallet() {
-  const wallet = $("rubyWallet");
-  wallet.classList.remove("ruby-arrived");
-  void wallet.offsetWidth;
-  wallet.classList.add("ruby-arrived");
-}
-
-function applyRubyBalance(balance, { amount = 0, playChime = true, showDelta = true } = {}) {
-  const prevBalance = Number($("statRubies").textContent) || 0;
-  const displayedBalance = Math.max(prevBalance, balance);
-  $("statRubies").textContent = String(displayedBalance);
-  if (account) account.stats.rubies = Math.max(Number(account.stats.rubies) || 0, displayedBalance);
-  updateRubyWallet();
-  pulseRubyWallet();
-  if (playChime) playRubyGemTick(6, true);
-  if (showDelta) {
-    const gain = amount > 0 ? amount : Math.max(0, displayedBalance - prevBalance);
-    showWalletDeltaBadge(gain);
-  }
-}
-
-function updateRubyWallet() {
-  const balance = Number($("statRubies").textContent) || 0;
-  $("rubyWallet").setAttribute("aria-label", `Open the Ruby shop. Balance: ${balance} Rubies`);
-}
-
-function animateRubyReward(reward, sourceAvatar) {
-  const target = $("rubyCounterIcon");
-  const sourceRect = sourceAvatar?.getBoundingClientRect();
-  const targetRect = target.getBoundingClientRect();
-  const amount = Number(reward.amount) || 0;
-
-  if (sourceRect?.width && amount > 0) {
-    showRubyDeltaPill(amount, sourceRect);
-  }
-
-  if (!sourceRect?.width || !targetRect.width ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      typeof Element.prototype.animate !== "function") {
-    applyRubyBalance(reward.balance, { amount });
-    return;
-  }
-
-  const startX = sourceRect.left + sourceRect.width / 2;
-  const startY = sourceRect.top + sourceRect.height / 2;
-  const endX = targetRect.left + targetRect.width / 2;
-  const endY = targetRect.top + targetRect.height / 2;
-  const gemCount = 7;
-  const startBalance = Number($("statRubies").textContent) || 0;
-  const finalBalance = Math.max(startBalance, reward.balance);
-  const totalDelta = Math.max(0, finalBalance - startBalance);
-  let landed = 0;
-
-  for (let i = 0; i < gemCount; i++) {
-    const ruby = document.createElement("span");
-    ruby.className = "ruby-gem ruby-flight";
-    ruby.setAttribute("aria-hidden", "true");
-    ruby.style.left = `${startX - 9}px`;
-    ruby.style.top = `${startY - 9}px`;
-    document.body.append(ruby);
-
-    const spreadAngle = (Math.PI * 2 * i) / gemCount + (Math.random() - 0.5) * 0.35;
-    const burstX = Math.cos(spreadAngle) * (28 + Math.random() * 24);
-    const burstY = Math.sin(spreadAngle) * (22 + Math.random() * 18) - 12;
-    const dx = endX - startX;
-    const dy = endY - startY;
-
-    const flight = ruby.animate([
-      { transform: "translate(0, 0) scale(.55) rotate(0deg)", opacity: 0 },
-      { transform: `translate(${burstX}px, ${burstY}px) scale(1.3) rotate(18deg)`, opacity: 1, offset: 0.22 },
-      { transform: `translate(${dx * 0.56 + burstX * 0.45}px, ${dy * 0.56 + burstY * 0.45 - 26}px) scale(1.1) rotate(-12deg)`, opacity: 1, offset: 0.62 },
-      { transform: `translate(${dx}px, ${dy}px) scale(.6) rotate(0deg)`, opacity: 0.95 },
-    ], {
-      duration: 840,
-      delay: i * 85,
-      easing: "cubic-bezier(.22,.68,.36,1)",
-      fill: "forwards",
-    });
-
-    const finish = () => {
-      ruby.remove();
-      landed++;
-      const isFinal = landed === gemCount;
-      const stepBalance = isFinal
-        ? finalBalance
-        : startBalance + Math.round((totalDelta * landed) / gemCount);
-      const currentDisplayed = Number($("statRubies").textContent) || 0;
-      const nextDisplayed = Math.max(currentDisplayed, stepBalance);
-      $("statRubies").textContent = String(nextDisplayed);
-      if (account) account.stats.rubies = Math.max(Number(account.stats.rubies) || 0, nextDisplayed);
-      updateRubyWallet();
-      pulseRubyWallet();
-      playRubyGemTick(landed - 1, isFinal);
-      if (landed === 1 && amount > 0) showWalletDeltaBadge(amount);
-    };
-    flight.addEventListener("finish", finish, { once: true });
-    flight.addEventListener("cancel", finish, { once: true });
-  }
-}
-
-function tryAnimateRubyReward(questionIndex) {
-  const reward = pendingRubyRewards.get(questionIndex);
-  if (!reward || $("roundTransition").hidden || roundTransitionQuestionIndex !== questionIndex) return false;
-  pendingRubyRewards.delete(questionIndex);
-  const position = role === "host" ? "Break1" : "Break2";
-  animateRubyReward(reward, $(`gameAvatar${position}`).parentElement);
-  return true;
-}
-
-function receiveRubyReward(reward) {
-  if (!account || !Number.isSafeInteger(reward.balance)) return;
-  if (!Number.isSafeInteger(reward.questionIndex)) {
-    const source = !$("game").hidden
-      ? $(`gameAvatar${role === "host" ? 1 : 2}`).parentElement
-      : $("accountBtn");
-    animateRubyReward(reward, source);
-    return;
-  }
-  pendingRubyRewards.set(reward.questionIndex, reward);
-  if (tryAnimateRubyReward(reward.questionIndex)) return;
-  if (!$("game").hidden && questionIndex === reward.questionIndex) return;
-
-  pendingRubyRewards.delete(reward.questionIndex);
-  const source = !$("game").hidden
-    ? $(`gameAvatar${role === "host" ? 1 : 2}`).parentElement
-    : $("accountBtn");
-  animateRubyReward(reward, source);
-}
-
-function flushPendingRubyRewards() {
-  const source = !$("game").hidden
-    ? $(`gameAvatar${role === "host" ? 1 : 2}`).parentElement
-    : $("accountBtn");
-  for (const [questionIndex, reward] of pendingRubyRewards) {
-    pendingRubyRewards.delete(questionIndex);
-    animateRubyReward(reward, source);
-  }
-}
+const {
+  updateRubyWallet,
+  tryAnimateRubyReward,
+  receiveRubyReward,
+  flushPendingRubyRewards,
+} = createRubyFx({
+  $,
+  getAccount: () => account,
+  getRole: () => role,
+  getQuestionIndex: () => questionIndex,
+  getRoundTransitionQuestionIndex: () => roundTransitionQuestionIndex,
+  playRubyGemTick,
+});
 
 function animateRoundScore(element, from, to, total) {
   const start = Number.isFinite(from) ? from : to;
@@ -763,209 +395,21 @@ function updateSelectedModeInfo() {
   updateOnlineTopicPicker();
 }
 
-function renderDirectoryPlayer(player) {
-  const row = document.createElement("article");
-  row.className = "directory-player";
-
-  const identity = document.createElement("div");
-  identity.className = "directory-identity";
-  const avatar = document.createElement("div");
-  avatar.className = "directory-avatar";
-  setAvatarFrame(avatar, player.avatarFrame);
-  if (player.avatar) {
-    const image = document.createElement("img");
-    image.src = player.avatar;
-    image.alt = "";
-    image.onerror = () => {
-      image.remove();
-      avatar.textContent = player.username.slice(0, 1).toUpperCase();
-    };
-    avatar.append(image);
-  } else {
-    avatar.textContent = player.username.slice(0, 1).toUpperCase();
-  }
-
-  const details = document.createElement("div");
-  details.className = "directory-player-details";
-  const link = document.createElement("a");
-  link.className = "directory-player-name";
-  link.href = `/profile/${encodeURIComponent(player.username)}`;
-  link.textContent = player.username;
-  const stats = document.createElement("span");
-  stats.textContent = `${player.stats.games} games · ${player.stats.wins} win${player.stats.wins === 1 ? "" : "s"}` +
-    (player.stats.rankedGames ? ` · ${player.stats.rating} Elo` : " · unranked");
-  details.append(link, stats);
-  if (Array.isArray(player.badges) && player.badges.length) {
-    const badgesEl = document.createElement("div");
-    badgesEl.className = "profile-badges directory-badges";
-    renderProfileBadges(badgesEl, player.badges, { compact: true });
-    details.append(badgesEl);
-  }
-  identity.append(avatar, details);
-
-  const challenge = document.createElement("button");
-  challenge.className = "btn ghost directory-challenge";
-  challenge.type = "button";
-  const canInteract = !player.blockedByMe && !player.blockedByThem && !player.isSelf;
-  challenge.textContent = canInteract && player.canGhost ? "Play their ghost" :
-    player.blockedByMe || player.blockedByThem ? "Blocked" : player.isSelf ? "Your profile" : "Ghost unavailable";
-  challenge.disabled = !canInteract || !player.canGhost || !ready || !account || queued;
-  challenge.onclick = () => challengeGhost(player.username);
-  const actions = document.createElement("div");
-  actions.className = "directory-actions";
-  actions.append(challenge);
-
-  const block = document.createElement("button");
-  block.className = "btn ghost directory-safety-button";
-  block.type = "button";
-  block.hidden = player.isSelf;
-  const updateBlockButton = () => {
-    block.textContent = player.blockedByMe ? "Unblock" : "Block";
-    block.disabled = !account;
-  };
-  updateBlockButton();
-  block.addEventListener("click", async () => {
-    block.disabled = true;
-    try {
-      const result = await togglePlayerBlock(player.username, player.blockedByMe);
-      player.blockedByMe = result.blocked;
-      updateBlockButton();
-      challenge.textContent = player.blockedByMe || player.blockedByThem
-        ? "Blocked"
-        : player.canGhost ? "Play their ghost" : "Ghost unavailable";
-      challenge.disabled = player.blockedByMe || player.blockedByThem ||
-        !player.canGhost || !ready || !account || queued;
-      $("playersMessage").textContent = player.blockedByMe
-        ? `${player.username} is blocked. They cannot match or chat with you.`
-        : `${player.username} is unblocked.`;
-      void loadBlockedPlayers();
-    } catch (error) {
-      $("playersMessage").textContent = error.message;
-    } finally {
-      updateBlockButton();
-    }
-  });
-
-  const report = document.createElement("button");
-  report.className = "btn ghost directory-safety-button";
-  report.type = "button";
-  report.textContent = "Report";
-  report.disabled = !account || player.isSelf;
-  report.onclick = () => openReportDialog(player.username);
-  actions.append(block, report);
-  row.append(identity, actions);
-  return row;
-}
-
-function openReportDialog(username) {
-  reportTargetUsername = username;
-  $("reportTargetLabel").textContent = `Reporting ${username}`;
-  $("reportStatus").textContent = "";
-  $("reportDetails").value = "";
-  $("reportReason").value = "harassment";
-  $("reportDialog").showModal();
-}
-
-async function submitPlayerReport(event) {
-  event.preventDefault();
-  if (!reportTargetUsername) return;
-  const submitButton = $("submitReport");
-  submitButton.disabled = true;
-  $("reportStatus").textContent = "Submitting report…";
-  try {
-    await api("/api/reports", {
-      method: "POST",
-      body: JSON.stringify({
-        username: reportTargetUsername,
-        reason: $("reportReason").value,
-        details: $("reportDetails").value,
-      }),
-    });
-    $("reportStatus").textContent = "Thank you. Your report was sent to the moderation team.";
-    $("playersMessage").textContent = "Report submitted.";
-    window.setTimeout(() => $("reportDialog").close(), 900);
-    reportTargetUsername = null;
-  } catch (error) {
-    $("reportStatus").textContent = error.message || "Could not submit your report.";
-  } finally {
-    submitButton.disabled = false;
-  }
-}
-
-async function togglePlayerBlock(username, currentlyBlocked) {
-  return api("/api/blocks", {
-    method: "POST",
-    body: JSON.stringify({ username, blocked: !currentlyBlocked }),
-  });
-}
-
-async function loadPlayers(reset = true) {
-  const requestId = ++playerRequestId;
-  const search = $("playerSearch").value.trim();
-  const offset = reset ? 0 : playerOffset;
-  if (reset) {
-    playerOffset = 0;
-    $("playerList").replaceChildren();
-    $("playersMessage").textContent = "Loading players…";
-  }
-  $("playerLoadMore").disabled = true;
-  try {
-    const result = await api(`/api/players?search=${encodeURIComponent(search)}&offset=${offset}`);
-    if (requestId !== playerRequestId) return;
-    result.players.forEach(player => $("playerList").append(renderDirectoryPlayer(player)));
-    playerOffset = offset + result.players.length;
-    $("playerLoadMore").hidden = !result.hasMore;
-    $("playersMessage").textContent = playerOffset
-      ? `${playerOffset} player${playerOffset === 1 ? "" : "s"} shown`
-      : "No players found.";
-  } catch (error) {
-    if (requestId === playerRequestId) {
-      $("playersMessage").textContent = error.message;
-      $("playerLoadMore").hidden = true;
-    }
-  } finally {
-    if (requestId === playerRequestId) $("playerLoadMore").disabled = false;
-  }
-}
-
-async function loadBlockedPlayers() {
-  const list = $("blockedPlayerList");
-  list.replaceChildren();
-  if (!account) {
-    $("blockedPlayersMessage").textContent = "Create a player profile to manage blocked players.";
-    return;
-  }
-  $("blockedPlayersMessage").textContent = "Loading blocked players…";
-  try {
-    const result = await api("/api/blocks");
-    result.players.forEach(player => {
-      const item = document.createElement("li");
-      const name = document.createElement("span");
-      name.textContent = player.username;
-      const unblock = document.createElement("button");
-      unblock.className = "btn ghost";
-      unblock.type = "button";
-      unblock.textContent = "Unblock";
-      unblock.addEventListener("click", async () => {
-        unblock.disabled = true;
-        try {
-          await togglePlayerBlock(player.username, true);
-          await Promise.all([loadBlockedPlayers(), loadPlayers(true)]);
-        } catch (error) {
-          $("blockedPlayersMessage").textContent = error.message || "Could not unblock this player.";
-          unblock.disabled = false;
-        }
-      });
-      item.append(name, unblock);
-      list.append(item);
-    });
-    $("blockedPlayersMessage").textContent = result.players.length
-      ? `${result.players.length} blocked player${result.players.length === 1 ? "" : "s"}`
-      : "You have not blocked any players.";
-  } catch (error) {
-    $("blockedPlayersMessage").textContent = error.message || "Could not load blocked players.";
-  }
-}
+const {
+  openReportDialog,
+  togglePlayerBlock,
+  loadPlayers,
+  loadBlockedPlayers,
+  bindDirectoryEvents,
+} = createPlayerDirectory({
+  $,
+  api: (...args) => api(...args),
+  getAccount: () => account,
+  getReady: () => ready,
+  getQueued: () => queued,
+  challengeGhost,
+});
+bindDirectoryEvents();
 
 function challengeGhost(username) {
   if (!ready || !account) return msg("Connecting…");
@@ -1209,370 +653,43 @@ async function connect() {
   };
 }
 
-function buildChips() {
-  $("units").innerHTML = Object.entries(units).map(([k, n]) =>
-    `<label><input type="checkbox" value="${k}">${n}</label>`).join("");
-  const optionHtml = Object.entries(units).map(([k, n]) =>
-    `<option value="${k}">${n}</option>`).join("");
-  for (const selectId of ["botSubject", "practiceSubject"]) {
-    const select = $(selectId);
-    if (!select) continue;
-    const prev = select.value;
-    select.innerHTML = optionHtml;
-    if (prev && units[prev]) select.value = prev;
-  }
-  renderSubjectPicker("bot");
-  renderSubjectPicker("practice");
-  $("modes").innerHTML = Object.entries(modes).map(([k, n]) => {
-    const disabled = account?.isGuest && k === "ranked";
-    return `<label><input type="radio" name="mode" value="${k}"${k === "casual" ? " checked" : ""}${disabled ? " disabled" : ""}>${n}${disabled ? " · sign in to unlock" : ""}</label>`;
-  }).join("");
-  renderTopicPicker("practice");
-  renderTopicPicker("bot");
-  applyPendingDrill();
-  updateSubjectSummary();
-  updateSelectedModeInfo();
-}
-
-function updateOnlineTopicSummary() {
-  const container = $("onlineTopics");
-  const summary = $("onlineTopicSummary");
-  const selectedIds = [...container.querySelectorAll("input:checked")].map(input => input.value);
-  const availableCount = container.querySelectorAll("input").length;
-  summary.textContent = !selectedIds.length
-    ? "All topics"
-    : selectedIds.length === availableCount
-      ? `All ${availableCount}`
-      : `${selectedIds.length} selected`;
-  if (onlineTopicPickerUnit) onlineTopicSelections.set(onlineTopicPickerUnit, selectedIds);
-}
-
-function renderOnlineTopicPicker(unit) {
-  const container = $("onlineTopics");
-  const selectedIds = new Set(onlineTopicSelections.get(unit) || []);
-  onlineTopicPickerUnit = unit;
-  container.replaceChildren();
-  for (const topic of topics[unit] || []) {
-    const label = document.createElement("label");
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.value = topic.id;
-    checkbox.checked = selectedIds.has(topic.id);
-    checkbox.addEventListener("change", updateOnlineTopicSummary);
-    label.append(checkbox, document.createTextNode(topic.label));
-    container.append(label);
-  }
-  updateOnlineTopicSummary();
-}
-
-function updateOnlineTopicPicker() {
-  const selectedUnits = [...$("units").querySelectorAll("input:checked")].map(input => input.value);
-  const picker = $("onlineTopicPicker");
-  const hint = $("onlineTopicHint");
-  if (onlineTopicPickerUnit) updateOnlineTopicSummary();
-  if (selectedUnits.length !== 1) {
-    picker.hidden = true;
-    hint.hidden = selectedUnits.length <= 1;
-    hint.textContent = "Choose one subject to limit a match to topics you’ve covered.";
-    return;
-  }
-  hint.hidden = true;
-  picker.hidden = false;
-  if (selectedUnits[0] !== onlineTopicPickerUnit) renderOnlineTopicPicker(selectedUnits[0]);
-}
-
-function getOnlineTopicScope() {
-  const selectedUnits = [...$("units").querySelectorAll("input:checked")];
-  if (selectedUnits.length !== 1 ||
-      selectedUnits[0].value !== onlineTopicPickerUnit) return [];
-  return [...$("onlineTopics").querySelectorAll("input:checked")].map(input => input.value);
-}
-
-const TOPIC_PICKER_CONFIG = {
-  practice: {
-    subjectId: "practiceSubject",
-    pickerId: "practiceTopicPicker",
-    containerId: "practiceTopics",
-    summaryId: "practiceTopicSummary",
+const {
+  buildChips,
+  updateOnlineTopicPicker,
+  getOnlineTopicScope,
+  renderTopicPicker,
+  targetWeakestForMode,
+  updateSubjectSummary,
+} = createTopicPickers({
+  $,
+  getUnits: () => units,
+  getTopics: () => topics,
+  getModes: () => modes,
+  getAccount: () => account,
+  getReady: () => ready,
+  msg,
+  updateSelectedModeInfo,
+  setLobbySection,
+  consumePendingDrillParams: () => {
+    const drill = pendingDrillParams;
+    pendingDrillParams = null;
+    return drill;
   },
-  bot: {
-    subjectId: "botSubject",
-    pickerId: "botTopicPicker",
-    containerId: "botTopics",
-    summaryId: "botTopicSummary",
-  },
-};
+});
 
-const SUBJECT_PICKER_CONFIG = {
-  practice: {
-    subjectId: "practiceSubject",
-    pickerId: "practiceSubjectPicker",
-    summaryId: "practiceSubjectSummary",
-    optionsId: "practiceSubjectOptions",
-  },
-  bot: {
-    subjectId: "botSubject",
-    pickerId: "botSubjectPicker",
-    summaryId: "botSubjectSummary",
-    optionsId: "botSubjectOptions",
-  },
-};
-
-function updateSubjectPicker(kind) {
-  const cfg = SUBJECT_PICKER_CONFIG[kind];
-  const select = $(cfg?.subjectId);
-  const summary = $(cfg?.summaryId);
-  const options = $(cfg?.optionsId);
-  if (!select || !summary || !options) return;
-  summary.textContent = select.selectedOptions[0]?.textContent || "Choose a subject";
-  for (const input of options.querySelectorAll("input")) {
-    input.checked = input.value === select.value;
-  }
-}
-
-function renderSubjectPicker(kind) {
-  const cfg = SUBJECT_PICKER_CONFIG[kind];
-  const select = $(cfg?.subjectId);
-  const picker = $(cfg?.pickerId);
-  const summary = $(cfg?.summaryId);
-  const options = $(cfg?.optionsId);
-  if (!select || !picker || !summary || !options) return;
-  options.replaceChildren();
-  for (const option of select.options) {
-    const label = document.createElement("label");
-    const radio = document.createElement("input");
-    radio.type = "radio";
-    radio.name = `${kind}SubjectChoice`;
-    radio.value = option.value;
-    radio.addEventListener("change", () => {
-      select.value = radio.value;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-      picker.open = false;
-      picker.querySelector("summary").focus({ preventScroll: true });
-    });
-    label.append(radio, document.createTextNode(option.textContent));
-    options.append(label);
-  }
-  updateSubjectPicker(kind);
-}
-
-function updateTopicPickerSummary(kind) {
-  const cfg = TOPIC_PICKER_CONFIG[kind];
-  const container = $(cfg?.containerId);
-  const summary = $(cfg?.summaryId);
-  if (!container || !summary) return;
-  const checkboxes = [...container.querySelectorAll("input:checked")];
-  const availableCount = container.querySelectorAll("input").length;
-  summary.textContent = !checkboxes.length
-    ? "Balanced mix"
-    : checkboxes.length === availableCount
-      ? `All ${availableCount}`
-      : `${checkboxes.length} selected`;
-}
-
-function renderTopicPicker(kind, presetTopicIds = null) {
-  const cfg = TOPIC_PICKER_CONFIG[kind];
-  if (!cfg) return;
-  const picker = $(cfg.pickerId);
-  const container = $(cfg.containerId);
-  const subjectSelect = $(cfg.subjectId);
-  if (!picker || !container || !subjectSelect) return;
-  updateSubjectPicker(kind);
-  const selectedIds = presetTopicIds instanceof Set
-    ? presetTopicIds
-    : new Set([...container.querySelectorAll("input:checked")].map(input => input.value));
-  const availableTopics = topics[subjectSelect.value] || [];
-  container.replaceChildren();
-  picker.hidden = availableTopics.length === 0;
-  for (const topic of availableTopics) {
-    const label = document.createElement("label");
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.value = topic.id;
-    checkbox.checked = selectedIds.has(topic.id);
-    checkbox.addEventListener("change", () => updateTopicPickerSummary(kind));
-    label.append(checkbox, document.createTextNode(topic.label));
-    container.append(label);
-  }
-  updateTopicPickerSummary(kind);
-}
-
-function applyTopicSelection(kind, unitKey, topicIds) {
-  const cfg = TOPIC_PICKER_CONFIG[kind];
-  if (!cfg || !units[unitKey]) return false;
-  $(cfg.subjectId).value = unitKey;
-  renderTopicPicker(kind, new Set(topicIds));
-  if ($(cfg.pickerId)) $(cfg.pickerId).open = true;
-  return true;
-}
-
-function targetWeakestForMode(kind) {
-  if (!ready || !account) return msg("Connecting…");
-  msg();
-  const cfg = TOPIC_PICKER_CONFIG[kind];
-  const unit = cfg ? $(cfg.subjectId)?.value : null;
-  if (!unit || !units[unit]) return msg("Pick a subject first.");
-  const pick = selectWeakestTopics(account.topicPerformance || [], {
-    unit,
-  });
-  if (!pick) {
-    return msg("Finish a match first so we can identify your weakest sub-units.");
-  }
-  applyTopicSelection(kind, pick.unit, pick.topics.map(topic => topic.id));
-  const summary = pick.topics
-    .map(topic => topic.attempted
-      ? `${topic.label} (${Math.round(topic.accuracy * 100)}%)`
-      : `${topic.label} (untried)`)
-    .join(", ");
-  msg(`Targeting ${units[pick.unit]}: ${summary}.`);
-}
-
-function applyPendingDrill() {
-  if (!pendingDrillParams || !ready) return;
-  const { mode, unit, topicIds } = pendingDrillParams;
-  pendingDrillParams = null;
-  if (!units[unit]) return;
-  setLobbySection(mode);
-  applyTopicSelection(mode, unit, topicIds);
-  const url = new URL(location.href);
-  url.searchParams.delete("drill");
-  url.searchParams.delete("unit");
-  url.searchParams.delete("topics");
-  history.replaceState(null, "", url.pathname + url.search + url.hash);
-}
-
-function updateSubjectSummary() {
-  const selected = [...$("units").querySelectorAll("input:checked")]
-    .map(input => input.closest("label").textContent.trim());
-  $("selectedSubjectSummary").textContent = selected.length ? selected.join(" · ") : "None selected";
-  updateOnlineTopicPicker();
-}
-
-function formatQuestionAnswer(question, value) {
-  if (question.t === "m") {
-    return formatPhysicsNotation(question.choices[value] ?? "Answer unavailable", physicsNotation);
-  }
-  return `${value}${question.unit ? ` ${question.unit}` : ""}`;
-}
-
-function renderPracticeFeedback(result) {
-  if (!practiceMode || !currentReviewQuestion) return;
-  const question = currentReviewQuestion;
-  const outcome = $("practiceOutcome");
-  outcome.textContent = result.correct ? "Correct!" : result.timedOut ? "Time's up" : "Not quite";
-  outcome.className = `practice-feedback-outcome ${result.correct ? "is-correct" : "is-incorrect"}`;
-  $("practiceCorrectAnswer").textContent = formatQuestionAnswer(question, question.correctAnswer);
-
-  const process = describeQuestionProcess(question);
-  $("practiceProcessFormula").textContent = formatPhysicsNotation(process.formula, physicsNotation);
-  const steps = $("practiceProcessSteps");
-  steps.replaceChildren();
-  for (const step of process.steps) {
-    const item = document.createElement("li");
-    item.textContent = formatPhysicsNotation(step, physicsNotation);
-    steps.append(item);
-  }
-
-  $("practiceFeedback").hidden = false;
-  $("practiceContinue").disabled = false;
-  $("clock").hidden = true;
-  $("note").textContent = "";
-  $("practiceContinue").focus();
-}
-
-function renderQuestionReview(panel = $("reviewPanel")) {
-  panel.replaceChildren();
-  reviewQuestions.forEach((question, index) => {
-    const item = document.createElement("article");
-    item.className = "review-item";
-    const heading = document.createElement("h2");
-    heading.textContent = `Question ${index + 1}`;
-    item.appendChild(heading);
-
-    const prompt = document.createElement("p");
-    prompt.className = "review-question";
-    prompt.textContent = formatPhysicsNotation(question.prompt, physicsNotation);
-    item.appendChild(prompt);
-    if (question.diagram) {
-      const diagramButton = document.createElement("button");
-      diagramButton.type = "button";
-      diagramButton.className = "btn ghost review-diagram-toggle";
-      diagramButton.textContent = "View diagram";
-      diagramButton.setAttribute("aria-expanded", "false");
-      diagramButton.setAttribute("aria-controls", "diagramDrawer");
-      diagramButton.addEventListener("click", () => openDiagramPopup(
-        question.diagram,
-        `Question ${index + 1} diagram`,
-        diagramButton,
-      ));
-      item.appendChild(diagramButton);
-    }
-
-    if (question.t === "m") {
-      const choices = document.createElement("ol");
-      choices.className = "review-choices";
-      question.choices.forEach((choice, choiceIndex) => {
-        const option = document.createElement("li");
-        option.textContent = formatPhysicsNotation(choice, physicsNotation);
-        if (choiceIndex === question.correctAnswer) option.className = "correct";
-        choices.appendChild(option);
-      });
-      item.appendChild(choices);
-    }
-
-    const splitBar = createReviewSplitBar(question, {
-      opponentName: names[opp()] || "Opponent",
-    });
-    if (splitBar) item.appendChild(splitBar);
-
-    const playerAnswer = document.createElement("p");
-    playerAnswer.className = "review-answer";
-    playerAnswer.textContent = `Your answer: ${question.playerAnswer == null ? "No answer submitted" : formatQuestionAnswer(question, question.playerAnswer)}`;
-    if (question.playerAnswer != null && question.correctAnswer != null) {
-      const correct = question.t === "m"
-        ? question.playerAnswer === question.correctAnswer
-        : Math.abs(question.playerAnswer - question.correctAnswer) <=
-          (question.tolerance || 0) * Math.abs(question.correctAnswer);
-      playerAnswer.classList.add(correct ? "correct" : "incorrect");
-    }
-    item.appendChild(playerAnswer);
-
-    const correctAnswer = document.createElement("p");
-    correctAnswer.className = "review-answer correct";
-    correctAnswer.textContent = `Correct answer: ${question.correctAnswer == null ? "Unavailable" : formatQuestionAnswer(question, question.correctAnswer)}`;
-    item.appendChild(correctAnswer);
-
-    if (question.correctAnswer != null) {
-      const process = describeQuestionProcess(question);
-      const details = document.createElement("details");
-      details.className = "review-process";
-      const summary = document.createElement("summary");
-      summary.textContent = "View step-by-step process";
-      const formula = document.createElement("code");
-      formula.className = "review-process-formula";
-      formula.textContent = formatPhysicsNotation(process.formula, physicsNotation);
-      const steps = document.createElement("ol");
-      steps.className = "review-process-steps";
-      for (const step of process.steps) {
-        const item = document.createElement("li");
-        item.textContent = formatPhysicsNotation(step, physicsNotation);
-        steps.appendChild(item);
-      }
-      details.append(summary, formula, steps);
-      item.appendChild(details);
-    }
-    panel.appendChild(item);
-  });
-}
-
-function toggleQuestionReview(button, panel) {
-  if (panel.hidden) renderQuestionReview(panel);
-  panel.hidden = !panel.hidden;
-  const expanded = !panel.hidden;
-  button.setAttribute("aria-expanded", String(expanded));
-  button.textContent = expanded ? "Hide question review" : "Review questions";
-  if (expanded) panel.scrollIntoView({ block: "start" });
-}
+const {
+  renderPracticeFeedback,
+  renderQuestionReview,
+  toggleQuestionReview,
+} = createQuestionReview({
+  $,
+  getPhysicsNotation: () => physicsNotation,
+  getReviewQuestions: () => reviewQuestions,
+  getCurrentReviewQuestion: () => currentReviewQuestion,
+  getPracticeMode: () => practiceMode,
+  getOpponentName: () => names[opp()],
+  openDiagramPopup: (...args) => openDiagramPopup(...args),
+});
 
 function handle(m) {
   switch (m.type) {
@@ -1633,6 +750,7 @@ function handle(m) {
       break;
     case "queued": {
       queued = true;
+      playSound("queueJoin");
       const selectedTopicCount = (m.topics || []).length;
       const queueScope = m.units
         ? `${units[m.units]}${selectedTopicCount ? ` · ${selectedTopicCount} topics` : ""}`
@@ -1643,6 +761,7 @@ function handle(m) {
     }
     case "queue_cancelled":
       queued = false;
+      playSound("queueCancel");
       $("queueStatus").textContent = "";
       updateMatchControls();
       break;
@@ -1659,6 +778,7 @@ function handle(m) {
       break;
     case "created": {
       role = "host"; show("wait"); $("wcode").textContent = m.code;
+      playSound("queueJoin");
       $("wset").textContent = units[m.units] + " \u00b7 " + modes[m.mode] +
         ` · ${m.total} questions (${m.multipleChoice} multiple choice, ${m.freeResponse} free response)`;
       const focusTopics = m.focusTopics || [];
@@ -1729,7 +849,7 @@ function handle(m) {
         const remaining = Math.max(0, Math.ceil((countdownDeadline - performance.now()) / 1000));
         $("matchCountdown").textContent = remaining || "";
         if (remaining && remaining !== previousCountdown) {
-          playSound("countdown");
+          playSound("countdown", { step: remaining });
           previousCountdown = remaining;
         }
         if (!remaining) clearInterval(countdownTimer);
@@ -1739,6 +859,7 @@ function handle(m) {
       break;
     }
     case "start":
+      playSound("countdownGo");
       clearInterval(countdownTimer);
       clearQuestionTicks();
       hideRoundTransition();
@@ -1818,22 +939,17 @@ function handle(m) {
       );
       break;
     case "sudden_death":
+      playSound("suddenDeath");
       startSuddenDeathCountdown(m.durationMs, m.remainingRole);
       break;
     case "laugh":
+      playSound("laugh");
       showLaughReaction(m.name, m.emoteId || null);
       break;
     case "laugh_result":
       break;
     case "chat":
-      $("chatStatus").textContent = "";
-      chatMessages.push({ senderRole: m.senderRole, name: m.name, text: m.text });
-      if (chatMessages.length > 60) chatMessages.shift();
-      renderChatMessages();
-      if ($("chatDrawer")?.hidden && m.senderRole !== role) {
-        unreadChatCount++;
-        updateChatUnread();
-      }
+      appendChatMessage(m);
       break;
     case "chat_error":
       $("chatStatus").textContent = m.message;
@@ -1848,7 +964,7 @@ function handle(m) {
       $("questionCard").hidden = false;
       $("waitingCard").hidden = true;
       $("laughButton").disabled = false;
-      playSound("question");
+      playSound(m.tiebreaker ? "tiebreaker" : "question");
       triggerQuestionEffect($("questionCard"), account?.equippedCosmetics?.questionEffect, "question");
       mine = null;
       deadlineAt = m.untimed || m.remainingMs == null ? null : performance.now() + m.remainingMs;
@@ -1936,6 +1052,7 @@ function handle(m) {
         graceDurationMs = Math.max(1, m.graceRemainingMs);
         $("tensionTrack")?.classList.add("is-grace", "is-urgent");
         $("questionCard")?.classList.add("is-grace");
+        if (mine === null) playSound("graceStart");
       }
       if (!practiceMode) {
         const opponentAnswer = m.answers[opp()];
@@ -1974,14 +1091,7 @@ function handle(m) {
       }
       if (!m.timedOut) {
         if (m.correct) {
-          if (soundEnabled && audioContext) {
-            playCorrectAnswerSound(
-              audioContext,
-              m.soundId || account?.equippedCosmetics?.sound || null,
-              false,
-              effectsAudioGain,
-            );
-          }
+          playAnswerSound(m.soundId || account?.equippedCosmetics?.sound || null, false);
           triggerQuestionEffect($("questionCard"), account?.equippedCosmetics?.questionEffect, "correct");
         } else {
           playSound("answerIncorrect");
@@ -2018,6 +1128,7 @@ function handle(m) {
       receiveRubyReward(m);
       break;
     case "rematch_requested":
+      playSound("rematchRequest");
       $("rematchBtn").hidden = false;
       $("rematchBtn").disabled = false;
       $("rematchBtn").textContent = "Accept rematch";
@@ -2048,22 +1159,19 @@ function handle(m) {
         renderRoundPips();
       }
       if (m.correct) {
-        if (soundEnabled && audioContext) {
-          const beatMeToIt = m.answeredFirst !== false && mine === null;
-          playCorrectAnswerSound(
-            audioContext,
-            beatMeToIt ? (m.soundId || null) : null,
-            true,
-            effectsAudioGain,
-          );
-        }
+        const beatMeToIt = m.answeredFirst !== false && mine === null;
+        playAnswerSound(beatMeToIt ? (m.soundId || null) : null, true);
         if (m.opponentEffectId) triggerOpponentEffect(m.opponentEffectId, names[opp()], document.body);
       } else {
         playSound("opponentIncorrect");
       }
       break;
     case "end": {
-      playSound(m.winner ? (m.winner === role ? "win" : "loss") : "question");
+      const wonMatch = m.winner && m.winner === role;
+      playSound(m.winner ? (wonMatch ? "win" : "loss") : "draw");
+      if (wonMatch && !Boolean(m.practice || practiceMode) && (Number(m.winStreak) || 0) >= 2) {
+        setTimeout(() => playSound("streak"), 620);
+      }
       clearInterval(timer);
       clearQuestionTicks();
       flushPendingRubyRewards();
@@ -2090,9 +1198,14 @@ function handle(m) {
       }
       if (Array.isArray(m.questions)) reviewQuestions = m.questions;
       lastRunId = m.runId || null;
+      lastWatchId = m.watchId || null;
       if ($("shareRunBtn")) {
         $("shareRunBtn").hidden = !lastRunId;
         $("shareRunBtn").textContent = "Challenge a friend · Beat my run";
+      }
+      if ($("shareWatchBtn")) {
+        $("shareWatchBtn").hidden = !lastWatchId;
+        $("shareWatchBtn").textContent = "Share match rewatch link";
       }
       if ($("shareRunStatus")) {
         $("shareRunStatus").hidden = true;
@@ -2201,10 +1314,10 @@ $("create").onclick = () => {
 };
 $("modes").onchange = updateSelectedModeInfo;
 $("units").addEventListener("change", updateSubjectSummary);
-$("onlineTab").onclick = () => setLobbySection("online");
-$("botTab").onclick = () => setLobbySection("bot");
-$("playersTab").onclick = () => setLobbySection("players");
-$("practiceTab").onclick = () => setLobbySection("practice");
+$("onlineTab").onclick = () => { playSound("uiClick"); setLobbySection("online"); };
+$("botTab").onclick = () => { playSound("uiClick"); setLobbySection("bot"); };
+$("playersTab").onclick = () => { playSound("uiClick"); setLobbySection("players"); };
+$("practiceTab").onclick = () => { playSound("uiClick"); setLobbySection("practice"); };
 $("botSubject").addEventListener("change", () => renderTopicPicker("bot"));
 $("practiceSubject").addEventListener("change", () => renderTopicPicker("practice"));
 $("botWeakestBtn").onclick = () => targetWeakestForMode("bot");
@@ -2227,264 +1340,34 @@ $("practiceBtn").onclick = () => {
     .map(input => input.value);
   send({ type: "practice", units: u, timer: timer.value, topics: selectedTopics });
 };
-function renderFormulaPopup(topic, unitKey) {
-  const sheet = getFormulasForQuestion(topic, unitKey);
-  $("formulaTitle").textContent = sheet.label;
-  $("formulaConstants").textContent = formatPhysicsNotation(sheet.constants || "", physicsNotation);
-  $("formulaConstants").hidden = !sheet.constants;
-  const list = $("formulaList");
-  list.replaceChildren();
-  for (const formula of sheet.formulas) {
-    const code = document.createElement("code");
-    code.textContent = formatPhysicsNotation(formula, physicsNotation);
-    list.append(code);
-  }
-}
+const {
+  renderFormulaPopup,
+  updateCurrentQuestionNotation,
+  openDiagramPopup,
+  closeDiagramPopup,
+  applyQuestionDiagramPlacement,
+  bindPopupEvents,
+} = createMatchPopups({
+  $,
+  getCurrentReviewQuestion: () => currentReviewQuestion,
+  getPhysicsNotation: () => physicsNotation,
+  renderQuestionReview: (...args) => renderQuestionReview(...args),
+  playSound,
+});
+bindPopupEvents();
 
-function updateCurrentQuestionNotation() {
-  if (!currentReviewQuestion) return;
-  $("q").textContent = formatPhysicsNotation(currentReviewQuestion.prompt, physicsNotation);
-  [...$("chs").querySelectorAll(".ch")].forEach((button, index) => {
-    button.textContent = formatPhysicsNotation(currentReviewQuestion.choices[index], physicsNotation);
-  });
-  renderQuestionDiagram($("questionDiagramInline"), currentReviewQuestion.diagram, physicsNotation);
-  renderQuestionDiagram($("diagramContent"), currentReviewQuestion.diagram, physicsNotation);
-  renderFormulaPopup(currentReviewQuestion.topic, currentReviewQuestion.unitKey);
-  if (!$("reviewPanel").hidden) renderQuestionReview();
-}
-
-function positionPopupDefault(popup, alignRight = true) {
-  if (popup.dataset.positioned === "true") return;
-  const width = popup.getBoundingClientRect().width || 320;
-  const left = alignRight
-    ? Math.max(12, window.innerWidth - width - 20)
-    : 12;
-  const maxTop = Math.max(76, window.innerHeight - popup.offsetHeight - 8);
-  const top = Math.min(120, maxTop);
-  popup.style.left = `${left}px`;
-  popup.style.top = `${top}px`;
-  popup.dataset.positioned = "true";
-}
-
-function setPopupOpen(popupId, toggleId, open, alignRight = true) {
-  const popup = $(popupId);
-  popup.hidden = !open;
-  $(toggleId).setAttribute("aria-expanded", String(open));
-  if (open) positionPopupDefault(popup, alignRight);
-}
-
-function setFormulaPopupOpen(open) {
-  setPopupOpen("formulaDrawer", "formulaToggle", open);
-}
-
-function openDiagramPopup(diagram, title, trigger) {
-  if (activeDiagramTrigger && activeDiagramTrigger !== trigger) {
-    activeDiagramTrigger.setAttribute("aria-expanded", "false");
-  }
-  renderQuestionDiagram($("diagramContent"), diagram, physicsNotation);
-  $("diagramTitle").textContent = title;
-  $("diagramDrawer").hidden = false;
-  trigger.setAttribute("aria-expanded", "true");
-  activeDiagramTrigger = trigger;
-  positionPopupDefault($("diagramDrawer"), false);
-}
-
-function closeDiagramPopup() {
-  $("diagramDrawer").hidden = true;
-  if (activeDiagramTrigger) activeDiagramTrigger.setAttribute("aria-expanded", "false");
-  activeDiagramTrigger = null;
-}
-
-function applyQuestionDiagramPlacement() {
-  const beside = diagramSidePreference && Boolean(currentReviewQuestion?.diagram);
-  $("questionCard").classList.toggle("question-diagram-side", beside);
-  $("diagramToggle").textContent = diagramSidePreference ? "Show below question" : "Show beside question";
-  $("diagramToggle").setAttribute("aria-pressed", String(diagramSidePreference));
-}
-
-$("formulaToggle").onclick = () => {
-  setFormulaPopupOpen($("formulaDrawer").hidden);
-};
-$("formulaClose").onclick = () => setFormulaPopupOpen(false);
-$("diagramToggle").onclick = () => {
-  if (!currentReviewQuestion?.diagram) return;
-  diagramSidePreference = !diagramSidePreference;
-  try {
-    localStorage.setItem(DIAGRAM_SIDE_PREFERENCE_KEY, diagramSidePreference ? "side" : "below");
-  } catch (error) {
-    console.warn("Could not save the diagram placement preference; it will apply only until the page is reloaded.", error);
-  }
-  applyQuestionDiagramPlacement();
-};
-$("diagramClose").onclick = closeDiagramPopup;
-
-function makePopupDraggable(handle, popup, closeSelector) {
-  let dragging = false, offsetX = 0, offsetY = 0;
-  handle.addEventListener("pointerdown", event => {
-    if (event.target.closest(closeSelector)) return;
-    dragging = true;
-    const rect = popup.getBoundingClientRect();
-    offsetX = event.clientX - rect.left;
-    offsetY = event.clientY - rect.top;
-    popup.dataset.positioned = "true";
-    handle.classList.add("is-dragging");
-    handle.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  });
-  handle.addEventListener("pointermove", event => {
-    if (!dragging) return;
-    const maxLeft = Math.max(8, window.innerWidth - popup.offsetWidth - 8);
-    const maxTop = Math.max(70, window.innerHeight - popup.offsetHeight - 8);
-    const nextLeft = Math.min(maxLeft, Math.max(8, event.clientX - offsetX));
-    const nextTop = Math.min(maxTop, Math.max(70, event.clientY - offsetY));
-    popup.style.left = `${nextLeft}px`;
-    popup.style.top = `${nextTop}px`;
-  });
-  const endDrag = event => {
-    if (!dragging) return;
-    dragging = false;
-    handle.classList.remove("is-dragging");
-    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
-  };
-  handle.addEventListener("pointerup", endDrag);
-  handle.addEventListener("pointercancel", endDrag);
-}
-
-makePopupDraggable($("formulaDragHandle"), $("formulaDrawer"), "#formulaClose");
-makePopupDraggable($("diagramDragHandle"), $("diagramDrawer"), "#diagramClose");
-
-let chatMessages = [];
-let unreadChatCount = 0;
-
-function updateChatUnread() {
-  const label = unreadChatCount > 9 ? "9+" : String(unreadChatCount);
-  for (const id of ["chatUnread", "endChatUnread"]) {
-    const badge = $(id);
-    if (!badge) continue;
-    badge.hidden = unreadChatCount < 1;
-    badge.textContent = label;
-  }
-}
-
-function renderChatMessages() {
-  const list = $("chatMessages");
-  if (!list) return;
-  list.replaceChildren();
-  if (!chatMessages.length) {
-    const empty = document.createElement("p");
-    empty.className = "chat-empty";
-    empty.textContent = "Send a message…";
-    list.append(empty);
-    return;
-  }
-  for (const item of chatMessages) {
-    const row = document.createElement("div");
-    const isSelf = item.senderRole === role;
-    row.className = `chat-msg ${isSelf ? "is-self" : "is-opp"}`;
-    const sender = document.createElement("span");
-    sender.className = "chat-msg-sender";
-    sender.textContent = isSelf ? "You" : (item.name || "Opponent");
-    const body = document.createElement("p");
-    body.className = "chat-msg-text";
-    body.textContent = item.text;
-    row.append(sender, body);
-    list.append(row);
-  }
-  list.scrollTop = list.scrollHeight;
-}
-
-function resetMatchChat() {
-  chatMessages = [];
-  unreadChatCount = 0;
-  $("chatStatus").textContent = "";
-  updateChatUnread();
-  renderChatMessages();
-  setChatOpen(false);
-}
-
-function positionChatDefault() {
-  const popup = $("chatDrawer");
-  if (!popup || popup.dataset.positioned === "true") return;
-  const width = Math.min(332, window.innerWidth - 24);
-  const left = Math.max(12, Math.min(window.innerWidth - width - 12, 20));
-  const top = Math.max(76, Math.min(window.innerHeight - 320, 120));
-  popup.style.left = `${left}px`;
-  popup.style.top = `${top}px`;
-  popup.dataset.positioned = "true";
-}
-
-function setChatOpen(open) {
-  const popup = $("chatDrawer");
-  if (!popup) return;
-  popup.hidden = !open;
-  $("chatToggle")?.setAttribute("aria-expanded", String(open));
-  $("endChatToggle")?.setAttribute("aria-expanded", String(open));
-  if (open) {
-    unreadChatCount = 0;
-    updateChatUnread();
-    positionChatDefault();
-    renderChatMessages();
-    if (window.innerWidth > 640) $("chatInput")?.focus();
-  }
-}
-
-function sendChatMessage(rawText) {
-  const text = String(rawText ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
-  if (!text) return;
-  $("chatStatus").textContent = "";
-  send({ type: "chat", text });
-  if ($("chatInput")) $("chatInput").value = "";
-}
-
-(() => {
-  const popup = $("chatDrawer");
-  const handle = $("chatDragHandle");
-  if (!popup || !handle) return;
-
-  $("chatToggle").onclick = () => setChatOpen(popup.hidden);
-  $("endChatToggle").onclick = () => setChatOpen(popup.hidden);
-  $("chatClose").onclick = () => setChatOpen(false);
-  $("chatForm").onsubmit = event => {
-    event.preventDefault();
-    sendChatMessage($("chatInput").value);
-  };
-  document.querySelectorAll(".chat-quick-btn").forEach(button => {
-    button.onclick = () => sendChatMessage(button.dataset.chat);
-  });
-
-  let dragging = false, offsetX = 0, offsetY = 0;
-  handle.addEventListener("pointerdown", event => {
-    if (event.target.closest("#chatClose")) return;
-    dragging = true;
-    const rect = popup.getBoundingClientRect();
-    offsetX = event.clientX - rect.left;
-    offsetY = event.clientY - rect.top;
-    popup.dataset.positioned = "true";
-    handle.classList.add("is-dragging");
-    handle.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  });
-  handle.addEventListener("pointermove", event => {
-    if (!dragging) return;
-    const maxLeft = Math.max(8, window.innerWidth - popup.offsetWidth - 8);
-    const maxTop = Math.max(70, window.innerHeight - popup.offsetHeight - 8);
-    popup.style.left = `${Math.min(maxLeft, Math.max(8, event.clientX - offsetX))}px`;
-    popup.style.top = `${Math.min(maxTop, Math.max(70, event.clientY - offsetY))}px`;
-  });
-  const endDrag = event => {
-    if (!dragging) return;
-    dragging = false;
-    handle.classList.remove("is-dragging");
-    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
-  };
-  handle.addEventListener("pointerup", endDrag);
-  handle.addEventListener("pointercancel", endDrag);
-})();
-$("playerSearch").oninput = () => {
-  clearTimeout(playerSearchTimer);
-  playerSearchTimer = setTimeout(() => { void loadPlayers(true); }, 200);
-};
-$("playerLoadMore").onclick = () => { void loadPlayers(false); };
+const {
+  resetMatchChat,
+  setChatOpen,
+  appendChatMessage,
+  bindChatEvents,
+} = createMatchChat({
+  $,
+  getRole: () => role,
+  send,
+  playSound,
+});
+bindChatEvents();
 $("queueBtn").onclick = () => {
   if (!ready || !account) return;
   msg();
@@ -2539,6 +1422,7 @@ $("laughButton").onclick = () => {
 };
 $("rematchBtn").onclick = () => {
   if ($("rematchBtn").disabled) return;
+  playSound("rematchRequest");
   $("rematchBtn").disabled = true;
   $("rematchBtn").textContent = "Waiting for opponent";
   $("rematchStatus").textContent = "Waiting for your opponent to accept the rematch…";
@@ -2553,6 +1437,7 @@ $("shareRunBtn").onclick = async () => {
   const runUrl = `${location.origin}/?run=${encodeURIComponent(lastRunId)}`;
   try {
     if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(runUrl);
+    playSound("copyLink");
     $("shareRunBtn").textContent = "Challenge link copied!";
     $("shareRunStatus").textContent = `Share this link: ${runUrl}`;
   } catch {
@@ -2561,6 +1446,22 @@ $("shareRunBtn").onclick = async () => {
   $("shareRunStatus").hidden = false;
   setTimeout(() => {
     if ($("shareRunBtn")) $("shareRunBtn").textContent = "Challenge a friend · Beat my run";
+  }, 2400);
+};
+$("shareWatchBtn").onclick = async () => {
+  if (!lastWatchId) return;
+  const watchUrl = `${location.origin}/replay/${encodeURIComponent(lastWatchId)}`;
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(watchUrl);
+    playSound("copyLink");
+    $("shareWatchBtn").textContent = "Rewatch link copied!";
+    $("shareRunStatus").textContent = `Share rewatch link: ${watchUrl}`;
+  } catch {
+    $("shareRunStatus").textContent = `Copy rewatch link: ${watchUrl}`;
+  }
+  $("shareRunStatus").hidden = false;
+  setTimeout(() => {
+    if ($("shareWatchBtn")) $("shareWatchBtn").textContent = "Share match rewatch link";
   }, 2400);
 };
 $("acceptChallengeBtn").onclick = () => {
@@ -2652,9 +1553,6 @@ $("logout").onclick = async () => {
     await reconnectAfterAuth();
   } catch (error) { $("authMsg").textContent = error.message; }
 };
-$("reportForm").addEventListener("submit", submitPlayerReport);
-$("cancelReport").onclick = () => $("reportDialog").close();
-$("reportDialog").addEventListener("close", () => { reportTargetUsername = null; });
 $("reportOpponentBtn").onclick = () => {
   if (endOpponentUsername) openReportDialog(endOpponentUsername);
 };
@@ -2776,32 +1674,6 @@ async function initialize() {
     $("msg").textContent = error.message;
   }
 }
-
-$("soundToggle").onclick = () => {
-  soundEnabled = !soundEnabled;
-  try { localStorage.setItem("vector_sound", soundEnabled ? "on" : "off"); } catch {}
-  updateSoundToggle();
-  if (soundEnabled) ensureAudioContext();
-  applyAudioVolumes();
-};
-
-window.addEventListener("storage", event => {
-  if (event.key === "vector_sound") soundEnabled = event.newValue !== "off";
-  if (event.key === "vector_effects_volume") {
-    effectsVolume = readVolumePreference("vector_effects_volume", 0.8);
-  }
-  if (event.key === "vector_tick_volume") {
-    tickVolume = readVolumePreference("vector_tick_volume", 0.55);
-  }
-  if (event.key === null || [
-    "vector_sound",
-    "vector_effects_volume",
-    "vector_tick_volume",
-  ].includes(event.key)) {
-    updateSoundToggle();
-    applyAudioVolumes();
-  }
-});
 
 setLobbySection("online");
 const ghostUsername = new URLSearchParams(location.search).get("ghost");

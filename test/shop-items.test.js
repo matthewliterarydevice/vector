@@ -90,9 +90,20 @@ test("all cosmetic categories support server-authoritative purchase and category
     COSMETIC_CATEGORIES.map(c => c.id),
     ["frame", "badge", "banner", "sound", "questionEffect", "opponentEffect", "background", "card", "winAnimation", "defeatTaunt", "emote"],
   );
-  assert.equal(SHOP_ITEMS.length, 44);
-  assert.equal(PROFILE_BADGES.length, 8);
+  assert.equal(SHOP_ITEMS.length, 60);
+  assert.equal(PROFILE_BADGES.length, 10);
   assert.equal(MAX_EQUIPPED_BADGES, 3);
+  const soundIds = SHOP_ITEMS.filter(item => item.category === "sound").map(item => item.id);
+  assert.deepEqual(soundIds, [
+    "sound-chime",
+    "sound-arcade",
+    "sound-laser",
+    "sound-piano",
+    "sound-marimba",
+    "sound-bell",
+    "sound-bass",
+    "sound-cosmic",
+  ]);
 
   const user = { stats: { rubies: 20000 }, ownedFrames: [], ownedCosmetics: [] };
   assert.equal(purchaseCosmetic(user, "banner-circuit").status, "purchased");
@@ -175,4 +186,24 @@ test("profile badges support Ruby purchases, automatic achievements, and max-3 d
     { status: "too-many-badges" },
   );
   assert.deepEqual(user.equippedBadges, ["badge-ruby", "badge-first-win", "badge-ranked-ace"]);
+});
+
+test("new toxic cosmetics can be purchased and equipped in their respective categories", () => {
+  const user = { stats: { rubies: 20000 }, ownedFrames: [], ownedCosmetics: [], equippedBadges: [] };
+
+  assert.equal(purchaseCosmetic(user, "emote-clown").status, "purchased");
+  assert.equal(purchaseCosmetic(user, "defeat-ratio").status, "purchased");
+  assert.equal(purchaseCosmetic(user, "opp-toxic").status, "purchased");
+  assert.equal(purchaseCosmetic(user, "badge-toxic").status, "purchased");
+
+  assert.equal(equipCosmetic(user, "emote", "emote-clown").status, "equipped");
+  assert.equal(equipCosmetic(user, "defeatTaunt", "defeat-ratio").status, "equipped");
+  assert.equal(equipCosmetic(user, "opponentEffect", "opp-toxic").status, "equipped");
+  assert.equal(setEquippedBadges(user, ["badge-toxic"]).status, "equipped");
+
+  const state = getCosmeticsState(user);
+  assert.equal(state.equipped.emote, "emote-clown");
+  assert.equal(state.equipped.defeatTaunt, "defeat-ratio");
+  assert.equal(state.equipped.opponentEffect, "opp-toxic");
+  assert.deepEqual(state.equippedBadges, ["badge-toxic"]);
 });

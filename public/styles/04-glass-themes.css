@@ -1,0 +1,1368 @@
+/* ==========================================================================
+   Universal Card Styles (Frosted Glass, Carbon Slate, Gilded Ivory)
+   Applied consistently across EVERY card surface with high-contrast themes
+   ========================================================================== */
+body.theme-bg--cosmos .round-transition,
+:root[data-theme="dark"] .round-transition{
+  background:rgba(4,9,22,.38);
+  backdrop-filter:blur(4px);
+}
+body.theme-card--glass .round-transition{
+  background:rgba(15,23,42,.18);
+  backdrop-filter:blur(4px);
+}
+body.theme-bg--cosmos.theme-card--glass .round-transition,
+:root[data-theme="dark"] body.theme-card--glass .round-transition{
+  background:rgba(4,9,22,.3);
+  backdrop-filter:blur(4px);
+}
+
+/* Keep floating equations subtle & add gentle ambient depth on default background */
+body.theme-card--glass .math-floats span{
+  opacity:.14;
+}
+body.theme-card--glass:not(.theme-bg--aurora):not(.theme-bg--blueprint):not(.theme-bg--cosmos):not(.theme-bg--paper){
+  background-image:
+    radial-gradient(circle at 16% 20%,rgba(59,130,246,.12),transparent 42%),
+    radial-gradient(circle at 84% 26%,rgba(139,92,246,.11),transparent 42%),
+    radial-gradient(circle at 48% 82%,rgba(14,165,233,.1),transparent 46%),
+    radial-gradient(rgba(37,70,216,.14) 1px,transparent 1px);
+  background-size:auto,auto,auto,22px 22px;
+  background-attachment:fixed;
+}
+
+/* Swatch backdrop so the Shop preview clearly shows glass refraction */
+.shop-card-swatch.theme-card--glass{
+  position:relative;
+  border-radius:14px;
+  padding:8px;
+  overflow:hidden;
+  background:
+    radial-gradient(circle at 22% 28%,rgba(56,189,248,.5),transparent 52%),
+    radial-gradient(circle at 80% 76%,rgba(168,85,247,.48),transparent 54%),
+    linear-gradient(135deg,rgba(99,102,241,.18),rgba(16,185,129,.18));
+}
+
+/* 1. Frosted Glass — Light Themes */
+body.theme-card--glass :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--slate):not(.theme-card--gilded):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+.matchup-player.theme-card--glass:where(:not(.player-banner)),
+.shop-card-swatch.theme-card--glass .shop-card-swatch-inner{
+  background:linear-gradient(
+    135deg,
+    rgba(255,255,255,.82) 0%,
+    rgba(255,255,255,.74) 52%,
+    rgba(255,255,255,.78) 100%
+  );
+  color:var(--ink);
+  border:1.5px solid rgba(255,255,255,.86);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.95),
+    inset 0 -1px 0 rgba(37,70,216,.1),
+    0 12px 32px rgba(15,23,42,.09);
+  backdrop-filter:blur(7px) saturate(155%);
+  -webkit-backdrop-filter:blur(7px) saturate(155%);
+}
+/* Keep line-pattern backgrounds legible while adding a slightly stronger frost. */
+body.theme-bg--blueprint.theme-card--glass :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--slate):not(.theme-card--gilded):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+body.theme-bg--paper.theme-card--glass :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--slate):not(.theme-card--gilded):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+body.theme-bg--blueprint .matchup-player.theme-card--glass:where(:not(.player-banner)),
+body.theme-bg--paper .matchup-player.theme-card--glass:where(:not(.player-banner)){
+  background:linear-gradient(
+    135deg,
+    rgba(255,255,255,.74) 0%,
+    rgba(255,255,255,.64) 52%,
+    rgba(255,255,255,.7) 100%
+  );
+  backdrop-filter:blur(2.4px) saturate(145%);
+  -webkit-backdrop-filter:blur(2.4px) saturate(145%);
+}
+body.theme-card--glass .card :is(
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--slate):not(.theme-card--gilded):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+){
+  background:linear-gradient(135deg,rgba(255,255,255,.58) 0%,rgba(255,255,255,.42) 100%);
+  color:var(--ink);
+  border:1px solid rgba(255,255,255,.88);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.88);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+body.theme-card--glass :is(.ch:not(.ok):not(.no),.shop-preview){
+  background:rgba(255,255,255,.82);
+  border-color:rgba(29,78,216,.24);
+  box-shadow:0 2px 7px rgba(15,23,42,.1);
+}
+body.theme-card--glass .lobby-tabs{
+  background:rgba(29,78,216,.1);
+  border-color:rgba(29,78,216,.26);
+  box-shadow:inset 0 1px 3px rgba(15,23,42,.12),0 1px 0 rgba(255,255,255,.9);
+}
+body.theme-card--glass .lobby-tab{
+  color:var(--ink);
+}
+body.theme-card--glass .lobby-tab.active{
+  background:linear-gradient(180deg,rgba(255,255,255,.99),rgba(255,255,255,.92));
+  border:1px solid rgba(29,78,216,.28);
+  color:var(--acc);
+  box-shadow:inset 0 1px 0 #fff,0 3px 8px rgba(15,23,42,.18);
+}
+body.theme-card--glass .lobby-tab:hover:not(.active){
+  background:rgba(255,255,255,.76);
+  color:var(--ink);
+}
+body.theme-card--glass .btn.ghost{
+  background:rgba(255,255,255,.88);
+  border-color:rgba(29,78,216,.26);
+  box-shadow:0 2px 7px rgba(15,23,42,.1);
+}
+body.theme-card--glass .btn.ghost:hover:not(:disabled){
+  background:rgba(255,255,255,.98);
+  border-color:var(--acc);
+  box-shadow:0 4px 10px rgba(15,23,42,.15);
+}
+body.theme-card--glass .subject-picker summary{
+  padding:8px 10px;
+  border:1px solid rgba(29,78,216,.2);
+  border-radius:9px;
+  background:rgba(255,255,255,.78);
+}
+body.theme-card--glass .subject-picker summary:hover{
+  background:rgba(255,255,255,.96);
+  border-color:rgba(29,78,216,.38);
+}
+body.theme-card--glass .ch:hover:not(:disabled):not(.ok):not(.no){
+  background:rgba(255,255,255,.68);
+  border-color:var(--acc);
+}
+body.theme-card--glass .round-transition-card.round-transition-card{
+  background:linear-gradient(135deg,rgba(255,255,255,.96) 0%,rgba(255,255,255,.92) 100%);
+  color:var(--ink);
+  backdrop-filter:blur(10px) saturate(155%);
+  -webkit-backdrop-filter:blur(10px) saturate(155%);
+}
+body.theme-card--glass .account-dropdown.account-dropdown{
+  background:linear-gradient(135deg,rgba(255,255,255,.995) 0%,rgba(255,255,255,.98) 100%);
+  color:var(--ink);
+  border-color:rgba(29,78,216,.2);
+  box-shadow:0 18px 48px rgba(11,27,51,.24),inset 0 1px 0 #fff;
+  backdrop-filter:blur(14px) saturate(155%);
+  -webkit-backdrop-filter:blur(14px) saturate(155%);
+}
+
+/* 1b. Frosted Glass — Dark & Deep Cosmos Themes */
+body.theme-bg--cosmos.theme-card--glass :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--slate):not(.theme-card--gilded):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+:root[data-theme="dark"] body.theme-card--glass :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--slate):not(.theme-card--gilded):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+body.theme-bg--cosmos .matchup-player.theme-card--glass:where(:not(.player-banner)),
+:root[data-theme="dark"] .matchup-player.theme-card--glass:where(:not(.player-banner)),
+body.theme-bg--cosmos .shop-card-swatch.theme-card--glass .shop-card-swatch-inner,
+:root[data-theme="dark"] .shop-card-swatch.theme-card--glass .shop-card-swatch-inner{
+  background:linear-gradient(
+    135deg,
+    rgba(24,38,74,.82) 0%,
+    rgba(15,26,54,.74) 52%,
+    rgba(19,32,64,.78) 100%
+  );
+  color:var(--ink);
+  border:1.5px solid rgba(199,210,254,.4);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.2),
+    inset 0 -1px 0 rgba(129,140,248,.14),
+    0 16px 40px rgba(2,6,18,.46);
+  backdrop-filter:blur(8px) saturate(160%);
+  -webkit-backdrop-filter:blur(8px) saturate(160%);
+}
+body.theme-bg--cosmos.theme-card--glass .card :is(
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--slate):not(.theme-card--gilded):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+:root[data-theme="dark"] body.theme-card--glass .card :is(
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--slate):not(.theme-card--gilded):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+){
+  background:linear-gradient(135deg,rgba(255,255,255,.12) 0%,rgba(15,23,42,.46) 100%);
+  color:var(--ink);
+  border:1px solid rgba(199,210,254,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+body.theme-bg--cosmos.theme-card--glass :is(.ch:not(.ok):not(.no),.shop-preview),
+:root[data-theme="dark"] body.theme-card--glass :is(.ch:not(.ok):not(.no),.shop-preview){
+  background:rgba(15,24,48,.8);
+  border-color:rgba(199,210,254,.38);
+  box-shadow:0 2px 7px rgba(0,0,0,.24);
+}
+body.theme-bg--cosmos.theme-card--glass .lobby-tabs,
+:root[data-theme="dark"] body.theme-card--glass .lobby-tabs{
+  background:rgba(4,9,22,.62);
+  border-color:rgba(199,210,254,.38);
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.3),0 1px 0 rgba(255,255,255,.12);
+}
+body.theme-bg--cosmos.theme-card--glass .lobby-tab,
+:root[data-theme="dark"] body.theme-card--glass .lobby-tab{
+  color:var(--ink);
+}
+body.theme-bg--cosmos.theme-card--glass .lobby-tab.active,
+:root[data-theme="dark"] body.theme-card--glass .lobby-tab.active{
+  background:linear-gradient(180deg,rgba(63,82,132,.92),rgba(35,51,91,.96));
+  border:1px solid rgba(199,210,254,.48);
+  color:var(--ink);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 3px 9px rgba(0,0,0,.3);
+}
+body.theme-bg--cosmos.theme-card--glass .lobby-tab:hover:not(.active),
+:root[data-theme="dark"] body.theme-card--glass .lobby-tab:hover:not(.active){
+  background:rgba(129,140,248,.22);
+}
+body.theme-bg--cosmos.theme-card--glass .btn.ghost,
+:root[data-theme="dark"] body.theme-card--glass .btn.ghost{
+  background:rgba(22,36,70,.86);
+  border-color:rgba(199,210,254,.38);
+  box-shadow:0 2px 8px rgba(0,0,0,.25);
+}
+body.theme-bg--cosmos.theme-card--glass .btn.ghost:hover:not(:disabled),
+:root[data-theme="dark"] body.theme-card--glass .btn.ghost:hover:not(:disabled){
+  background:rgba(49,67,113,.94);
+  border-color:var(--acc);
+}
+body.theme-bg--cosmos.theme-card--glass .subject-picker summary,
+:root[data-theme="dark"] body.theme-card--glass .subject-picker summary{
+  background:rgba(22,36,70,.82);
+  border-color:rgba(199,210,254,.35);
+}
+body.theme-bg--cosmos.theme-card--glass .ch:hover:not(:disabled):not(.ok):not(.no),
+:root[data-theme="dark"] body.theme-card--glass .ch:hover:not(:disabled):not(.ok):not(.no){
+  background:rgba(129,140,248,.22);
+  border-color:var(--acc);
+}
+body.theme-bg--cosmos.theme-card--glass .round-transition-card.round-transition-card,
+:root[data-theme="dark"] body.theme-card--glass .round-transition-card.round-transition-card{
+  background:linear-gradient(135deg,rgba(22,36,70,.97) 0%,rgba(13,22,46,.94) 100%);
+  color:var(--ink);
+  backdrop-filter:blur(10px) saturate(160%);
+  -webkit-backdrop-filter:blur(10px) saturate(160%);
+}
+body.theme-bg--cosmos.theme-card--glass .account-dropdown.account-dropdown,
+:root[data-theme="dark"] body.theme-card--glass .account-dropdown.account-dropdown{
+  background:linear-gradient(135deg,rgba(22,36,70,.99) 0%,rgba(13,22,46,.98) 100%);
+  color:var(--ink);
+  border-color:rgba(199,210,254,.4);
+  box-shadow:0 18px 48px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,255,255,.2);
+  backdrop-filter:blur(14px) saturate(160%);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);
+}
+
+/* 2. Carbon Slate — Light Themes */
+body.theme-card--slate :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--gilded):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+.matchup-player.theme-card--slate:where(:not(.player-banner)),
+.shop-card-swatch.theme-card--slate .shop-card-swatch-inner{
+  background:linear-gradient(
+    160deg,
+    color-mix(in srgb,var(--card) 92%,#64748b 8%) 0%,
+    color-mix(in srgb,var(--card) 82%,#cbd5e1 18%) 100%
+  );
+  border:1.5px solid color-mix(in srgb,#475569 50%,var(--line));
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.78),
+    0 3px 0 rgba(51,65,85,.18),
+    0 14px 36px rgba(15,23,42,.12);
+}
+
+/* 2b. Carbon Slate — Dark & Deep Cosmos Themes */
+body.theme-bg--cosmos.theme-card--slate :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--gilded):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+:root[data-theme="dark"] body.theme-card--slate :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--gilded):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+body.theme-bg--cosmos .matchup-player.theme-card--slate:where(:not(.player-banner)),
+:root[data-theme="dark"] .matchup-player.theme-card--slate:where(:not(.player-banner)),
+body.theme-bg--cosmos .shop-card-swatch.theme-card--slate .shop-card-swatch-inner,
+:root[data-theme="dark"] .shop-card-swatch.theme-card--slate .shop-card-swatch-inner{
+  background:linear-gradient(160deg,#1a253c 0%,#0f172a 100%);
+  border:1.5px solid #475569;
+  box-shadow:
+    inset 0 1px 0 rgba(226,232,240,.14),
+    0 3px 0 rgba(2,6,23,.55),
+    0 16px 38px rgba(2,6,23,.48);
+}
+
+/* 3. Gilded Ivory — Light Themes */
+body.theme-card--gilded :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--slate):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+.matchup-player.theme-card--gilded:where(:not(.player-banner)),
+.shop-card-swatch.theme-card--gilded .shop-card-swatch-inner{
+  background:linear-gradient(
+    155deg,
+    #fffdf7 0%,
+    color-mix(in srgb,var(--card) 90%,#fef3c7 10%) 100%
+  );
+  border:1.5px solid rgba(217,119,6,.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255,251,235,.92),
+    0 0 0 1px rgba(245,158,11,.16),
+    0 3px 0 rgba(180,83,9,.15),
+    0 14px 36px rgba(180,83,9,.1);
+}
+
+/* 3b. Gilded Ivory — Dark & Deep Cosmos Themes */
+body.theme-bg--cosmos.theme-card--gilded :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--slate):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+:root[data-theme="dark"] body.theme-card--gilded :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--slate):not(.theme-card--liquid-glass)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+body.theme-bg--cosmos .matchup-player.theme-card--gilded:where(:not(.player-banner)),
+:root[data-theme="dark"] .matchup-player.theme-card--gilded:where(:not(.player-banner)),
+body.theme-bg--cosmos .shop-card-swatch.theme-card--gilded .shop-card-swatch-inner,
+:root[data-theme="dark"] .shop-card-swatch.theme-card--gilded .shop-card-swatch-inner{
+  background:linear-gradient(155deg,#1d1b30 0%,#12182d 58%,#1f1a24 100%);
+  border:1.5px solid rgba(251,191,36,.52);
+  box-shadow:
+    inset 0 1px 0 rgba(254,243,199,.18),
+    0 0 0 1px rgba(245,158,11,.18),
+    0 3px 0 rgba(120,53,15,.38),
+    0 16px 40px rgba(0,0,0,.46);
+}
+
+/* Preserve clear equipped indicator ring on shop cards while keeping active card style */
+body:is(.theme-card--glass,.theme-card--liquid-glass,.theme-card--slate,.theme-card--gilded) .shop-item.shop-item.is-equipped,
+:root[data-theme="dark"] body:is(.theme-card--glass,.theme-card--liquid-glass,.theme-card--slate,.theme-card--gilded) .shop-item.shop-item.is-equipped,
+body.theme-bg--cosmos:is(.theme-card--glass,.theme-card--liquid-glass,.theme-card--slate,.theme-card--gilded) .shop-item.shop-item.is-equipped{
+  border-color:var(--acc);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb,var(--acc) 48%,transparent),
+    0 12px 30px rgba(15,23,42,.18);
+}
+
+/* 4-tab Lobby (Online / Bot / Ghost / Practice), Win Streak & Formula Sheet */
+.lobby-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.lobby-top-meta{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:8px 12px;
+  margin:-2px 0 16px;
+}
+#lobby .lobby-top-meta .online-count{margin:0;padding:4px 0}
+.streak-pill,.end-streak-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:4px 10px;
+  border-radius:999px;
+  border:1px solid rgba(245,158,11,.45);
+  background:rgba(245,158,11,.12);
+  color:var(--ink);
+  font-size:12px;
+  font-weight:700;
+}
+.streak-pill strong{font-family:var(--font-mono);color:#d97706}
+body.theme-bg--cosmos .streak-pill strong,:root[data-theme="dark"] .streak-pill strong{color:#fbbf24}
+.end-streak-pill{margin:0 auto 14px}
+.streak-banner{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-top:8px;
+  padding:7px 10px;
+  border:1px solid rgba(245,158,11,.38);
+  border-radius:10px;
+  background:rgba(245,158,11,.1);
+  font-size:12px;
+  font-weight:700;
+}
+.streak-banner strong{font-family:var(--font-mono);color:#d97706}
+body.theme-bg--cosmos .streak-banner strong,:root[data-theme="dark"] .streak-banner strong{color:#fbbf24}
+.streak-banner small{margin-left:auto;color:var(--mute);font-weight:600}
+
+.game-action-row{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:8px;
+  width:100%;
+}
+.game-action-row .btn{width:auto;margin:0;padding:8px 14px;font-size:13px}
+.formula-popup{
+  position:fixed;
+  z-index:900;
+  width:min(320px,calc(100vw - 24px));
+  margin:0;
+  padding:12px 14px 14px;
+  text-align:left;
+  box-shadow:0 18px 46px rgba(15,23,42,.26);
+}
+.diagram-popup{
+  width:min(480px,calc(100vw - 24px));
+}
+.diagram-popup-content .question-diagram{margin:0}
+.question-diagram-side{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(180px,.75fr);
+  grid-template-areas:
+    "meta meta"
+    "prompt diagram"
+    "answers answers"
+    "frq frq"
+    "feedback feedback"
+    "note note";
+  align-items:start;
+  column-gap:16px;
+}
+.question-diagram-side>#qt{grid-area:meta}
+.question-diagram-side>#q{grid-area:prompt}
+.question-diagram-side>#questionDiagramInline{
+  grid-area:diagram;
+  width:100%;
+  max-width:none;
+  margin:2px 0 14px;
+}
+.question-diagram-side>#chs{grid-area:answers}
+.question-diagram-side>#frq{grid-area:frq}
+.question-diagram-side>#practiceFeedback{grid-area:feedback}
+.question-diagram-side>#note{grid-area:note}
+@media(max-width:480px){
+  .question-diagram-side{
+    grid-template-columns:minmax(0,1fr) minmax(120px,.7fr);
+    column-gap:10px;
+  }
+}
+@media(max-width:360px){
+  .question-diagram-side{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"meta" "prompt" "diagram" "answers" "frq" "feedback" "note";
+  }
+}
+.review-diagram-toggle{
+  width:auto;
+  margin:4px 0 8px;
+  padding:7px 12px;
+  font-size:12px;
+}
+.formula-popup-head{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding-bottom:8px;
+  margin-bottom:8px;
+  border-bottom:1px solid var(--line);
+  cursor:grab;
+  user-select:none;
+  touch-action:none;
+}
+.formula-popup-head.is-dragging{cursor:grabbing}
+.formula-drag-grip{
+  color:var(--mute);
+  font-size:13px;
+  letter-spacing:-1px;
+  line-height:1;
+}
+.formula-popup-head strong{
+  flex:1;
+  min-width:0;
+  font-size:13px;
+  letter-spacing:.01em;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.formula-close-btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:24px;
+  height:24px;
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:50%;
+  background:var(--bg);
+  color:var(--ink);
+  font-size:16px;
+  line-height:1;
+}
+.formula-close-btn:hover{border-color:var(--acc);color:var(--acc)}
+.formula-popup-constants{
+  margin:0 0 8px;
+  color:var(--mute);
+  font-family:var(--font-mono);
+  font-size:11px;
+}
+.formula-popup-list{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+}
+.formula-popup-list code{
+  display:block;
+  padding:5px 8px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:color-mix(in srgb,var(--bg) 72%,transparent);
+  color:var(--ink);
+  font-family:var(--font-mono);
+  font-size:12px;
+  font-weight:600;
+  line-height:1.35;
+}
+
+/* Uncluttered step-by-step solution disclosure inside Answer Review */
+.review-process{
+  margin:8px 0 0;
+}
+.review-process summary{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  cursor:pointer;
+  color:var(--acc);
+  font-size:12px;
+  font-weight:700;
+  list-style:none;
+}
+.review-process summary::-webkit-details-marker{display:none}
+.review-process summary::before{
+  content:"▸";
+  font-size:11px;
+  transition:transform .14s ease;
+}
+.review-process[open] summary::before{transform:rotate(90deg)}
+.review-process-formula{
+  display:block;
+  margin:8px 0 5px;
+  padding:7px 10px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--tint);
+  color:var(--acc);
+  font-family:var(--font-mono);
+  font-size:12px;
+  font-weight:600;
+}
+.review-process-steps{
+  display:grid;
+  gap:5px;
+  margin:6px 0 0;
+  padding-left:22px;
+  color:var(--mute);
+  font-size:13px;
+  line-height:1.5;
+}
+.review-process-steps li{padding-left:2px}
+
+.practice-feedback{
+  margin-top:18px;
+  padding-top:16px;
+  border-top:1px solid var(--line);
+}
+.practice-feedback-outcome{
+  margin:0 0 8px;
+  font-size:18px;
+}
+.practice-feedback-outcome.is-correct{color:var(--ok)}
+.practice-feedback-outcome.is-incorrect{color:var(--bad)}
+.practice-feedback-answer{margin:0 0 14px}
+.practice-process h3{margin:0;font-size:14px}
+#practiceContinue{width:100%;margin-top:16px}
+#practiceContinue:focus-visible{
+  outline:2px solid color-mix(in srgb,var(--acc) 72%,white);
+  outline-offset:1px;
+}
+
+.profile-stats{grid-template-columns:repeat(6,minmax(0,1fr))}
+.result-badge.practice{background:var(--tint);color:var(--acc)}
+
+/* Custom Styled Dropdowns */
+select,select.bot-difficulty,select.topic-performance-select{
+  appearance:none;
+  -webkit-appearance:none;
+  -moz-appearance:none;
+  cursor:pointer;
+  background-color:var(--bg);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%23475569' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:right 14px center;
+  background-size:16px 16px;
+  transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease;
+}
+select:hover:not(:disabled){
+  border-color:color-mix(in srgb,var(--acc) 55%,var(--line));
+}
+select:focus{
+  border-color:var(--acc);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent);
+}
+.bot-difficulty{
+  padding:11px 42px 11px 14px;
+  font-weight:600;
+}
+.topic-performance-select{
+  padding:9px 36px 9px 12px;
+  background-position:right 11px center;
+}
+body.theme-card--glass select{
+  background-color:rgba(255,255,255,.94);
+  border-color:rgba(29,78,216,.3);
+  box-shadow:inset 0 1px 0 #fff,0 2px 6px rgba(15,23,42,.1);
+}
+body.theme-card--glass select:hover:not(:disabled){
+  background-color:rgba(255,255,255,.99);
+  border-color:var(--acc);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 16%,transparent),0 3px 8px rgba(15,23,42,.12);
+}
+:is(body.theme-bg--cosmos,:root[data-theme="dark"]) select{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%23cbd5e1' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) select{
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%23cbd5e1' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
+:is(body.theme-bg--cosmos.theme-card--glass,:root[data-theme="dark"] body.theme-card--glass) select{
+  background-color:rgba(15,23,42,.88);
+  border-color:rgba(199,210,254,.42);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 7px rgba(0,0,0,.26);
+}
+
+/* Matchup Screen — Clean Spacing & Visual Hierarchy */
+.matchup{
+  padding:36px 28px 34px;
+}
+.matchup-mode{
+  margin:0 0 24px;
+}
+.matchup-players{
+  align-items:stretch;
+  gap:18px;
+}
+.matchup-players .versus{align-self:center}
+.matchup-player{
+  justify-content:center;
+  gap:10px;
+  padding:26px 20px 24px;
+}
+.matchup-avatar{
+  width:68px;
+  height:68px;
+  margin-bottom:2px;
+}
+.matchup-player strong{
+  font-size:clamp(15px,2.5vw,20px);
+  letter-spacing:.01em;
+  line-height:1.2;
+}
+.matchup-player small{
+  margin-top:0;
+  font-size:12px;
+}
+.matchup-badges{
+  margin:4px 0 0;
+  gap:6px;
+}
+.matchup-badges .profile-badge.is-compact{
+  padding:3px 8px;
+  font-size:10.5px;
+}
+.matchup-copy{
+  margin:24px auto 0;
+  max-width:560px;
+  font-size:12.5px;
+  line-height:1.5;
+}
+.match-countdown{
+  margin-top:24px;
+}
+
+/* ==========================================================================
+   Scoreboard Pips, Tension Bar, Match Chat
+   ========================================================================== */
+
+.tension-track[hidden],
+.end-flavor[hidden]{
+  display:none !important;
+}
+body[data-s]:not([data-s="lobby"]) .hero{
+  display:none;
+}
+
+/* Round-by-Round Scoreboard Pips */
+.round-pips{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:5px;
+  margin-top:5px;
+}
+.round-pip{
+  width:11px;
+  height:11px;
+  border-radius:50%;
+  border:1.5px solid var(--line);
+  background:var(--bg);
+  transition:transform .16s ease,background-color .16s ease,border-color .16s ease;
+}
+.round-pip.is-active{
+  border-color:var(--acc);
+  background:var(--tint);
+  transform:scale(1.15);
+}
+.round-pip.is-correct{
+  border-color:var(--ok);
+  background:var(--ok);
+}
+.round-pip.is-wrong{
+  border-color:var(--bad);
+  background:var(--bad);
+}
+.round-pip.is-timeout{
+  border-color:#d97706;
+  background:#f59e0b;
+}
+
+/* Draining Tension Bar & Wrong Shake */
+#questionCard{
+  position:relative;
+}
+.tension-track{
+  position:absolute;
+  top:0;
+  left:0;
+  right:0;
+  height:6px;
+  border-radius:12.5px 12.5px 0 0;
+  overflow:hidden;
+  background:color-mix(in srgb,var(--line) 55%,transparent);
+}
+.tension-fill{
+  width:100%;
+  height:100%;
+  background:var(--acc);
+  transition:width .1s linear,background-color .2s ease;
+}
+.tension-track.is-urgent .tension-fill{
+  background:var(--bad);
+  animation:tension-pulse .85s ease-in-out infinite;
+}
+.tension-track.is-grace .tension-fill{
+  background:#f59e0b;
+}
+#questionCard.is-grace{
+  border-color:#f59e0b;
+}
+#questionCard.is-wrong-shake{
+  animation:card-wrong-shake .38s cubic-bezier(.36,.07,.19,.97);
+}
+@keyframes tension-pulse{
+  0%,100%{opacity:1}
+  50%{opacity:.58}
+}
+@keyframes card-wrong-shake{
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-6px)}
+  40%{transform:translateX(6px)}
+  60%{transform:translateX(-4px)}
+  80%{transform:translateX(3px)}
+}
+
+.end-flavor{
+  margin:-6px 0 14px;
+  color:var(--mute);
+  font-size:14px;
+  font-weight:600;
+}
+
+/* Draggable Match Chat Popup */
+.chat-toggle-btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+}
+.chat-unread-badge{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:18px;
+  height:18px;
+  padding:0 5px;
+  border-radius:999px;
+  background:var(--acc);
+  color:var(--accink);
+  font-family:var(--font-mono);
+  font-size:10.5px;
+  font-weight:800;
+  line-height:1;
+}
+.chat-unread-badge[hidden],
+.chat-toggle-btn[hidden]{
+  display:none !important;
+}
+.chat-popup{
+  width:min(332px,calc(100vw - 24px));
+}
+.chat-messages{
+  height:190px;
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  padding:10px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--bg);
+  margin-bottom:8px;
+}
+.chat-empty{
+  margin:auto 0;
+  text-align:center;
+  color:var(--mute);
+  font-size:12px;
+}
+.chat-msg{
+  max-width:86%;
+  padding:6px 9px;
+  border-radius:10px;
+  font-size:12.5px;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.chat-msg.is-self{
+  align-self:flex-end;
+  background:var(--tint);
+  border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line));
+}
+.chat-msg.is-opp{
+  align-self:flex-start;
+  background:var(--card);
+  border:1px solid var(--line);
+}
+.chat-msg-sender{
+  display:block;
+  margin-bottom:2px;
+  color:var(--mute);
+  font-size:10px;
+  font-weight:700;
+}
+.chat-msg.is-self .chat-msg-sender{
+  color:var(--acc);
+}
+.chat-msg-text{
+  margin:0;
+  color:var(--ink);
+}
+.chat-status{min-height:1.2em;margin:4px 0 8px;color:var(--bad);font-size:12px}
+.chat-quick-row{
+  display:flex;
+  gap:6px;
+  margin-bottom:8px;
+}
+.chat-quick-btn{
+  flex:1;
+  padding:5px 8px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--font-mono);
+  font-size:11px;
+  font-weight:700;
+  cursor:pointer;
+}
+.chat-quick-btn:hover{
+  border-color:var(--acc);
+  background:var(--tint);
+  color:var(--acc);
+}
+.chat-form{
+  display:flex;
+  gap:6px;
+}
+#chatInput{
+  flex:1;
+  min-width:0;
+  margin:0;
+  padding:8px 10px;
+  font-size:13px;
+  border-radius:9px;
+}
+.chat-send-btn{
+  flex:none;
+  padding:8px 12px;
+  border-radius:9px;
+  border:1.5px solid var(--acc-deep);
+  background:var(--acc);
+  color:var(--accink);
+  font-family:var(--font-display);
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:0;
+  text-transform:none;
+  cursor:pointer;
+}
+.chat-send-btn:hover{
+  filter:brightness(1.06);
+}
+
+@media(max-width:600px){
+  .math-floats{display:none}
+  .lobby-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .profile-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .matchup{padding:26px 16px 24px}
+  .matchup-players{flex-direction:column;gap:12px}
+  .matchup-player{width:100%;padding:20px 16px}
+  .game-hud{gap:5px;margin-bottom:10px}
+  .game-player{gap:5px;padding:8px 6px}
+  .game-avatar{width:34px;height:34px;font-size:14px}
+  .game-player-info>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .game-player-info small{font-size:10px}
+  .round-pips{flex-wrap:nowrap;gap:3px}
+  .round-pip{width:9px;height:9px}
+  .rd{min-width:42px;font-size:11px}
+  .game-actions{margin-bottom:10px}
+  .game-action-row{gap:6px}
+  .game-action-row .btn{padding:7px 10px;font-size:12px}
+}
+
+/* ==========================================================================
+   Prism Glass — Optical Curved Lens Card Cosmetic (Apple Liquid Glass-inspired)
+   ========================================================================== */
+body.theme-card--liquid-glass:not(.theme-bg--aurora):not(.theme-bg--blueprint):not(.theme-bg--cosmos):not(.theme-bg--paper){
+  background-color:#eaf2ff;
+  background-image:
+    radial-gradient(circle at 14% 18%,rgba(56,189,248,.22),transparent 42%),
+    radial-gradient(circle at 86% 24%,rgba(168,85,247,.16),transparent 44%),
+    radial-gradient(circle at 52% 84%,rgba(37,99,235,.16),transparent 48%),
+    radial-gradient(rgba(37,70,216,.13) 1px,transparent 1px);
+  background-size:auto,auto,auto,22px 22px;
+  background-attachment:fixed;
+}
+body.theme-card--liquid-glass :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--slate):not(.theme-card--gilded)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+.matchup-player.theme-card--liquid-glass:where(:not(.player-banner)),
+.shop-card-swatch.theme-card--liquid-glass .shop-card-swatch-inner{
+  border-radius:20px;
+  background:
+    radial-gradient(115% 85% at 8% 4%,rgba(255,255,255,.76) 0%,rgba(255,255,255,.18) 36%,transparent 64%),
+    linear-gradient(135deg,rgba(255,255,255,.28) 0%,rgba(224,242,254,.12) 48%,rgba(243,232,255,.22) 100%);
+  border:1px solid rgba(255,255,255,.82);
+  box-shadow:
+    inset 0 2px 1px rgba(255,255,255,.98),
+    inset 1.5px 0 1px rgba(255,255,255,.76),
+    inset 0 -2px 3px rgba(56,189,248,.26),
+    inset -1.5px 0 2px rgba(168,85,247,.2),
+    inset 0 0 18px rgba(255,255,255,.34),
+    0 0 0 1px rgba(15,23,42,.08),
+    0 18px 40px -8px rgba(30,58,138,.16),
+    0 4px 12px rgba(15,23,42,.05);
+  backdrop-filter:blur(16px) saturate(210%) brightness(103%);
+  -webkit-backdrop-filter:blur(16px) saturate(210%) brightness(103%);
+}
+body.theme-card--liquid-glass :is(.stats div,.profile-stats div,.ranked-stats div){
+  border-radius:12px;
+}
+/* Keep Blueprint gridlines & Notebook rules visibly refracted through the curved lens */
+:is(body.theme-bg--blueprint,body.theme-bg--paper).theme-card--liquid-glass :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--slate):not(.theme-card--gilded)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+:is(body.theme-bg--blueprint,body.theme-bg--paper) .matchup-player.theme-card--liquid-glass:where(:not(.player-banner)){
+  backdrop-filter:blur(3px) saturate(190%);
+  -webkit-backdrop-filter:blur(3px) saturate(190%);
+}
+/* Nested lenses inside .card disable nested backdrop-filter to avoid browser grey-out */
+body.theme-card--liquid-glass .card :is(
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--slate):not(.theme-card--gilded)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+){
+  background:linear-gradient(135deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.18) 100%);
+  border:1px solid rgba(255,255,255,.8);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.95),
+    inset 0 -1px 2px rgba(56,189,248,.18),
+    0 2px 8px rgba(15,23,42,.05);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+body.theme-card--liquid-glass .lobby-tabs{
+  background:rgba(29,78,216,.1);
+  border:1px solid rgba(29,78,216,.28);
+  box-shadow:inset 0 1px 3px rgba(15,23,42,.12),0 1px 0 rgba(255,255,255,.86);
+}
+body.theme-card--liquid-glass:not(.theme-bg--cosmos) .lobby-tab.active{
+  background:linear-gradient(180deg,rgba(255,255,255,.99),rgba(232,244,255,.94));
+  color:var(--acc);
+  border:1px solid rgba(29,78,216,.3);
+  box-shadow:
+    inset 0 1.5px 0 #fff,
+    inset 0 -1px 2px rgba(56,189,248,.2),
+    0 4px 12px rgba(30,58,138,.2);
+}
+body.theme-card--liquid-glass :is(.ch:not(.ok):not(.no):not(.sel),.btn.ghost,.shop-preview){
+  background:linear-gradient(160deg,rgba(255,255,255,.9) 0%,rgba(224,242,254,.76) 100%);
+  border:1px solid rgba(29,78,216,.24);
+  box-shadow:
+    inset 0 1.5px 0 #fff,
+    inset 0 -1px 2px rgba(56,189,248,.16),
+    0 0 0 1px rgba(15,23,42,.08),
+    0 4px 12px rgba(30,58,138,.14);
+}
+body.theme-card--liquid-glass :is(.ch:not(.ok):not(.no):not(.sel),.btn.ghost):hover:not(:disabled){
+  background:linear-gradient(160deg,rgba(255,255,255,.99) 0%,rgba(224,242,254,.9) 100%);
+  border-color:var(--acc);
+}
+body.theme-card--liquid-glass .btn:not(.ghost){
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.42),
+    inset 0 -1.5px 2px rgba(15,23,42,.18),
+    0 8px 20px color-mix(in srgb,var(--acc) 32%,transparent);
+}
+body.theme-card--liquid-glass select{
+  background-color:rgba(255,255,255,.94);
+  border-color:rgba(29,78,216,.28);
+  box-shadow:
+    inset 0 1.5px 0 #fff,
+    inset 0 -1px 2px rgba(56,189,248,.16),
+    0 0 0 1px rgba(15,23,42,.08),
+    0 3px 9px rgba(30,58,138,.12);
+}
+body.theme-card--liquid-glass select:hover:not(:disabled){
+  background-color:rgba(255,255,255,.99);
+  border-color:var(--acc);
+}
+
+/* Vibrant refraction backdrop for Shop preview swatch */
+.shop-card-swatch.theme-card--liquid-glass{
+  position:relative;
+  padding:8px;
+  border-radius:16px;
+  overflow:hidden;
+  background:
+    radial-gradient(circle at 18% 22%,rgba(56,189,248,.68),transparent 46%),
+    radial-gradient(circle at 82% 78%,rgba(168,85,247,.62),transparent 50%),
+    radial-gradient(circle at 74% 18%,rgba(59,130,246,.45),transparent 42%),
+    linear-gradient(135deg,#dbeafe 0%,#ede9fe 52%,#cffafe 100%);
+}
+.shop-card-swatch.theme-card--liquid-glass .shop-card-swatch-inner{
+  min-height:74px;
+  border-radius:14px;
+}
+
+/* Prism Glass — Dark & Deep Cosmos Themes */
+body.theme-bg--cosmos.theme-card--liquid-glass :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--slate):not(.theme-card--gilded)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+:root[data-theme="dark"] body.theme-card--liquid-glass :is(
+  .card,
+  .round-transition-card,
+  .account-dropdown,
+  .shop-item,
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--slate):not(.theme-card--gilded)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+body.theme-bg--cosmos .matchup-player.theme-card--liquid-glass:where(:not(.player-banner)),
+:root[data-theme="dark"] .matchup-player.theme-card--liquid-glass:where(:not(.player-banner)),
+body.theme-bg--cosmos .shop-card-swatch.theme-card--liquid-glass .shop-card-swatch-inner,
+:root[data-theme="dark"] .shop-card-swatch.theme-card--liquid-glass .shop-card-swatch-inner{
+  background:
+    radial-gradient(115% 85% at 8% 4%,rgba(191,219,254,.24) 0%,rgba(147,197,253,.06) 38%,transparent 65%),
+    linear-gradient(135deg,rgba(20,34,68,.38) 0%,rgba(12,20,44,.22) 50%,rgba(34,24,62,.32) 100%);
+  border:1px solid rgba(255,255,255,.26);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255,255,255,.38),
+    inset 1px 0 1px rgba(255,255,255,.22),
+    inset 0 -2px 4px rgba(56,189,248,.22),
+    inset -1.5px 0 2px rgba(168,85,247,.18),
+    0 18px 42px rgba(2,6,18,.5);
+  backdrop-filter:blur(16px) saturate(200%);
+  -webkit-backdrop-filter:blur(16px) saturate(200%);
+}
+body.theme-bg--cosmos.theme-card--liquid-glass .card :is(
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--slate):not(.theme-card--gilded)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+),
+:root[data-theme="dark"] body.theme-card--liquid-glass .card :is(
+  .shop-loadout:where(:not(.player-banner)),
+  .pl:where(:not(.player-banner)),
+  .matchup-player:where(:not(.player-banner):not(.theme-card--glass):not(.theme-card--slate):not(.theme-card--gilded)),
+  .directory-player,
+  .leaderboard-player,
+  .subject-picker,
+  .stats div,
+  .profile-stats div,
+  .ranked-stats div
+){
+  background:linear-gradient(135deg,rgba(255,255,255,.09) 0%,rgba(15,23,42,.3) 100%);
+  border:1px solid rgba(255,255,255,.2);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -1px 2px rgba(56,189,248,.14);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+body.theme-bg--cosmos.theme-card--liquid-glass :is(.ch:not(.ok):not(.no):not(.sel),.lobby-tabs,.btn.ghost,.shop-preview),
+:root[data-theme="dark"] body.theme-card--liquid-glass :is(.ch:not(.ok):not(.no):not(.sel),.lobby-tabs,.btn.ghost,.shop-preview){
+  background:linear-gradient(160deg,rgba(72,97,153,.82) 0%,rgba(15,24,48,.92) 100%);
+  border-color:rgba(199,210,254,.42);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 12px rgba(0,0,0,.3);
+}
+body.theme-bg--cosmos.theme-card--liquid-glass .lobby-tab.active,
+:root[data-theme="dark"] body.theme-card--liquid-glass .lobby-tab.active{
+  background:linear-gradient(180deg,rgba(75,95,153,.98),rgba(31,45,82,.98));
+  border:1px solid rgba(199,210,254,.5);
+  color:var(--ink);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 4px 12px rgba(0,0,0,.34);
+}
+body.theme-bg--cosmos.theme-card--liquid-glass :is(.ch:not(.ok):not(.no):not(.sel),.btn.ghost):hover:not(:disabled),
+:root[data-theme="dark"] body.theme-card--liquid-glass :is(.ch:not(.ok):not(.no):not(.sel),.btn.ghost):hover:not(:disabled){
+  background:linear-gradient(160deg,rgba(129,140,248,.46) 0%,rgba(56,189,248,.24) 100%);
+  border-color:rgba(199,210,254,.68);
+}
+:is(body.theme-bg--cosmos.theme-card--liquid-glass,:root[data-theme="dark"] body.theme-card--liquid-glass) select{
+  background-color:rgba(20,34,68,.9);
+  border-color:rgba(199,210,254,.42);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 2px 8px rgba(0,0,0,.3);
+}
+body.theme-card--liquid-glass .account-dropdown.account-dropdown{
+  background:linear-gradient(135deg,rgba(255,255,255,.995) 0%,rgba(246,250,255,.985) 100%);
+  color:var(--ink);
+  border-color:rgba(29,78,216,.22);
+  box-shadow:0 18px 48px rgba(11,27,51,.24),inset 0 1px 0 #fff;
+  backdrop-filter:blur(16px) saturate(180%);
+  -webkit-backdrop-filter:blur(16px) saturate(180%);
+}
+body.theme-bg--cosmos.theme-card--liquid-glass .account-dropdown.account-dropdown,
+:root[data-theme="dark"] body.theme-card--liquid-glass .account-dropdown.account-dropdown{
+  background:linear-gradient(135deg,rgba(22,36,70,.99) 0%,rgba(13,22,46,.98) 100%);
+  color:var(--ink);
+  border-color:rgba(199,210,254,.42);
+  box-shadow:0 18px 48px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,255,255,.2);
+}
+@media(prefers-reduced-transparency:reduce){
+  body.theme-card--liquid-glass :is(.card,.round-transition-card,.account-dropdown,.shop-item,.shop-loadout,.pl,.directory-player,.leaderboard-player,.subject-picker,.stats div,.profile-stats div,.ranked-stats div),
+  .matchup-player.theme-card--liquid-glass:where(:not(.player-banner)){
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
+  }
+}

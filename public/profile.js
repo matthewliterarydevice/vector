@@ -287,7 +287,7 @@ function questionReview(question, index, opponentName = "Opponent") {
   return item;
 }
 
-function historyRow(match, canReviewQuestions) {
+function historyRow(match, canReviewQuestions, historyIndex) {
   const entry = document.createElement("article");
   entry.className = "history-entry";
   const row = document.createElement("div");
@@ -348,6 +348,67 @@ function historyRow(match, canReviewQuestions) {
       challengeLink.textContent = "Race this run";
       meta.append(challengeLink);
     }
+  }
+  if (canReviewQuestions && Array.isArray(match.questions) && match.questions.length > 0) {
+    const ensureWatchUrl = async () => {
+      if (match.watchId) return `${location.origin}/replay/${encodeURIComponent(match.watchId)}`;
+      const response = await fetch("/api/replays/share", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(await getAuthHeaders()),
+        },
+        body: JSON.stringify({
+          historyIndex,
+          ...(match.runId ? { runId: match.runId } : {}),
+          ...(match.playedAt ? { playedAt: match.playedAt } : {}),
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Could not create rewatch link.");
+      match.watchId = payload.watchId;
+      return `${location.origin}${payload.url}`;
+    };
+
+    const shareBtn = document.createElement("button");
+    shareBtn.type = "button";
+    shareBtn.className = "history-run-link";
+    shareBtn.textContent = "Copy rewatch link";
+    shareBtn.onclick = async () => {
+      try {
+        shareBtn.disabled = true;
+        const watchUrl = await ensureWatchUrl();
+        try {
+          if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(watchUrl);
+          shareBtn.textContent = "Rewatch link copied!";
+        } catch {
+          shareBtn.textContent = watchUrl;
+        }
+      } catch (error) {
+        shareBtn.textContent = error.message;
+      } finally {
+        shareBtn.disabled = false;
+        setTimeout(() => { shareBtn.textContent = "Copy rewatch link"; }, 2200);
+      }
+    };
+
+    const watchBtn = document.createElement("button");
+    watchBtn.type = "button";
+    watchBtn.className = "history-run-link";
+    watchBtn.textContent = "Rewatch";
+    watchBtn.onclick = async () => {
+      try {
+        watchBtn.disabled = true;
+        const watchUrl = await ensureWatchUrl();
+        location.href = watchUrl;
+      } catch (error) {
+        watchBtn.textContent = error.message;
+        watchBtn.disabled = false;
+        setTimeout(() => { watchBtn.textContent = "Rewatch"; }, 2200);
+      }
+    };
+
+    meta.append(shareBtn, watchBtn);
   }
   details.append(meta);
 
@@ -466,7 +527,7 @@ async function loadProfile() {
     } else {
       const list = document.createElement("div");
       list.className = "history-list";
-      history.forEach(match => list.append(historyRow(match, body.canReviewQuestions)));
+      history.forEach((match, index) => list.append(historyRow(match, body.canReviewQuestions, index)));
       $("history").append(list);
     }
   } catch (error) {

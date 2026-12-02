@@ -123,6 +123,9 @@ function assertValidDiagram(diagram, label, doc) {
         assert.ok(text.length > 0, `${label}: empty <text>`);
         assert.ok(!/[−-]0(?:\s|m\/s|$)/.test(text), `${label}: negative zero in "${text}"`);
         assert.ok(!/_[A-Za-z0-9]+/.test(text), `${label}: raw underscore subscript left in "${text}"`);
+        assert.ok(!/\d+(?:\.\d+)?(?:\s*(?:m\/s|m|kg|N))?\s*(?:[−+-]\s*\d+|×\s*\d+\s*s\b)/.test(text), `${label}: arithmetic spoiler expression in "${text}"`);
+        assert.ok(!/\bnet\s+(?:[NESW]\b|east|west|north|south|across|due|velocity)/i.test(text), `${label}: component-addition net label in "${text}"`);
+        assert.ok(!/[−-]v(?:car|B)\b|vAx\s*−\s*vB/i.test(text), `${label}: formula spoiler hint in "${text}"`);
         const x = Number(el.getAttribute("x"));
         const y = Number(el.getAttribute("y"));
         assert.ok(x >= 0 && x <= 400, `${label}: text "${text}" x=${x} out of viewBox`);

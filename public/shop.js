@@ -12,6 +12,7 @@ import {
   triggerQuestionEffect,
   triggerWinAnimation,
 } from "./cosmetics-fx.js";
+import { playSfx } from "./sfx.js";
 
 const $ = id => document.getElementById(id);
 
@@ -31,6 +32,14 @@ function ensureAudioContext() {
     void audioContext.resume().catch(() => {});
   }
   return audioContext;
+}
+
+function playShopSfx(kind) {
+  try {
+    if (localStorage.getItem("vector_sound") === "off") return;
+  } catch {}
+  const ctx = ensureAudioContext();
+  if (ctx) playSfx(ctx, kind);
 }
 
 async function api(path, options = {}) {
@@ -170,6 +179,7 @@ function renderTabs() {
     count.textContent = String(tab.count);
     btn.append(count);
     btn.onclick = () => {
+      playShopSfx("uiClick");
       activeCategory = tab.id;
       renderTabs();
       renderCatalog();
@@ -626,6 +636,7 @@ async function purchaseItem(item) {
     });
     account = result.user;
     setShopMessage(`${item.name} purchased! Click Equip to activate it.`, "success");
+    playShopSfx("shopPurchase");
   } catch (error) {
     setShopMessage(error.message || "Could not complete your purchase.", "error");
   } finally {
@@ -650,6 +661,8 @@ async function equipItem(category, itemId, successText) {
     setShopMessage(successText, "success");
     if (category === "sound" && itemId) {
       playCorrectAnswerSound(ensureAudioContext(), itemId, false);
+    } else {
+      playShopSfx("shopEquip");
     }
   } catch (error) {
     setShopMessage(error.message || "Could not update your cosmetic.", "error");

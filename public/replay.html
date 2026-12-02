@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Match replay | study1v1</title>
+<link rel="icon" type="image/svg+xml" href="/logo-mark.svg">
+<link rel="icon" type="image/png" sizes="512x512" href="/logo-mark.png">
+<link rel="apple-touch-icon" href="/logo-mark.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><div>
+  <a class="brand brand-link" href="/" aria-label="study1v1 home"><img class="brand-mark" src="/logo-mark.svg" width="34" height="34" alt=""><span class="brand-wordmark">study<span class="brand-duel">1v1</span></span></a><span class="tag">Match replay</span>
+  <div class="shop-top-right"><a class="top-nav-link" href="/leaderboard">Leaderboard</a><a class="top-nav-link" href="/">Play</a></div>
+</div></header>
+<main class="replay-main">
+  <a class="back-link" href="/">&#8592; Back to game</a>
+
+  <section class="card replay-header-card" id="replayHeader" hidden>
+    <div class="public-profile-head">
+      <div class="public-avatar-col">
+        <div class="public-avatar" id="replayAvatar">?</div>
+        <div class="profile-badges" id="replayBadges" hidden></div>
+      </div>
+      <div class="replay-header-copy">
+        <div class="replay-title-row">
+          <span class="result-badge" id="replayResultBadge"></span>
+          <span class="history-mode" id="replayModeBadge"></span>
+        </div>
+        <h1 id="replayTitle">Loading match replay…</h1>
+        <p class="replay-meta" id="replayMeta"></p>
+      </div>
+      <strong class="history-score replay-final-score" id="replayFinalScore"></strong>
+    </div>
+    <div class="replay-header-actions">
+      <a class="btn ghost" id="replayProfileLink" href="/">View profile</a>
+      <button class="btn ghost" id="copyReplayBtn" type="button">Copy rewatch link</button>
+      <a class="btn" id="raceRunBtn" href="/" hidden>Race this run</a>
+    </div>
+    <p class="share-run-status" id="replayShareStatus" role="status" aria-live="polite" hidden></p>
+  </section>
+
+  <section class="card replay-theater-card" id="replayTheater" hidden>
+    <div class="hud" id="replayHud">
+      <div class="pl game-player">
+        <div class="game-player-info">
+          <span id="replayHudName1"></span>
+          <small>Score <b id="replayHudScore1">0</b></small>
+          <div class="round-pips" id="replayPips1" aria-label="Player round results"></div>
+        </div>
+      </div>
+      <div class="rd" id="replayRoundLabel">Q 1/5</div>
+      <div class="pl game-player" id="replayHudPlayer2">
+        <div class="game-player-info">
+          <span id="replayHudName2"></span>
+          <small>Score <b id="replayHudScore2">0</b></small>
+          <div class="round-pips" id="replayPips2" aria-label="Opponent round results"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="replay-controls">
+      <button class="btn" id="replayPlayBtn" type="button">Pause</button>
+      <button class="btn ghost" id="replayPrevBtn" type="button">Prev</button>
+      <button class="btn ghost" id="replayNextBtn" type="button">Next</button>
+      <button class="btn ghost" id="replayRestartBtn" type="button">Restart</button>
+      <div class="replay-speed-group" role="group" aria-label="Playback speed">
+        <button class="replay-speed-btn active" type="button" data-speed="1">1×</button>
+        <button class="replay-speed-btn" type="button" data-speed="2">2×</button>
+        <button class="replay-speed-btn" type="button" data-speed="4">4×</button>
+      </div>
+    </div>
+
+    <div class="replay-round-tabs" id="replayRoundTabs" aria-label="Jump to question"></div>
+
+    <div class="replay-timeline">
+      <div class="replay-timeline-meta">
+        <span id="replayStageStatus" aria-live="polite">Starting replay…</span>
+        <span id="replayTimeReadout">0.0s / 0.0s</span>
+      </div>
+      <div class="tension-track" aria-hidden="true">
+        <div class="tension-fill replay-progress-fill" id="replayProgressFill"></div>
+      </div>
+    </div>
+
+    <div class="replay-stage">
+      <div class="qt" id="replayQuestionMeta"></div>
+      <p class="q" id="replayPrompt"></p>
+      <div class="question-diagram question-diagram-inline" id="replayDiagram" aria-label="Question diagram" hidden></div>
+      <div class="replay-choices" id="replayChoices" hidden></div>
+      <div class="replay-frq-box" id="replayFrqBox" hidden>
+        <span class="replay-frq-label">Submitted response</span>
+        <strong class="replay-frq-value" id="replayFrqValue">Thinking…</strong>
+        <p class="replay-frq-correct" id="replayFrqCorrect" hidden></p>
+      </div>
+      <div class="replay-feed" id="replayFeed" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="card replay-breakdown-card" id="replayBreakdown" hidden>
+    <div class="history-heading">
+      <h2>All questions &amp; solutions</h2>
+      <span id="replayBreakdownCount"></span>
+    </div>
+    <div class="review-list" id="replayBreakdownList"></div>
+  </section>
+
+  <p class="msg profile-error" id="replayError" hidden></p>
+</main>
+<footer class="foot"><div class="footer-meta"><a class="footer-link" href="/privacy">Privacy &amp; deletion</a><a class="footer-link" href="/">Play</a></div><details><summary>About study1v1</summary><p>AP Physics 1 head-to-head practice. Not affiliated with or endorsed by College Board.</p></details></footer>
+<script src="/replay.bundle.js"></script>
+</body>
+</html>

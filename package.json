@@ -4,9 +4,15 @@
   "description": "study1v1: AP Physics 1 head-to-head quiz with a WebSocket game server",
   "main": "server.js",
   "scripts": {
-    "build": "esbuild public/app.js --bundle --platform=browser --target=es2020 --outfile=public/app.bundle.js && esbuild public/profile.js --bundle --platform=browser --target=es2020 --outfile=public/profile.bundle.js && esbuild public/leaderboard.js --bundle --platform=browser --target=es2020 --outfile=public/leaderboard.bundle.js && esbuild public/shop.js --bundle --platform=browser --target=es2020 --outfile=public/shop.bundle.js && esbuild public/settings.js --bundle --platform=browser --target=es2020 --outfile=public/settings.bundle.js && node --check server.js",
+    "build": "node scripts/build.js",
+    "build:js": "node scripts/build.js --js-only",
+    "build:css": "node scripts/build.js --css-only",
     "start": "npm run build && node server.js",
     "test": "node --test",
+    "test:unit": "node --test test/account-deletion.test.js test/account-username.test.js test/auth-account-utils.test.mjs test/auth-profile-username.test.mjs test/bot-timing.test.js test/clipboard-decoys.test.js test/ghost-replay.test.js test/guest-account-data.test.js test/kinematics-variants.test.js test/match-history.test.js test/match-race.test.js test/match-replay.test.js test/match-stats.test.js test/moderation.test.js test/neon-auth-api.test.js test/physics-notation.test.mjs test/player-directory.test.js test/projectile-variant.test.js test/question-process.test.mjs test/question-selection.test.js test/question-tick-schedule.test.js test/question-timing.test.js test/rate-limiter.test.js test/ruby-rewards.test.js test/sfx.test.mjs test/shop-items.test.js test/topic-performance.test.js",
+    "test:templates": "node --test test/templates.test.js",
+    "test:diagrams": "node --test test/question-diagrams.test.mjs",
+    "test:api": "node --test test/shop-api.test.js",
     "templates:preview": "node scripts/preview-templates.js",
     "import:accounts": "node scripts/import-accounts-to-neon.js"
   },

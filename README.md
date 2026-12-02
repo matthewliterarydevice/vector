@@ -57,10 +57,12 @@ Import is manual and is never run by the app. It requires `DATABASE_URL`, and re
 npm run import:accounts -- --source /absolute/path/to/accounts.json
 ```
 
-## Build
+## Build & Tests
 
 ```sh
 npm run build
 ```
 
-This bundles the browser-side Neon Auth client into the ignored `public/app.bundle.js`, `public/profile.bundle.js`, `public/leaderboard.bundle.js`, `public/shop.bundle.js`, and `public/settings.bundle.js` files and syntax-checks the server.
+This runs [`scripts/build.js`](scripts/build.js) to bundle the browser entrypoints (`public/app.bundle.js`, `public/profile.bundle.js`, `public/leaderboard.bundle.js`, `public/shop.bundle.js`, `public/settings.bundle.js`, and `public/replay.bundle.js`), compile [`public/styles/main.css`](public/styles/main.css) into `public/style.css`, and syntax-check `server.js` and `server/**/*.js`. Use `npm run build:js` or `npm run build:css` when changing only one side.
+
+For faster test feedback, run targeted suites during iteration (`npm run test:unit`, `npm run test:templates`, `npm run test:diagrams`, `npm run test:api`) or `npm test` for the full suite.

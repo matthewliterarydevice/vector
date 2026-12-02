@@ -195,6 +195,130 @@ export function playCorrectAnswerSound(audioContext, soundId, isOpponent = false
     return;
   }
 
+  if (soundId === "sound-piano") {
+    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+    notes.forEach((freq, idx) => {
+      const onset = now + idx * 0.036;
+      const fundamental = audioContext.createOscillator();
+      const overtone = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      fundamental.type = "triangle";
+      fundamental.frequency.value = freq;
+      overtone.type = "sine";
+      overtone.frequency.value = freq * 2;
+      gain.gain.setValueAtTime(0.0001, onset);
+      gain.gain.exponentialRampToValueAtTime(vol * 0.85, onset + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, onset + 0.44);
+      fundamental.connect(gain);
+      overtone.connect(gain);
+      gain.connect(output);
+      fundamental.start(onset);
+      overtone.start(onset);
+      fundamental.stop(onset + 0.46);
+      overtone.stop(onset + 0.46);
+    });
+    return;
+  }
+
+  if (soundId === "sound-marimba") {
+    const notes = [659.25, 830.61, 987.77, 1318.51];
+    notes.forEach((freq, idx) => {
+      const onset = now + idx * 0.052;
+      const body = audioContext.createOscillator();
+      const harmonic = audioContext.createOscillator();
+      const bodyGain = audioContext.createGain();
+      const harmonicGain = audioContext.createGain();
+      body.type = "sine";
+      body.frequency.value = freq;
+      harmonic.type = "triangle";
+      harmonic.frequency.value = freq * 4;
+      bodyGain.gain.setValueAtTime(0.0001, onset);
+      bodyGain.gain.exponentialRampToValueAtTime(vol * 0.95, onset + 0.005);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0001, onset + 0.19);
+      harmonicGain.gain.setValueAtTime(0.0001, onset);
+      harmonicGain.gain.exponentialRampToValueAtTime(vol * 0.35, onset + 0.004);
+      harmonicGain.gain.exponentialRampToValueAtTime(0.0001, onset + 0.065);
+      body.connect(bodyGain);
+      harmonic.connect(harmonicGain);
+      bodyGain.connect(output);
+      harmonicGain.connect(output);
+      body.start(onset);
+      harmonic.start(onset);
+      body.stop(onset + 0.21);
+      harmonic.stop(onset + 0.08);
+    });
+    return;
+  }
+
+  if (soundId === "sound-bell") {
+    [880, 1760, 2640].forEach((freq, idx) => {
+      const osc = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      const peak = vol * [0.95, 0.42, 0.18][idx];
+      const decay = [0.55, 0.38, 0.24][idx];
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(peak, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+      osc.connect(gain);
+      gain.connect(output);
+      osc.start(now);
+      osc.stop(now + decay + 0.02);
+    });
+    return;
+  }
+
+  if (soundId === "sound-bass") {
+    const sub = audioContext.createOscillator();
+    const subGain = audioContext.createGain();
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(145, now);
+    sub.frequency.exponentialRampToValueAtTime(52, now + 0.18);
+    subGain.gain.setValueAtTime(0.0001, now);
+    subGain.gain.exponentialRampToValueAtTime(vol * 1.15, now + 0.01);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    sub.connect(subGain);
+    subGain.connect(output);
+    sub.start(now);
+    sub.stop(now + 0.26);
+
+    [1174.66, 1567.98].forEach((freq, idx) => {
+      const onset = now + 0.05 + idx * 0.055;
+      const osc = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, onset);
+      gain.gain.exponentialRampToValueAtTime(vol * 0.8, onset + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, onset + 0.22);
+      osc.connect(gain);
+      gain.connect(output);
+      osc.start(onset);
+      osc.stop(onset + 0.24);
+    });
+    return;
+  }
+
+  if (soundId === "sound-cosmic") {
+    const notes = [1046.5, 1174.66, 1318.51, 1567.98, 1975.53, 2093.0];
+    notes.forEach((freq, idx) => {
+      const onset = now + idx * 0.042;
+      const osc = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, onset);
+      gain.gain.exponentialRampToValueAtTime(vol * 0.72, onset + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, onset + 0.36);
+      osc.connect(gain);
+      gain.connect(output);
+      osc.start(onset);
+      osc.stop(onset + 0.38);
+    });
+    return;
+  }
+
   // Default chime
   const tones = isOpponent ? [587, 784] : [740, 988];
   tones.forEach((frequency, index) => {
@@ -338,6 +462,21 @@ export function triggerOpponentEffect(effectId, opponentName = "", containerEl =
       meteor.style.setProperty("--m-delay", `${(i * 0.08).toFixed(2)}s`);
       layer.append(meteor);
     }
+  } else if (effectId === "opp-toxic") {
+    const drips = reducedMotion ? 4 : 9;
+    for (let i = 0; i < drips; i++) {
+      const drip = document.createElement("span");
+      drip.className = "opp-toxic-drip";
+      drip.style.left = `${6 + i * 10.5}%`;
+      drip.style.setProperty("--drip-delay", `${((i % 4) * 0.08).toFixed(2)}s`);
+      drip.style.setProperty("--drip-h", `${44 + (i % 3) * 26}%`);
+      layer.append(drip);
+    }
+  } else if (effectId === "opp-siren") {
+    const banner = document.createElement("div");
+    banner.className = "opp-siren-banner";
+    banner.textContent = "TOO SLOW 🚨";
+    layer.append(banner);
   }
 
   if (isFullscreen && opponentName) {
@@ -457,6 +596,55 @@ export function triggerDefeatTaunt(tauntId, winnerName = "", containerEl) {
       onion.style.setProperty("--sk-dur", `${(1.2 + Math.random() * 0.7).toFixed(2)}s`);
       onion.style.setProperty("--sk-size", `${Math.round(16 + Math.random() * 12)}px`);
       layer.append(onion);
+    }
+  } else if (tauntId === "defeat-clown") {
+    const count = reducedMotion ? 6 : 16;
+    for (let i = 0; i < count; i++) {
+      const clown = document.createElement("span");
+      clown.className = "defeat-skull-emoji";
+      clown.textContent = i % 4 === 0 ? "🎪" : "🤡";
+      clown.style.left = `${5 + Math.random() * 88}%`;
+      clown.style.setProperty("--sk-delay", `${(Math.random() * 0.7).toFixed(2)}s`);
+      clown.style.setProperty("--sk-dur", `${(1.1 + Math.random() * 0.7).toFixed(2)}s`);
+      clown.style.setProperty("--sk-size", `${Math.round(18 + Math.random() * 14)}px`);
+      layer.append(clown);
+    }
+  } else if (tauntId === "defeat-ratio") {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "defeat-ratio-svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.innerHTML = `<polyline points="0,18 22,26 40,20 62,56 78,48 100,92" />`;
+    layer.append(svg);
+    const count = reducedMotion ? 4 : 10;
+    for (let i = 0; i < count; i++) {
+      const chart = document.createElement("span");
+      chart.className = "defeat-skull-emoji";
+      chart.textContent = "📉";
+      chart.style.left = `${6 + Math.random() * 86}%`;
+      chart.style.setProperty("--sk-delay", `${(Math.random() * 0.7).toFixed(2)}s`);
+      chart.style.setProperty("--sk-dur", `${(1.1 + Math.random() * 0.7).toFixed(2)}s`);
+      chart.style.setProperty("--sk-size", `${Math.round(16 + Math.random() * 12)}px`);
+      layer.append(chart);
+    }
+  } else if (tauntId === "defeat-tombstone") {
+    const card = document.createElement("div");
+    card.className = "defeat-tombstone-card";
+    card.innerHTML = `
+      <span class="defeat-tombstone-title">R.I.P.</span>
+      <span class="defeat-tombstone-art" aria-hidden="true">🪦</span>
+    `;
+    layer.append(card);
+    const count = reducedMotion ? 4 : 10;
+    for (let i = 0; i < count; i++) {
+      const smoke = document.createElement("span");
+      smoke.className = "defeat-skull-emoji";
+      smoke.textContent = i % 3 === 0 ? "🪦" : "💨";
+      smoke.style.left = `${6 + Math.random() * 86}%`;
+      smoke.style.setProperty("--sk-delay", `${(Math.random() * 0.75).toFixed(2)}s`);
+      smoke.style.setProperty("--sk-dur", `${(1.2 + Math.random() * 0.7).toFixed(2)}s`);
+      smoke.style.setProperty("--sk-size", `${Math.round(16 + Math.random() * 12)}px`);
+      layer.append(smoke);
     }
   }
 

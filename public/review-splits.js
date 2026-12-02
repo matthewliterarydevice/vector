@@ -28,7 +28,7 @@ function buildSplitPill(label, { answered, correct, responseTimeMs }) {
   return pill;
 }
 
-export function createReviewSplitBar(question, { opponentName = "Opponent" } = {}) {
+export function createReviewSplitBar(question, { opponentName = "Opponent", playerName = "You" } = {}) {
   const myCorrect = isOwnAnswerCorrect(question);
   const myAnswered = question.playerAnswer != null;
   const myTimeMs = Number.isFinite(question.responseTimeMs) ? question.responseTimeMs : null;
@@ -39,7 +39,7 @@ export function createReviewSplitBar(question, { opponentName = "Opponent" } = {
     const bar = document.createElement("div");
     bar.className = "review-splits";
 
-    const selfPill = buildSplitPill("You", {
+    const selfPill = buildSplitPill(playerName, {
       answered: myAnswered,
       correct: myCorrect,
       responseTimeMs: myTimeMs,
@@ -65,7 +65,7 @@ export function createReviewSplitBar(question, { opponentName = "Opponent" } = {
       }
     } else if (myCorrect && !opp.correct) {
       delta.classList.add("is-ahead");
-      delta.textContent = "+1 pt swing";
+      delta.textContent = playerName === "You" ? "+1 pt swing" : `${playerName} +1 pt`;
     } else if (!myCorrect && opp.correct) {
       delta.classList.add("is-behind");
       delta.textContent = `${opponentName} +1 pt`;
@@ -80,7 +80,7 @@ export function createReviewSplitBar(question, { opponentName = "Opponent" } = {
   if (myTimeMs !== null) {
     const bar = document.createElement("div");
     bar.className = "review-splits is-solo";
-    bar.append(buildSplitPill("Your time", {
+    bar.append(buildSplitPill(playerName === "You" ? "Your time" : `${playerName}'s time`, {
       answered: myAnswered,
       correct: myCorrect,
       responseTimeMs: myTimeMs,

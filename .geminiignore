@@ -1,0 +1,8 @@
+node_modules/
+public/*.bundle.js
+public/style.css
+package-lock.json
+accounts.json
+.env
+.env.*
+.neon

@@ -63,8 +63,13 @@ function questionsForPlayer(entries, role, options = {}) {
 
 function visibleMatchHistory(history, canReviewQuestions) {
   return history.map(match => {
-    const { questions, ...summary } = match;
-    return canReviewQuestions && Array.isArray(questions) ? { ...summary, questions } : summary;
+    const { questions, watchId, ...summary } = match;
+    if (!canReviewQuestions) return summary;
+    return {
+      ...summary,
+      ...(watchId ? { watchId } : {}),
+      ...(Array.isArray(questions) ? { questions } : {}),
+    };
   });
 }
 

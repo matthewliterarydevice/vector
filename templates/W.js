@@ -510,7 +510,7 @@ module.exports = [
       type: "fluid-depth",
       depth: 1,
       fluidLabel: "freshwater (V_disp = ?)",
-      block: { submergedFraction: 0.55, label: `${p.mBoat} + ${p.mCargo} kg`, showForces: true },
+      block: { submergedFraction: 0.55, label: `${p.mBoat} kg, ${p.mCargo} kg gear`, showForces: true },
       description: `Boat (${p.mBoat} kg) with ${p.mCargo} kg cargo floating in freshwater.`,
     }) },
 

@@ -742,6 +742,68 @@ test("/api/me exposes topicPerformance and /api/runs/:runId returns safe challen
   assert.equal(runRes.data.run.total, 5);
   assert.equal(runRes.data.run.totalTimeMs, 20000);
   assert.equal(runRes.data.run.questions, undefined);
+
+  const unauthShare = await invokeJson(server, "/api/replays/share", {
+    method: "POST",
+    body: { historyIndex: 0 },
+  });
+  assert.equal(unauthShare.status, 401);
+
+  const shareRes = await invokeJson(server, "/api/replays/share", {
+    method: "POST",
+    cookies: guestMe.cookies,
+    body: { historyIndex: 0 },
+  });
+  assert.equal(shareRes.status, 200);
+  assert.match(shareRes.data.watchId, /^[A-Za-z0-9_-]{8,32}$/);
+  assert.equal(shareRes.data.url, `/replay/${shareRes.data.watchId}`);
+
+  const shareAgain = await invokeJson(server, "/api/replays/share", {
+    method: "POST",
+    cookies: guestMe.cookies,
+    body: { runId: "seedRun99" },
+  });
+  assert.equal(shareAgain.status, 200);
+  assert.equal(shareAgain.data.watchId, shareRes.data.watchId);
+
+  const missingReplay = await invokeJson(server, "/api/replays/doesNotExist");
+  assert.equal(missingReplay.status, 404);
+
+  const replayRes = await invokeJson(server, `/api/replays/${shareRes.data.watchId}`);
+  assert.equal(replayRes.status, 200);
+  assert.equal(replayRes.data.replay.watchId, shareRes.data.watchId);
+  assert.equal(replayRes.data.replay.questions.length, 5);
+  assert.equal(replayRes.data.replay.questions[0].durationMs, 30000);
+
+  const blockedViewer = await invokeJson(server, "/api/me");
+  assert.equal(blockedViewer.status, 200);
+  const blockRes = await invokeJson(server, "/api/blocks", {
+    method: "POST",
+    cookies: guestMe.cookies,
+    body: { username: blockedViewer.data.user.username, blocked: true },
+  });
+  assert.equal(blockRes.status, 200);
+  const hiddenFromBlocked = await invokeJson(server, `/api/replays/${shareRes.data.watchId}`, {
+    cookies: blockedViewer.cookies,
+  });
+  assert.equal(hiddenFromBlocked.status, 404);
+
+  const publicProfile = await invokeJson(server, `/api/profiles/${encodeURIComponent(guestMe.data.user.username)}`);
+  assert.equal(publicProfile.status, 200);
+  assert.equal(publicProfile.data.user.history[0].watchId, undefined);
+  assert.equal(publicProfile.data.user.history[0].questions, undefined);
+
+  // Confirm /api/runs/:runId still omits questions even after a replay is shared
+  const runAfterShare = await invokeJson(server, "/api/runs/seedRun99");
+  assert.equal(runAfterShare.status, 200);
+  assert.equal(runAfterShare.data.run.questions, undefined);
+
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const address = server.address();
+  const pageRes = await fetch(`http://127.0.0.1:${address.port}/replay/${shareRes.data.watchId}`);
+  assert.equal(pageRes.status, 200);
+  assert.match(await pageRes.text(), /\/replay\.bundle\.js/);
 });
 
 test("players can report and block profiles, and admins can review reports", async t => {

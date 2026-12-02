@@ -100,6 +100,10 @@ const SCENARIO_RULES = [
   [/\bpucks\b/g, "gliding disks"],
   [/\bpuck\b/g, "gliding disk"],
   [/\bPuck\b/g, "Gliding disk"],
+  [/\bdrones\b/g, "quadcopters"],
+  [/\bDrones\b/g, "Quadcopters"],
+  [/\bDrone\b/g, "Quadcopter"],
+  [/\bdrone\b/g, "quadcopter"],
 
   [/\belevator\b/g, "freight lift"],
   [/\bperson\b/g, "passenger"],
