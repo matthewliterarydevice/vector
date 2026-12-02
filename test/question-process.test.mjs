@@ -4,15 +4,17 @@ import { describeQuestionProcess, getFormulasForQuestion } from "../public/quest
 
 test("question review processes are presented as ordered calculation steps", () => {
   const process = describeQuestionProcess({
-    prompt: "Calculate the area under the velocity-time graph to find displacement.",
+    prompt: "Solve for the requested quantity using the information provided.",
     t: "f",
-    topic: "K-motion",
+    topic: "unknown-topic",
     correctAnswer: 12,
     unit: "m",
   });
 
   assert.equal(Array.isArray(process.steps), true);
   assert.equal(process.steps.length, 3);
+  assert.match(process.steps[0], /known values with their units/);
+  assert.match(process.steps[1], /Rearrange it so the target is alone/);
   assert.match(process.steps.at(-1), /12 m/);
 });
 

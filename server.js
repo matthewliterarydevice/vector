@@ -19,7 +19,7 @@ const {
 const { deleteNeonAuthUser, NeonAuthApiError } = require("./neon-auth-api");
 const { renameAccountUsername } = require("./account-username");
 const { BOT_DIFFICULTIES, createPersonalizedBotDifficulty, getBotAnswerDelay } = require("./bot-timing");
-const { recordMatchStats } = require("./match-stats");
+const { recordMatchStats, shouldCountMatchOutcome } = require("./match-stats");
 const { awardRubies, randomRubyReward, randomPracticeRubyReward } = require("./ruby-rewards");
 const {
   equipCosmetic,
@@ -48,7 +48,7 @@ const {
   visibleMatchHistory,
 } = require("./match-history");
 const { findGuestAccountBySessionHash, mergeGuestAccountData } = require("./guest-account-data");
-const { findReplayableRunById, ghostAnswerDelay, ghostableMatches, replayableMatches, selectGhostMatch } = require("./ghost-replay");
+const { findReplayableRunById, ghostAnswerDelay, ghostableMatches, replayableMatches, selectGhostMatch, toGhostReplayItems } = require("./ghost-replay");
 const { aggregateTopicPerformance } = require("./topic-performance");
 const { browsePlayers, rankedLeaderboard } = require("./player-directory");
 const { createRateLimiter } = require("./rate-limiter");
@@ -1906,7 +1906,12 @@ async function recordMatchResult(r) {
       const opponent = r.players[other(role)];
       const result = outcomes[role];
       const isSelfGhost = Boolean(r.ghost && r.ghostOwnerId && r.ghostOwnerId === user.id);
-      recordMatchStats(user.stats, result, r.mode, ratingChanges[role], !r.bot && !r.practice && !isSelfGhost);
+      recordMatchStats(user.stats, result, r.mode, ratingChanges[role], shouldCountMatchOutcome({
+        bot: r.bot,
+        ghost: r.ghost,
+        practice: r.practice,
+        selfGhost: isSelfGhost,
+      }));
       streaks[role] = user.stats.winStreak || 0;
       const playerQuestions = questionsForPlayer(r.questionHistory, role, {
         includeOpponentSplits: !r.practice,
@@ -2791,20 +2796,7 @@ async function startTailoredBotMatch(ws, units, focusTopics = null) {
 }
 
 function launchGhostReplayRoom(ws, target, replay, fallbackUnits, challengeRunId = null) {
-  const mappedItems = replay.questions.map(question => ({
-    t: question.t,
-    diff: question.difficulty,
-    ...(question.topic ? { topic: question.topic } : {}),
-    question: {
-      q: question.prompt,
-      choices: question.choices,
-      answer: question.correctAnswer,
-      diff: question.difficulty,
-      unitLabel: question.unit || "",
-      tolerance: question.tolerance,
-      ...(question.topic ? { topic: question.topic } : {}),
-    },
-  }));
+  const mappedItems = toGhostReplayItems(replay.questions);
   const items = mappedItems.slice(0, 5);
   const replayTiebreaker = mappedItems[5] || null;
   const unit = replay.match.unitKey && bank.units[replay.match.unitKey]

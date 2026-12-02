@@ -519,13 +519,24 @@ export function describeQuestionProcess(question) {
     W: ["v = fλ,   P = P₀ + ρgh,   F_b = ρVg,   A₁v₁ = A₂v₂", "Match the wave or fluid relation to the given quantities and solve"],
     S: ["F = k|q₁q₂|/r²,   E = k|q|/r² = F/q", "Apply Coulomb's law or electric field superposition and solve"],
   };
-  const [formula, method] = fallbacks[unit] || ["Identify knowns → select AP Physics 1 relation → substitute & check units", "Isolate the target variable and substitute the given values"];
+  const fallback = fallbacks[unit];
+  if (!fallback) {
+    return {
+      formula: "Choose a relation that connects the known quantities to the target variable",
+      steps: [
+        "Write down the known values with their units, then identify the quantity the question asks for.",
+        "Choose a relation that includes the target and the known values. Rearrange it so the target is alone.",
+        `Substitute the values with units, calculate, and check that the result has the right units: ${answer}.`,
+      ],
+    };
+  }
+  const [formula, method] = fallback;
   return {
     formula,
     steps: [
       "Identify the known quantities and the requested variable.",
-      `Select and rearrange the relevant relation: ${formula}.`,
-      `${method}, then check units and report ${answer}.`,
+      `${method}.`,
+      `Rearrange as needed, substitute the values with units, and check the result: ${answer}.`,
     ],
   };
 }

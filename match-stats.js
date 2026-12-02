@@ -1,5 +1,9 @@
 "use strict";
 
+function shouldCountMatchOutcome({ bot, ghost, practice, selfGhost }) {
+  return !bot && !ghost && !practice && !selfGhost;
+}
+
 function recordMatchStats(stats, result, mode, ratingChange, countOutcome = true) {
   stats.games++;
   if (countOutcome) {
@@ -25,4 +29,4 @@ function recordMatchStats(stats, result, mode, ratingChange, countOutcome = true
   if (ratingChange != null) stats.rating += ratingChange;
 }
 
-module.exports = { recordMatchStats };
+module.exports = { recordMatchStats, shouldCountMatchOutcome };

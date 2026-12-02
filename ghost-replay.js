@@ -3,6 +3,7 @@
 const DIFFICULTIES = new Set(["e", "m", "h", "a"]);
 const RECENT_GHOST_MATCH_LIMIT = 8;
 const MIN_GHOST_MATCH_SCORE = 3;
+const GHOST_ANSWER_DEADLINE_BUFFER_MS = 1_000;
 const RUN_ID_RE = /^[A-Za-z0-9_-]{6,24}$/;
 
 function isValidRunId(runId) {
@@ -64,10 +65,29 @@ function selectGhostMatch(history, random = Math.random) {
   };
 }
 
+function toGhostReplayItems(questions) {
+  return questions.map(question => ({
+    t: question.t,
+    diff: question.difficulty,
+    ...(question.topic ? { topic: question.topic } : {}),
+    question: {
+      q: question.prompt,
+      choices: question.choices,
+      answer: question.correctAnswer,
+      diff: question.difficulty,
+      unitLabel: question.unit || "",
+      tolerance: question.tolerance,
+      ...(question.topic ? { topic: question.topic } : {}),
+      ...(question.diagram === undefined ? {} : { diagram: question.diagram }),
+    },
+  }));
+}
+
 function ghostAnswerDelay(question, durationMs) {
   if (question.playerAnswer === null) return durationMs;
   if (Number.isFinite(question.responseTimeMs) && question.responseTimeMs >= 0) {
-    return Math.min(question.responseTimeMs, durationMs);
+    const latestSafeAnswerMs = Math.max(0, durationMs - GHOST_ANSWER_DEADLINE_BUFFER_MS);
+    return Math.min(question.responseTimeMs, latestSafeAnswerMs);
   }
   return durationMs;
 }
@@ -116,4 +136,5 @@ module.exports = {
   isValidRunId,
   replayableMatches,
   selectGhostMatch,
+  toGhostReplayItems,
 };

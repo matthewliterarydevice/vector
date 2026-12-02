@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { findReplayableRunById, ghostAnswerDelay, ghostableMatches, isValidRunId, replayableMatches, selectGhostMatch } = require("../ghost-replay");
+const { findReplayableRunById, ghostAnswerDelay, ghostableMatches, isValidRunId, replayableMatches, selectGhostMatch, toGhostReplayItems } = require("../ghost-replay");
 
 function question(index, overrides = {}) {
   return {
@@ -69,7 +69,17 @@ test("ghost eligibility requires 3 of the first 5 correct, excluding the tiebrea
 test("ghost replay uses exact recorded timing and unanswered questions wait out the limit", () => {
   assert.equal(ghostAnswerDelay(question(1, { playerAnswer: null, responseTimeMs: undefined }), 45_000), 45_000);
   assert.equal(ghostAnswerDelay(question(2, { responseTimeMs: 8_000 }), 45_000), 8_000);
-  assert.equal(ghostAnswerDelay(question(3, { responseTimeMs: 90_000 }), 45_000), 45_000);
+  assert.equal(ghostAnswerDelay(question(3, { responseTimeMs: 90_000 }), 45_000), 44_000);
+  assert.equal(ghostAnswerDelay(question(4, { responseTimeMs: 44_900 }), 45_000), 44_000);
+});
+
+test("ghost replay preserves saved diagrams on questions it sends to the match", () => {
+  const diagram = { type: "vector-addition", x: 3, y: 4 };
+  const [item] = toGhostReplayItems([question(1, { diagram })]);
+
+  assert.deepEqual(item.question.diagram, diagram);
+  assert.equal(item.question.q, "Question 1");
+  assert.equal(item.question.answer, 1);
 });
 
 test("findReplayableRunById resolves valid runs with summary stats and skips invalid or untimed runs", () => {

@@ -2,11 +2,20 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { recordMatchStats } = require("../match-stats");
+const { recordMatchStats, shouldCountMatchOutcome } = require("../match-stats");
+
+test("bot, ghost, practice, and self-ghost matches do not count as outcomes", () => {
+  assert.equal(shouldCountMatchOutcome({ bot: true }), false);
+  assert.equal(shouldCountMatchOutcome({ ghost: true }), false);
+  assert.equal(shouldCountMatchOutcome({ practice: true }), false);
+  assert.equal(shouldCountMatchOutcome({ selfGhost: true }), false);
+  assert.equal(shouldCountMatchOutcome({}), true);
+});
 
 test("bot games count as games but do not change wins, losses, or draws", () => {
   const stats = {
     games: 2, wins: 1, losses: 1, draws: 0,
+    winStreak: 2, bestWinStreak: 3,
     rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000,
   };
 
@@ -14,6 +23,7 @@ test("bot games count as games but do not change wins, losses, or draws", () => 
 
   assert.deepEqual(stats, {
     games: 3, wins: 1, losses: 1, draws: 0,
+    winStreak: 2, bestWinStreak: 3,
     rankedGames: 0, rankedWins: 0, rankedLosses: 0, rankedDraws: 0, rating: 1000,
   });
 });
