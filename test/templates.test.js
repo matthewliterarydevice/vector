@@ -215,18 +215,18 @@ test("new coverage templates produce their expected answers", () => {
     "K-relative-catch-up-delayed": 6,
     "K-relative-acceleration-2d": 5,
     "K-relative-separation-after-time-2d": Number(Math.sqrt(73).toPrecision(6)),
-    "K-relative-velocity-direction-2d": Number((Math.atan2(6, 8) * 180 / Math.PI).toPrecision(6)),
+    "K-relative-velocity-direction-2d": 28.951,
     "K-relative-closest-approach-time-2d": 2,
     "K-relative-speed-after-acceleration-2d": Number(Math.sqrt(29).toPrecision(6)),
     "K-relative-cars-perpendicular-speed-mc": 10,
     "K-relative-cars-perpendicular-speed-frq": 20,
-    "K-relative-cars-perpendicular-direction-frq": Number((Math.atan2(6, 8) * 180 / Math.PI).toPrecision(6)),
+    "K-relative-cars-perpendicular-direction-frq": 33.0957,
     "K-relative-cars-angle-speed-mc": 7,
     "K-relative-cars-angle-speed-frq": Number(Math.sqrt(175).toPrecision(6)),
-    "K-relative-cars-angle-direction-frq": Number((Math.atan2(12, 8) * 180 / Math.PI).toPrecision(6)),
+    "K-relative-cars-angle-direction-frq": 55.9915,
     "K-relative-cars-1d-opposite-mc": 28,
     "K-relative-train-pass-1d-frq": 5,
-    "K-relative-rain-angle-2d-frq": Number((Math.atan2(6, 8) * 180 / Math.PI).toPrecision(6)),
+    "K-relative-rain-angle-2d-frq": 30.8721,
     "K-relative-perpendicular-separation-2d-frq": 30,
     "K-projectile-horizontal-component": 16,
     "K-vector-displacement-magnitude": 5,
@@ -443,14 +443,14 @@ test("questions requiring intermediate results are rated hard", () => {
 test("riverboat and airplane component-addition scenarios are all Hard", () => {
   const expectedAnswers = {
     "K-river-direct-drift": 40,
-    "K-river-direct-track-angle": 14.036243467926479,
-    "K-river-straight-crossing-angle": 36.86989764584401,
+    "K-river-direct-track-angle": 12.7244,
+    "K-river-straight-crossing-angle": 25.1507,
     "K-river-compensated-cross-time": 30,
     "K-river-angled-drift": 37.5,
-    "K-plane-wind-crosswind-track": 11.309932474020213,
+    "K-plane-wind-crosswind-track": 8.19426,
     "K-plane-wind-crosswind-speed": 155.24174696260025,
-    "K-plane-wind-corrected-heading": 11.536959032815489,
-    "K-plane-wind-head-crosswind-track": 8.530765609948133,
+    "K-plane-wind-corrected-heading": 10.0996,
+    "K-plane-wind-head-crosswind-track": 6.63493,
     "K-plane-wind-oblique-resultant": 246.9817807045694,
   };
   const vectorTemplates = templates.list.filter(template => template.diff === "h" && (template.id.startsWith("K-river-") || template.id.startsWith("K-plane-wind-")));
@@ -499,14 +499,31 @@ test("2D relative-velocity direction generates varied component ratios", () => {
   for (let i = 0; i < 60; i++) {
     const generated = instantiate(template, rng);
     const [, ax, ay, bx, by] = generated.q.match(
-      /Drone A moves (\d+) m\/s east and (\d+) m\/s north\. Drone B moves (\d+) m\/s east and (\d+) m\/s north/,
+      /Drone A moves ([\d.]+) m\/s east and ([\d.]+) m\/s north\. Drone B moves ([\d.]+) m\/s east and ([\d.]+) m\/s north/,
     ) || [];
     assert.ok(ax && ay && bx && by, `Unexpected generated prompt: ${generated.q}`);
     assert.ok(Number(ax) > Number(bx), "Relative velocity should point east");
     assert.ok(Number(by) > Number(ay), "Relative velocity should point south");
     answers.add(generated.answer);
   }
-  assert.ok(answers.size > 15, `Expected varied angles, got ${answers.size}`);
+  assert.ok(answers.size > 40, `Expected varied angles, got ${answers.size}`);
+});
+
+test("angle-answer templates generate many distinct directions instead of fixed triangle angles", () => {
+  const angleTemplates = templates.baseList.filter(template => template.type === "frq" && template.label === "°");
+  assert.ok(angleTemplates.length >= 10);
+
+  for (const [index, template] of angleTemplates.entries()) {
+    const rng = createRng(seededRandom(97531 + index));
+    const answers = new Set();
+    for (let sample = 0; sample < 100; sample++) {
+      answers.add(instantiate(template, rng).answer);
+    }
+    assert.ok(
+      answers.size > 25,
+      `${template.id}: expected a broad range of generated angles, got ${answers.size}`,
+    );
+  }
 });
 
 test("hard vertical launch from a moving elevator combines frame velocities and height", () => {
@@ -542,9 +559,9 @@ test("turning-motion questions in Kinematics calculate average velocity and acce
     "K-average-velocity-right-angle-turn": 5,
     "K-average-acceleration-changing-speed-turn": 1,
     "K-average-velocity-u-turn": 8,
-    "K-average-velocity-right-angle-direction": 53.13010235415598,
+    "K-average-velocity-right-angle-direction": 54.5667,
     "K-average-acceleration-east-component-turn": -3,
-    "K-average-acceleration-turn-direction": 135,
+    "K-average-acceleration-turn-direction": 142,
     "K-average-velocity-east-component-frq": 5,
     "K-average-acceleration-turn-frq-m": 2,
   };

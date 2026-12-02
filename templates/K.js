@@ -798,13 +798,13 @@ module.exports = [
       const bx = r.int(1, 10);
       const ay = r.int(1, 10);
       return {
-        ax: bx + r.int(2, 14),
+        ax: bx + r.dec(1, 14, 1),
         ay,
         bx,
-        by: ay + r.int(2, 14),
+        by: ay + r.dec(1, 14, 1),
       };
     },
-    example: { ax: 10, ay: 3, bx: 2, by: 9 },
+    example: { ax: 11.4, ay: 4.2, bx: 2, by: 9.4 },
     text: p => `Drone A moves ${p.ax} m/s east and ${p.ay} m/s north. Drone B moves ${p.bx} m/s east and ${p.by} m/s north. At what angle south of east is A's velocity relative to B?`,
     answer: p => Math.atan2(p.by - p.ay, p.ax - p.bx) * 180 / Math.PI,
     diagram: p => ({
@@ -883,8 +883,8 @@ module.exports = [
     }) },
 
   { type: "frq", id: "K-relative-cars-perpendicular-direction-frq", unit: "K", diff: "m", label: "°", tol: 0.03,
-    gen: r => ({ vA: r.pick([6, 8, 10, 12, 15, 16, 20]), vB: r.pick([6, 8, 10, 12, 15, 20]) }),
-    example: { vA: 8, vB: 6 },
+    gen: r => ({ vA: r.dec(6, 20, 1), vB: r.dec(6, 20, 1) }),
+    example: { vA: 11.2, vB: 7.3 },
     text: p => `Car A drives east at ${p.vA} m/s while car B drives north at ${p.vB} m/s along perpendicular roads. At what angle south of east is car A's velocity relative to car B?`,
     answer: p => Math.atan2(p.vB, p.vA) * 180 / Math.PI,
     diagram: p => ({
@@ -921,17 +921,27 @@ module.exports = [
     }) },
 
   { type: "frq", id: "K-relative-cars-angle-direction-frq", unit: "K", diff: "h", label: "°", tol: 0.03,
-    gen: r => ({
-      vA: r.pick([15, 20, 25, 30]),
-      vB: r.pick([4, 6, 8, 10]),
-      ...r.pick([
-        { deg: 37, s: 0.6, c: 0.8, show: true },
-        { deg: 53, s: 0.8, c: 0.6, show: true },
-        { deg: 60, s: Math.sqrt(3) / 2, c: 0.5, show: false },
-      ]),
-    }),
+    gen: r => {
+      const deg = r.int(20, 70);
+      const radians = deg * Math.PI / 180;
+      return {
+        vA: r.int(20, 40),
+        vB: r.int(4, 12),
+        deg,
+        s: Math.sin(radians),
+        c: Math.cos(radians),
+        show: false,
+      };
+    },
     ok: p => p.vA * p.c - p.vB >= 2,
-    example: { vA: 20, vB: 8, deg: 37, s: 0.6, c: 0.8, show: true },
+    example: {
+      vA: 24,
+      vB: 7,
+      deg: 42,
+      s: Math.sin(42 * Math.PI / 180),
+      c: Math.cos(42 * Math.PI / 180),
+      show: false,
+    },
     text: p => `Car A drives at ${p.vA} m/s at ${p.deg}° north of east${p.show ? ` (sin ${p.deg}° = ${f2(p.s)}, cos ${p.deg}° = ${f2(p.c)})` : ""}, while car B drives due east at ${p.vB} m/s. At what angle north of east is car A's velocity relative to car B?`,
     answer: p => Math.atan2(p.vA * p.s, p.vA * p.c - p.vB) * 180 / Math.PI,
     diagram: p => ({
@@ -971,8 +981,8 @@ module.exports = [
     }) },
 
   { type: "frq", id: "K-relative-rain-angle-2d-frq", unit: "K", diff: "m", label: "°", tol: 0.03,
-    gen: r => ({ vCar: r.pick([6, 8, 10, 12, 15, 16]), vRain: r.pick([6, 8, 10, 12, 16, 20]) }),
-    example: { vCar: 6, vRain: 8 },
+    gen: r => ({ vCar: r.dec(4, 18, 1), vRain: r.dec(5, 22, 1) }),
+    example: { vCar: 5.5, vRain: 9.2 },
     text: p => `Raindrops fall straight down at ${p.vRain} m/s relative to the ground while a car drives horizontally at ${p.vCar} m/s. Relative to a passenger in the car, at what angle from the vertical do the raindrops appear to fall?`,
     answer: p => Math.atan2(p.vCar, p.vRain) * 180 / Math.PI,
     diagram: p => ({
@@ -1158,10 +1168,10 @@ module.exports = [
   { type: "frq", id: "K-average-velocity-right-angle-direction", unit: "K", diff: "h", label: "°", tol: 0.03,
     gen: r => ({
       traveler: r.pick(["runner", "cyclist", "hiker"]),
-      east: r.pick([30, 40, 60, 80]),
-      north: r.pick([30, 40, 60, 80]),
+      east: r.int(20, 100),
+      north: r.int(20, 100),
     }),
-    example: { traveler: "runner", east: 30, north: 40 },
+    example: { traveler: "runner", east: 37, north: 52 },
     text: p => `A ${p.traveler} travels ${p.east} m east, then ${p.north} m north. In what direction is the average velocity, measured north of east?`,
     answer: p => Math.atan2(p.north, p.east) * 180 / Math.PI,
     diagram: p => ({
@@ -1196,9 +1206,9 @@ module.exports = [
     gen: r => ({
       vehicle: r.pick(["cyclist", "car", "skateboarder"]),
       speed: r.pick([4, 6, 8, 10]),
-      angle: r.pick([60, 90, 120]),
+      angle: r.int(20, 160),
     }),
-    example: { vehicle: "cyclist", speed: 6, angle: 90 },
+    example: { vehicle: "cyclist", speed: 6, angle: 104 },
     text: p => `A ${p.vehicle} maintains a speed of ${p.speed} m/s while turning counterclockwise through ${p.angle}°. What is the direction of its average acceleration, measured counterclockwise from its initial direction of motion?`,
     answer: p => 90 + p.angle / 2,
     diagram: p => ({
@@ -1227,8 +1237,8 @@ module.exports = [
     }) },
 
   { type: "frq", id: "K-river-direct-track-angle", unit: "K", diff: "h", label: "°",
-    gen: r => ({ v: r.pick([5, 6, 8, 10]), current: r.pick([1, 1.5, 2, 2.5, 3]) }),
-    example: { v: 8, current: 2 },
+    gen: r => ({ v: r.dec(5, 15, 1), current: r.dec(0.5, 5, 1) }),
+    example: { v: 9.3, current: 2.1 },
     text: p => `A boat points straight across a river at ${f1(p.v)} m/s relative to the water while the river flows downstream at ${f1(p.current)} m/s. At what angle downstream from straight across does the boat actually move?`,
     answer: p => Math.atan2(p.current, p.v) * 180 / Math.PI,
     diagram: p => ({
@@ -1243,8 +1253,11 @@ module.exports = [
     }) },
 
   { type: "frq", id: "K-river-straight-crossing-angle", unit: "K", diff: "h", label: "°",
-    gen: r => ({ v: r.pick([8, 10, 12, 15]), current: r.pick([3, 4, 5, 6]) }),
-    example: { v: 10, current: 6 },
+    gen: r => {
+      const v = r.dec(8, 15, 1);
+      return { v, current: r.dec(0.5, Math.min(7, v - 1), 1) };
+    },
+    example: { v: 12, current: 5.1 },
     text: p => `A river flows downstream at ${f1(p.current)} m/s, and a boat moves at ${p.v} m/s relative to the water. At what angle upstream from straight across must the boat point to travel straight across?`,
     answer: p => Math.asin(p.current / p.v) * 180 / Math.PI,
     diagram: p => ({
@@ -1295,8 +1308,8 @@ module.exports = [
     }) },
 
   { type: "frq", id: "K-plane-wind-crosswind-track", unit: "K", diff: "h", label: "°",
-    gen: r => ({ air: r.pick([120, 160, 200, 240]), wind: r.pick([20, 30, 40, 50]) }),
-    example: { air: 200, wind: 40 },
+    gen: r => ({ air: r.dec(100, 300, 1), wind: r.dec(10, 80, 1) }),
+    example: { air: 237.5, wind: 34.2 },
     text: p => `An airplane points due north with an airspeed of ${p.air} m/s while a wind blows ${p.wind} m/s due east. At what angle east of north is its ground track?`,
     answer: p => Math.atan2(p.wind, p.air) * 180 / Math.PI,
     diagram: p => ({
@@ -1327,8 +1340,8 @@ module.exports = [
     }) },
 
   { type: "frq", id: "K-plane-wind-corrected-heading", unit: "K", diff: "h", label: "°",
-    gen: r => ({ air: r.pick([200, 250, 300]), wind: r.pick([30, 40, 50, 60]) }),
-    example: { air: 250, wind: 50 },
+    gen: r => ({ air: r.dec(100, 300, 1), wind: r.dec(10, 70, 1) }),
+    example: { air: 243.5, wind: 42.7 },
     text: p => `An airplane must travel due north while a ${p.wind} m/s wind blows due east. If its airspeed is ${p.air} m/s, how many degrees west of north should it head?`,
     answer: p => Math.asin(p.wind / p.air) * 180 / Math.PI,
     diagram: p => ({
@@ -1343,8 +1356,8 @@ module.exports = [
     }) },
 
   { type: "frq", id: "K-plane-wind-head-crosswind-track", unit: "K", diff: "h", label: "°",
-    gen: r => ({ air: r.pick([200, 250, 300]), headwind: r.pick([20, 40, 60]), crosswind: r.pick([15, 20, 30, 40]) }),
-    example: { air: 250, headwind: 50, crosswind: 30 },
+    gen: r => ({ air: r.dec(180, 300, 1), headwind: r.dec(10, 70, 1), crosswind: r.dec(8, 60, 1) }),
+    example: { air: 263.7, headwind: 46.2, crosswind: 25.3 },
     text: p => `An airplane points due north with an airspeed of ${p.air} m/s. The wind has a ${p.headwind} m/s southward component and a ${p.crosswind} m/s eastward component. At what angle east of north is the ground track?`,
     answer: p => Math.atan2(p.crosswind, p.air - p.headwind) * 180 / Math.PI,
     diagram: p => ({
@@ -1691,9 +1704,9 @@ module.exports = [
     }) },
 
   { type: "frq", id: "K-vector-displacement-direction-frq", unit: "K", diff: "m", label: "°",
-    gen: r => ({ dx: r.pick([20, 30, 40, 50, 60]), dy: r.pick([15, 25, 35, 45, 60]) }),
+    gen: r => ({ dx: r.int(10, 100), dy: r.int(10, 100) }),
     ok: p => p.dx !== p.dy,
-    example: { dx: 40, dy: 30 },
+    example: { dx: 61, dy: 43 },
     text: p => `A runner travels ${p.dx} m east and then ${p.dy} m north. At what angle (in degrees) north of east is the runner’s displacement vector?`,
     answer: p => Math.atan2(p.dy, p.dx) * 180 / Math.PI,
     diagram: p => ({
