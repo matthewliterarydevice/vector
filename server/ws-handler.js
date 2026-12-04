@@ -6,6 +6,7 @@ const { BOT_DIFFICULTIES } = require("../bot-timing");
 const { raceComplete } = require("../match-race");
 const { usersBlockEachOther } = require("../moderation");
 const { InsufficientTopicQuestionsError, TOPICS_BY_UNIT } = require("./question-runtime");
+const { COURSES } = require("../question-topics");
 
 function attachWebSocketServer(server, ctx) {
   const {
@@ -79,6 +80,7 @@ function attachWebSocketServer(server, ctx) {
     send(ws, {
       type: "hello",
       units: bank.units,
+      courses: COURSES,
       topics: TOPICS_BY_UNIT,
       modes,
       account: ws.account ? publicUser(account) : null,

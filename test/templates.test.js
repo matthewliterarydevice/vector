@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { createRng, seededRandom, instantiate, fromParams, attachTemplates } = require("../template-engine");
 const templates = require("../templates");
 const { createQuestionSelector } = require("../question-selection");
-const { TOPICS_BY_UNIT, TOPIC_BY_ID, TEMPLATE_TOPIC_BY_ID } = require("../question-topics");
+const { COURSES, TOPICS_BY_UNIT, TOPIC_BY_ID, TEMPLATE_TOPIC_BY_ID } = require("../question-topics");
 
 const SAMPLES = 400;
 const freshBank = () => JSON.parse(JSON.stringify(require("../questions.json")));
@@ -96,16 +96,20 @@ test("Kinematics relative motion topic contains only 1D and 2D relative-motion q
   assert.equal(projectileRelativeQuestion.topic, "K-relative");
 });
 
-test("every AP Physics 1 subtopic covers MC and FRQ at every difficulty", () => {
+test("every subtopic across AP Physics 1 and Pre-Calc 12 covers MC and FRQ at every difficulty", () => {
   const difficulties = ["e", "m", "h"];
-  const unitCounts = Object.keys(TOPICS_BY_UNIT).map(unit =>
-    templates.baseList.filter(template => template.unit === unit).length,
-  );
-  assert.equal(Object.keys(TOPICS_BY_UNIT).length, 8);
-  assert.ok(
-    Math.max(...unitCounts) - Math.min(...unitCounts) <= 30,
-    "unit template counts should stay balanced after adding 1D and 2D relative-motion coverage",
-  );
+  assert.equal(Object.keys(TOPICS_BY_UNIT).length, 14);
+  assert.equal(COURSES.physics1.units.length, 8);
+  assert.equal(COURSES.precalc12.units.length, 6);
+  for (const course of Object.values(COURSES)) {
+    const courseUnitCounts = course.units.map(unit =>
+      templates.baseList.filter(template => template.unit === unit).length,
+    );
+    assert.ok(
+      Math.max(...courseUnitCounts) - Math.min(...courseUnitCounts) <= 30,
+      `${course.label}: unit template counts should stay balanced`,
+    );
+  }
 
   for (const [unit, topics] of Object.entries(TOPICS_BY_UNIT)) {
     for (const topic of topics) {
@@ -510,7 +514,9 @@ test("2D relative-velocity direction generates varied component ratios", () => {
 });
 
 test("angle-answer templates generate many distinct directions instead of fixed triangle angles", () => {
-  const angleTemplates = templates.baseList.filter(template => template.type === "frq" && template.label === "°");
+  const angleTemplates = templates.baseList.filter(
+    template => COURSES.physics1.units.includes(template.unit) && template.type === "frq" && template.label === "°",
+  );
   assert.ok(angleTemplates.length >= 10);
 
   for (const [index, template] of angleTemplates.entries()) {
@@ -522,6 +528,33 @@ test("angle-answer templates generate many distinct directions instead of fixed 
     assert.ok(
       answers.size > 25,
       `${template.id}: expected a broad range of generated angles, got ${answers.size}`,
+    );
+  }
+
+  const mcAngleIds = [
+    "K-vector-displacement-mag-dir-mc",
+    "K-vector-two-leg-mag-dir-mc",
+    "K-vector-delta-v-mag-dir-mc",
+    "F-vector-net-force-mag-dir-mc",
+    "F-vector-three-forces-mag-dir-mc",
+    "P-vector-momentum-mag-dir-mc",
+    "P-vector-impulse-mag-dir-mc",
+  ];
+  for (const [index, id] of mcAngleIds.entries()) {
+    const template = templates.baseList.find(candidate => candidate.id === id);
+    assert.ok(template, `${id}: missing vector mag/dir MC template`);
+    const rng = createRng(seededRandom(86420 + index));
+    const angles = new Set();
+    for (let sample = 0; sample < 80; sample++) {
+      const generated = instantiate(template, rng);
+      const choiceText = generated.choices[generated.answer];
+      const match = choiceText.match(/(\d+)°/);
+      assert.ok(match, `${id}: expected degree angle in "${choiceText}"`);
+      angles.add(Number(match[1]));
+    }
+    assert.ok(
+      angles.size >= 10,
+      `${id}: expected broad angle randomization (>= 10 distinct angles), got ${angles.size}`,
     );
   }
 });

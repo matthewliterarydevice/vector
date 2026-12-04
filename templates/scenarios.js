@@ -165,6 +165,24 @@ const SCENARIO_RULES = [
   // Oscillations
   [/\bA mass in simple harmonic motion\b/g, "A brass glider in simple harmonic motion"],
   [/\bkg mass\b/g, "kg brass weight"],
+
+  // Pre-Calculus 12 math wording
+  [/\bA polynomial\b/g, "A real polynomial"],
+  [/\bA rational function\b/g, "A simplified rational function"],
+  [/\bA radical function\b/g, "A transformed radical function"],
+  [/\bA logarithmic curve\b/g, "A logarithmic function"],
+  [/\bA sinusoidal wave\b/g, "A periodic sinusoidal function"],
+  [/\bA function\b/g, "A Pre-Calc 12 function"],
+  [/\bThe graph of\b/g, "A coordinate graph of"],
+  [/\bEvaluate the expression\b/g, "Compute the exact value of"],
+  [/\bSolve the equation\b/g, "Determine the solution to"],
+  [/\bIn how many ways can\b/g, "How many distinct arrangements exist when"],
+  [/\bA bacterial culture\b/g, "A cell colony"],
+  [/\bA radioactive sample\b/g, "An unstable isotope"],
+  [/\bA geometric sequence\b/g, "A geometric progression"],
+  [/\bAn infinite geometric series\b/g, "A convergent infinite geometric series"],
+  [/\bFind the exact value\b/g, "Determine the exact value"],
+  [/\bFor an angle in standard position\b/g, "Given a standard-position angle"],
 ];
 
 // Explicit rewordings for pure-concept or formula-only questions.
@@ -191,6 +209,8 @@ function fixEnglishArticles(text) {
     .replace(/\b([Aa]) (?=(?:8\d*(?:\.\d+)?|11(?:\.\d+)?|18(?:\.\d+)?)(?!\d))/g, "$1n ");
 }
 
+const PRECALC_UNIT_RE = /^[TQXGC]-|^I-/;
+
 function rewordPrompt(text, templateId) {
   if (EXPLICIT_REWORDINGS[templateId]) {
     return fixEnglishArticles(EXPLICIT_REWORDINGS[templateId](text));
@@ -201,7 +221,10 @@ function rewordPrompt(text, templateId) {
   }
   out = fixEnglishArticles(out);
   if (out === text) {
-    out = `In a physics lab scenario, ${out.charAt(0).toLowerCase()}${out.slice(1)}`;
+    const prefix = PRECALC_UNIT_RE.test(templateId)
+      ? "In a Pre-Calculus 12 problem, "
+      : "In a physics lab scenario, ";
+    out = `${prefix}${out.charAt(0).toLowerCase()}${out.slice(1)}`;
   }
   return out;
 }

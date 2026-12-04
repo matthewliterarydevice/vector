@@ -33,6 +33,7 @@ const SUBJECT_PICKER_CONFIG = {
 export function createTopicPickers({
   $,
   getUnits,
+  getAllUnits,
   getTopics,
   getModes,
   getAccount,
@@ -40,6 +41,7 @@ export function createTopicPickers({
   msg,
   updateSelectedModeInfo,
   setLobbySection,
+  switchCourseForUnit,
   consumePendingDrillParams,
 }) {
   let onlineTopicPickerUnit = null;
@@ -213,7 +215,9 @@ export function createTopicPickers({
     const drill = consumePendingDrillParams();
     if (!drill) return;
     const { mode, unit, topicIds } = drill;
-    if (!getUnits()[unit]) return;
+    const allUnits = getAllUnits ? getAllUnits() : getUnits();
+    if (!allUnits[unit]) return;
+    if (switchCourseForUnit) switchCourseForUnit(unit);
     setLobbySection(mode);
     applyTopicSelection(mode, unit, topicIds);
     const url = new URL(location.href);
@@ -233,6 +237,9 @@ export function createTopicPickers({
   function buildChips() {
     const units = getUnits();
     const account = getAccount();
+    if (onlineTopicPickerUnit && !units[onlineTopicPickerUnit]) {
+      onlineTopicPickerUnit = null;
+    }
     $("units").innerHTML = Object.entries(units).map(([k, n]) =>
       `<label><input type="checkbox" value="${k}">${n}</label>`).join("");
     const optionHtml = Object.entries(units).map(([k, n]) =>

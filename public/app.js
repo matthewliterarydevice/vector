@@ -58,7 +58,15 @@ const PRACTICE_TIMER_PRESETS = Object.freeze([
   Object.freeze({ value: "120", label: "2 minutes per question" }),
   Object.freeze({ value: "180", label: "3 minutes per question" }),
 ]);
-let ws, role = null, names = {}, units = {}, topics = {}, modes = {}, mine = null, questionIndex = null, deadlineAt = null, graceEndsAt = null, timer = null, ready = false;
+const COURSE_PREFERENCE_KEY = "vector_course";
+function readSavedCourse() {
+  try {
+    return localStorage.getItem(COURSE_PREFERENCE_KEY) === "precalc12" ? "precalc12" : "physics1";
+  } catch {
+    return "physics1";
+  }
+}
+let ws, role = null, names = {}, units = {}, courses = {}, activeCourse = readSavedCourse(), topics = {}, modes = {}, mine = null, questionIndex = null, deadlineAt = null, graceEndsAt = null, timer = null, ready = false;
 let account = null, authMode = "login", queued = false, countdownTimer = null;
 let endOpponentUsername = null, endOpponentBlocked = false;
 let authEnabled = false, authClient = null, authSessionActive = false, profileSetupRequired = false;
@@ -369,6 +377,7 @@ function updateMatchControls() {
     button.disabled = !canPlay || queued || button.dataset.canGhost !== "true";
   });
   $("queueBtn").textContent = queued ? "Cancel quick-match search" : "Find a quick match";
+  updateCourseSwitcherUi();
   $("conn").hidden = ready && canPlay && !account.isGuest;
   $("conn").textContent = !ready ? "Connecting…" : !canPlay ? "Creating your guest profile…" :
     account.isGuest ? "Guest mode · Sign in to unlock Ranked." : "";
@@ -653,6 +662,59 @@ async function connect() {
   };
 }
 
+function getActiveCourseUnits() {
+  const course = courses[activeCourse];
+  if (!course || !Array.isArray(course.units) || !course.units.length) return units;
+  const filtered = {};
+  for (const key of course.units) {
+    if (units[key]) filtered[key] = units[key];
+  }
+  return filtered;
+}
+
+function updateCourseSwitcherUi() {
+  const pBtn = $("coursePhysics1");
+  const cBtn = $("coursePrecalc12");
+  if (pBtn && cBtn) {
+    for (const [id, btn] of [["physics1", pBtn], ["precalc12", cBtn]]) {
+      const selected = activeCourse === id;
+      btn.classList.toggle("active", selected);
+      btn.setAttribute("aria-selected", String(selected));
+      btn.disabled = queued;
+    }
+  }
+  const heroSub = $("heroSub");
+  const sub = courses[activeCourse]?.subtitle;
+  if (heroSub && sub) heroSub.textContent = sub;
+}
+
+function setActiveCourse(courseId, { persist = true } = {}) {
+  if (queued) {
+    msg("Leave the queue before switching courses.");
+    return;
+  }
+  if (courseId !== "physics1" && courseId !== "precalc12") return;
+  if (activeCourse === courseId && persist) {
+    updateCourseSwitcherUi();
+    return;
+  }
+  activeCourse = courseId;
+  if (persist) {
+    try { localStorage.setItem(COURSE_PREFERENCE_KEY, activeCourse); } catch {}
+  }
+  updateCourseSwitcherUi();
+  if (ready) buildChips();
+}
+
+function switchCourseForUnit(unitKey) {
+  for (const [courseId, course] of Object.entries(courses)) {
+    if (Array.isArray(course.units) && course.units.includes(unitKey)) {
+      if (activeCourse !== courseId) setActiveCourse(courseId);
+      return;
+    }
+  }
+}
+
 const {
   buildChips,
   updateOnlineTopicPicker,
@@ -662,7 +724,8 @@ const {
   updateSubjectSummary,
 } = createTopicPickers({
   $,
-  getUnits: () => units,
+  getUnits: getActiveCourseUnits,
+  getAllUnits: () => units,
   getTopics: () => topics,
   getModes: () => modes,
   getAccount: () => account,
@@ -670,6 +733,7 @@ const {
   msg,
   updateSelectedModeInfo,
   setLobbySection,
+  switchCourseForUnit,
   consumePendingDrillParams: () => {
     const drill = pendingDrillParams;
     pendingDrillParams = null;
@@ -694,7 +758,9 @@ const {
 function handle(m) {
   switch (m.type) {
     case "hello":
-      units = m.units; topics = m.topics || {}; modes = m.modes; ready = true; buildChips();
+      units = m.units; courses = m.courses || {}; topics = m.topics || {}; modes = m.modes; ready = true;
+      updateCourseSwitcherUi();
+      buildChips();
       $("onlineCount").textContent = m.online || 0;
       showAccount(m.account);
       break;
@@ -1318,6 +1384,9 @@ $("onlineTab").onclick = () => { playSound("uiClick"); setLobbySection("online")
 $("botTab").onclick = () => { playSound("uiClick"); setLobbySection("bot"); };
 $("playersTab").onclick = () => { playSound("uiClick"); setLobbySection("players"); };
 $("practiceTab").onclick = () => { playSound("uiClick"); setLobbySection("practice"); };
+$("coursePhysics1").onclick = () => { playSound("uiClick"); setActiveCourse("physics1"); };
+$("coursePrecalc12").onclick = () => { playSound("uiClick"); setActiveCourse("precalc12"); };
+updateCourseSwitcherUi();
 $("botSubject").addEventListener("change", () => renderTopicPicker("bot"));
 $("practiceSubject").addEventListener("change", () => renderTopicPicker("practice"));
 $("botWeakestBtn").onclick = () => targetWeakestForMode("bot");

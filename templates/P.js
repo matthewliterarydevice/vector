@@ -1068,17 +1068,24 @@ module.exports = [
   // ------------------------------------------------------------------ Vector magnitude & direction
   { type: "mc", id: "P-vector-momentum-mag-dir-mc", unit: "P", diff: "m",
     gen: r => {
-      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
-      const k = r.pick([2, 4, 5]);
-      return { px: a * k, py: b * k, pNet: c * k, deg, hDir: r.pick(["east", "west"]), vDir: r.pick(["north", "south"]) };
+      const px = r.int(4, 36), py = r.int(4, 36);
+      return {
+        px,
+        py,
+        pNet: rnd(Math.hypot(px, py), 1),
+        deg: Math.round(Math.atan2(py, px) * 180 / Math.PI),
+        hDir: r.pick(["east", "west"]),
+        vDir: r.pick(["north", "south"]),
+      };
     },
-    example: { px: 16, py: 12, pNet: 20, deg: 37, hDir: "east", vDir: "north" },
-    text: p => `Two objects move on a frictionless surface: one has momentum ${p.px} kg·m/s ${p.hDir} and the other has momentum ${p.py} kg·m/s ${p.vDir}. What are the magnitude and direction of the system’s total momentum (angle to the nearest degree)?`,
-    correct: p => `${p.pNet} kg·m/s at ${p.deg}° ${p.vDir} of ${p.hDir}`,
+    ok: p => p.deg >= 12 && p.deg <= 78 && Math.abs(p.deg - 45) >= 6 && p.pNet < p.px + p.py - 0.3,
+    example: { px: 21, py: 12, pNet: 24.2, deg: 30, hDir: "east", vDir: "north" },
+    text: p => `Two objects move on a frictionless surface: one has momentum ${p.px} kg·m/s ${p.hDir} and the other has momentum ${p.py} kg·m/s ${p.vDir}. What are the magnitude and direction of the system’s total momentum (magnitude to one decimal place, angle to the nearest degree)?`,
+    correct: p => `${f1(p.pNet)} kg·m/s at ${p.deg}° ${p.vDir} of ${p.hDir}`,
     wrong: p => [
-      `${p.pNet} kg·m/s at ${90 - p.deg}° ${p.vDir} of ${p.hDir}`,
-      `${p.px + p.py} kg·m/s at ${p.deg}° ${p.vDir} of ${p.hDir}`,
-      `${p.pNet} kg·m/s at ${p.deg}° ${p.vDir === "north" ? "south" : "north"} of ${p.hDir}`,
+      `${f1(p.pNet)} kg·m/s at ${90 - p.deg}° ${p.vDir} of ${p.hDir}`,
+      `${f1(p.px + p.py)} kg·m/s at ${p.deg}° ${p.vDir} of ${p.hDir}`,
+      `${f1(p.pNet)} kg·m/s at ${p.deg}° ${p.vDir === "north" ? "south" : "north"} of ${p.hDir}`,
     ],
     diagram: p => ({
       type: "vector-addition",
@@ -1093,17 +1100,22 @@ module.exports = [
 
   { type: "mc", id: "P-vector-impulse-mag-dir-mc", unit: "P", diff: "h",
     gen: r => {
-      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
-      const k = r.pick([1, 2, 3]);
-      return { p1: a * k, p2: b * k, J: c * k, deg };
+      const p1 = r.int(3, 24), p2 = r.int(3, 24);
+      return {
+        p1,
+        p2,
+        J: rnd(Math.hypot(p1, p2), 1),
+        deg: Math.round(Math.atan2(p2, p1) * 180 / Math.PI),
+      };
     },
-    example: { p1: 8, p2: 6, J: 10, deg: 37 },
-    text: p => `A ball initially has momentum ${p.p1} kg·m/s east. After rebounding off a rigid wall, it has momentum ${p.p2} kg·m/s north. What are the magnitude and direction of the impulse delivered to the ball (angle to the nearest degree)?`,
-    correct: p => `${p.J} N·s at ${p.deg}° north of west`,
+    ok: p => p.deg >= 12 && p.deg <= 78 && Math.abs(p.deg - 45) >= 6,
+    example: { p1: 14, p2: 9, J: 16.6, deg: 33 },
+    text: p => `A ball initially has momentum ${p.p1} kg·m/s east. After rebounding off a rigid wall, it has momentum ${p.p2} kg·m/s north. What are the magnitude and direction of the impulse delivered to the ball (magnitude to one decimal place, angle to the nearest degree)?`,
+    correct: p => `${f1(p.J)} N·s at ${p.deg}° north of west`,
     wrong: p => [
-      `${p.J} N·s at ${p.deg}° north of east`,
-      `${p.J} N·s at ${90 - p.deg}° north of west`,
-      `${p.J} N·s at ${p.deg}° south of east`,
+      `${f1(p.J)} N·s at ${p.deg}° north of east`,
+      `${f1(p.J)} N·s at ${90 - p.deg}° north of west`,
+      `${f1(p.J)} N·s at ${p.deg}° south of east`,
     ],
     diagram: p => ({
       type: "vector-addition",

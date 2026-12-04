@@ -1,5 +1,43 @@
 "use strict";
 
+const COURSES = Object.freeze({
+  physics1: Object.freeze({
+    id: "physics1",
+    label: "AP Physics 1",
+    subtitle: "Sharpen your AP Physics 1 skills with quick head-to-head matches, replay past performances, and climb the Ranked leaderboard.",
+    units: Object.freeze(["K", "F", "E", "P", "R", "L", "O", "W"]),
+  }),
+  precalc12: Object.freeze({
+    id: "precalc12",
+    label: "Pre-Calc 12",
+    subtitle: "Sharpen your Pre-Calculus 12 skills with quick head-to-head matches, replay past performances, and climb the Ranked leaderboard.",
+    units: Object.freeze(["T", "Q", "X", "G", "I", "C"]),
+  }),
+});
+
+const UNIT_LABELS = Object.freeze({
+  K: "Kinematics",
+  F: "Force & translational dynamics",
+  E: "Work, energy & power",
+  P: "Linear momentum",
+  R: "Torque & rotational dynamics",
+  L: "Rotational energy & angular momentum",
+  O: "Oscillations",
+  W: "Fluids",
+  T: "Transformations & functions",
+  Q: "Polynomials, radicals & rationals",
+  X: "Exponentials & logarithms",
+  G: "Trigonometry & unit circle",
+  I: "Trig identities & formulas",
+  C: "Combinatorics & sequences",
+});
+
+const UNIT_COURSE_BY_KEY = Object.freeze(
+  Object.fromEntries(
+    Object.values(COURSES).flatMap(course => course.units.map(unit => [unit, course.id]))
+  )
+);
+
 const TOPICS_BY_UNIT = {
   K: [
     { id: "K-motion", label: "1D motion & graphs" },
@@ -45,6 +83,36 @@ const TOPICS_BY_UNIT = {
     { id: "W-buoyancy", label: "Buoyancy & floating" },
     { id: "W-flow", label: "Fluid flow & hydraulic systems" },
   ],
+  T: [
+    { id: "T-shifts-reflections", label: "Translations & reflections" },
+    { id: "T-stretches-inverses", label: "Stretches & inverses" },
+    { id: "T-compositions", label: "Operations & compositions" },
+  ],
+  Q: [
+    { id: "Q-polynomials", label: "Polynomials & factor theorem" },
+    { id: "Q-radicals", label: "Radical functions & equations" },
+    { id: "Q-rationals", label: "Rational functions & asymptotes" },
+  ],
+  X: [
+    { id: "X-exponentials", label: "Exponential functions & equations" },
+    { id: "X-log-laws", label: "Logarithm laws & evaluation" },
+    { id: "X-log-equations", label: "Logarithmic equations & applications" },
+  ],
+  G: [
+    { id: "G-unit-circle", label: "Angles, radians & unit circle" },
+    { id: "G-trig-graphs", label: "Sinusoidal functions & graphs" },
+    { id: "G-trig-equations", label: "Trigonometric equations" },
+  ],
+  I: [
+    { id: "I-basic-identities", label: "Fundamental identities & NPVs" },
+    { id: "I-sum-double-angle", label: "Sum, difference & double-angle" },
+    { id: "I-equations-identities", label: "Equations using identities" },
+  ],
+  C: [
+    { id: "C-permutations", label: "Counting & permutations" },
+    { id: "C-combinations-binomial", label: "Combinations & binomial theorem" },
+    { id: "C-geometric-series", label: "Geometric sequences & series" },
+  ],
 };
 
 const TEMPLATE_TOPIC_RULES = [
@@ -84,6 +152,30 @@ const TEMPLATE_TOPIC_RULES = [
   { unit: "W", topic: "W-static", pattern: /^(?:gauge-pressure|density$|density-from-mass-vol(?:-mc)?|density-cube-scale|mass-from-density|alloy-average-density|pressure-.*|pascal-piston-pressure-compare-mc|barometer-column-height-frq|force-from-pressure|absolute-pressure-kpa|pool-pressure|container-shape-pressure|hydraulic-.*|oil-on-water-pressure|mercury-rise|wood-oil-water-interface|u-tube-unknown-liquid|dam-avg-force|submarine-hatch-force)$/ },
   { unit: "W", topic: "W-buoyancy", pattern: /^(?:buoyant-.*|floating-.*|submerged-.*|elevator-buoyant-force-mc|ice-cube-melting-water-level|apparent-weight|displaced-water-mass|raft-max-cargo|hollow-sphere-density|barge-sink-draft|crown-unknown-density|oil-density-floating)$/ },
   { unit: "W", topic: "W-flow", pattern: /^(?:pipe-.*|flow-.*|venturi-.*|bernoulli-.*|continuity-.*|volume-flow-rate|torricelli-.*|solve-depth-from-efflux-speed|siphon-speed)$/ },
+
+  { unit: "T", topic: "T-shifts-reflections", pattern: /^shifts-reflections-.*$/ },
+  { unit: "T", topic: "T-stretches-inverses", pattern: /^stretches-inverses-.*$/ },
+  { unit: "T", topic: "T-compositions", pattern: /^compositions-.*$/ },
+
+  { unit: "Q", topic: "Q-polynomials", pattern: /^polynomials-.*$/ },
+  { unit: "Q", topic: "Q-radicals", pattern: /^radicals-.*$/ },
+  { unit: "Q", topic: "Q-rationals", pattern: /^rationals-.*$/ },
+
+  { unit: "X", topic: "X-exponentials", pattern: /^exponentials-.*$/ },
+  { unit: "X", topic: "X-log-laws", pattern: /^log-laws-.*$/ },
+  { unit: "X", topic: "X-log-equations", pattern: /^log-equations-.*$/ },
+
+  { unit: "G", topic: "G-unit-circle", pattern: /^unit-circle-.*$/ },
+  { unit: "G", topic: "G-trig-graphs", pattern: /^trig-graphs-.*$/ },
+  { unit: "G", topic: "G-trig-equations", pattern: /^trig-equations-.*$/ },
+
+  { unit: "I", topic: "I-basic-identities", pattern: /^basic-identities-.*$/ },
+  { unit: "I", topic: "I-sum-double-angle", pattern: /^sum-double-angle-.*$/ },
+  { unit: "I", topic: "I-equations-identities", pattern: /^equations-identities-.*$/ },
+
+  { unit: "C", topic: "C-permutations", pattern: /^permutations-.*$/ },
+  { unit: "C", topic: "C-combinations-binomial", pattern: /^combinations-binomial-.*$/ },
+  { unit: "C", topic: "C-geometric-series", pattern: /^geometric-series-.*$/ },
 ];
 
 const { scenarioIdFor } = require("./templates/scenarios");
@@ -115,4 +207,12 @@ function registerTemplateTopics(templates) {
   if (errors.length) throw new Error(errors.join("\n"));
 }
 
-module.exports = { TOPICS_BY_UNIT, TOPIC_BY_ID, TEMPLATE_TOPIC_BY_ID, registerTemplateTopics };
+module.exports = {
+  COURSES,
+  UNIT_COURSE_BY_KEY,
+  UNIT_LABELS,
+  TOPICS_BY_UNIT,
+  TOPIC_BY_ID,
+  TEMPLATE_TOPIC_BY_ID,
+  registerTemplateTopics,
+};

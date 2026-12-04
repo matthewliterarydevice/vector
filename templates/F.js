@@ -1203,17 +1203,24 @@ module.exports = [
   // ------------------------------------------------------------------ Vector magnitude & direction
   { type: "mc", id: "F-vector-net-force-mag-dir-mc", unit: "F", diff: "m",
     gen: r => {
-      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
-      const k = r.pick([2, 4, 5]);
-      return { Fx: a * k, Fy: b * k, Fnet: c * k, deg, hDir: r.pick(["east", "west"]), vDir: r.pick(["north", "south"]) };
+      const Fx = r.int(4, 36), Fy = r.int(4, 36);
+      return {
+        Fx,
+        Fy,
+        Fnet: rnd(Math.hypot(Fx, Fy), 1),
+        deg: Math.round(Math.atan2(Fy, Fx) * 180 / Math.PI),
+        hDir: r.pick(["east", "west"]),
+        vDir: r.pick(["north", "south"]),
+      };
     },
-    example: { Fx: 16, Fy: 12, Fnet: 20, deg: 37, hDir: "east", vDir: "north" },
-    text: p => `Two horizontal ropes pull on a crate on frictionless ice: one pulls with ${aan(p.Fx)} N force ${p.hDir} and the other pulls with ${aan(p.Fy)} N force ${p.vDir}. What are the magnitude and direction of the net force on the crate (angle to the nearest degree)?`,
-    correct: p => `${p.Fnet} N at ${p.deg}° ${p.vDir} of ${p.hDir}`,
+    ok: p => p.deg >= 12 && p.deg <= 78 && Math.abs(p.deg - 45) >= 6 && p.Fnet < p.Fx + p.Fy - 0.3,
+    example: { Fx: 22, Fy: 13, Fnet: 25.6, deg: 31, hDir: "east", vDir: "north" },
+    text: p => `Two horizontal ropes pull on a crate on frictionless ice: one pulls with ${aan(p.Fx)} N force ${p.hDir} and the other pulls with ${aan(p.Fy)} N force ${p.vDir}. What are the magnitude and direction of the net force on the crate (magnitude to one decimal place, angle to the nearest degree)?`,
+    correct: p => `${f1(p.Fnet)} N at ${p.deg}° ${p.vDir} of ${p.hDir}`,
     wrong: p => [
-      `${p.Fnet} N at ${90 - p.deg}° ${p.vDir} of ${p.hDir}`,
-      `${p.Fx + p.Fy} N at ${p.deg}° ${p.vDir} of ${p.hDir}`,
-      `${p.Fnet} N at ${p.deg}° ${p.vDir === "north" ? "south" : "north"} of ${p.hDir}`,
+      `${f1(p.Fnet)} N at ${90 - p.deg}° ${p.vDir} of ${p.hDir}`,
+      `${f1(p.Fx + p.Fy)} N at ${p.deg}° ${p.vDir} of ${p.hDir}`,
+      `${f1(p.Fnet)} N at ${p.deg}° ${p.vDir === "north" ? "south" : "north"} of ${p.hDir}`,
     ],
     diagram: p => ({
       type: "vector-addition",
@@ -1228,26 +1235,27 @@ module.exports = [
 
   { type: "mc", id: "F-vector-three-forces-mag-dir-mc", unit: "F", diff: "h",
     gen: r => {
-      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
-      const k = r.pick([2, 3, 4]);
-      const extra = r.pick([6, 10, 14]);
       const netHDir = r.pick(["east", "west"]);
+      const extra = r.int(3, 20);
+      const fx = r.int(4, 30);
+      const fy = r.int(4, 30);
       return {
-        Fe: netHDir === "east" ? a * k + extra : extra,
-        Fw: netHDir === "west" ? a * k + extra : extra,
-        Fn: b * k,
-        Fnet: c * k,
-        deg,
+        Fe: netHDir === "east" ? fx + extra : extra,
+        Fw: netHDir === "west" ? fx + extra : extra,
+        Fn: fy,
+        Fnet: rnd(Math.hypot(fx, fy), 1),
+        deg: Math.round(Math.atan2(fy, fx) * 180 / Math.PI),
         netHDir,
       };
     },
-    example: { Fe: 26, Fw: 10, Fn: 12, Fnet: 20, deg: 37, netHDir: "east" },
-    text: p => `Three horizontal forces act on a box on a frictionless floor: ${p.Fe} N east, ${p.Fw} N west, and ${p.Fn} N north. What are the magnitude and direction of the net force on the box (angle to the nearest degree)?`,
-    correct: p => `${p.Fnet} N at ${p.deg}° north of ${p.netHDir}`,
+    ok: p => p.deg >= 12 && p.deg <= 78 && Math.abs(p.deg - 45) >= 6 && p.Fnet < p.Fe + p.Fw + p.Fn - 1,
+    example: { Fe: 29, Fw: 10, Fn: 11, Fnet: 22.0, deg: 30, netHDir: "east" },
+    text: p => `Three horizontal forces act on a box on a frictionless floor: ${p.Fe} N east, ${p.Fw} N west, and ${p.Fn} N north. What are the magnitude and direction of the net force on the box (magnitude to one decimal place, angle to the nearest degree)?`,
+    correct: p => `${f1(p.Fnet)} N at ${p.deg}° north of ${p.netHDir}`,
     wrong: p => [
-      `${p.Fnet} N at ${p.deg}° north of ${p.netHDir === "east" ? "west" : "east"}`,
-      `${p.Fnet} N at ${90 - p.deg}° north of ${p.netHDir}`,
-      `${p.Fe + p.Fw + p.Fn} N at ${p.deg}° north of ${p.netHDir}`,
+      `${f1(p.Fnet)} N at ${p.deg}° north of ${p.netHDir === "east" ? "west" : "east"}`,
+      `${f1(p.Fnet)} N at ${90 - p.deg}° north of ${p.netHDir}`,
+      `${f1(p.Fe + p.Fw + p.Fn)} N at ${p.deg}° north of ${p.netHDir}`,
     ],
     diagram: p => ({
       type: "force-diagram",

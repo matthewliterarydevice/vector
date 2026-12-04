@@ -141,6 +141,96 @@ export const SUBUNIT_FORMULAS = {
     constants: "ρ_water = 1000 kg/m³",
     formulas: ["A₁v₁ = A₂v₂", "P₁ + ρgy₁ + ½ρv₁² = P₂ + ρgy₂ + ½ρv₂²"],
   },
+  "T-shifts-reflections": {
+    label: "Translations & Reflections",
+    constants: "y − k = f(x − h) shifts (h, k)",
+    formulas: ["y = f(x − h) + k  →  (x + h, y + k)", "y = −f(x): reflect x-axis  (x, −y)", "y = f(−x): reflect y-axis  (−x, y)", "x = f(y): inverse / reflect y = x  (y, x)"],
+  },
+  "T-stretches-inverses": {
+    label: "Stretches & Inverses",
+    constants: "Factor b stretches horizontally by 1/|b|",
+    formulas: ["y = a·f(b(x − h)) + k  →  (x/b + h, ay + k)", "Domain of f = Range of f⁻¹", "Range of f = Domain of f⁻¹", "f⁻¹(f(x)) = x"],
+  },
+  "T-compositions": {
+    label: "Operations & Compositions",
+    constants: "Denominator g(x) ≠ 0 for f/g",
+    formulas: ["(f + g)(x) = f(x) + g(x)", "(f · g)(x) = f(x)·g(x)", "(f / g)(x) = f(x) / g(x),  g(x) ≠ 0", "(f ∘ g)(x) = f(g(x))"],
+  },
+  "Q-polynomials": {
+    label: "Polynomials & Factor Theorem",
+    constants: "Max turning points = n − 1",
+    formulas: ["P(x) = Q(x)(x − a) + R,  R = P(a)", "(x − a) divides P(x)  ⇔  P(a) = 0", "Multiplicity 1: crosses · Even mult.: tangent"],
+  },
+  "Q-radicals": {
+    label: "Radical Functions & Equations",
+    constants: "Always verify solutions in the original equation",
+    formulas: ["√(u) ≥ 0 requires u ≥ 0", "y = a√(b(x − h)) + k starts at (h, k)", "Invariant points of y = √f(x): f(x) = 0 or f(x) = 1"],
+  },
+  "Q-rationals": {
+    label: "Rational Functions & Asymptotes",
+    constants: "Factor numerator & denominator first",
+    formulas: ["Common factor (x − a): hole at x = a", "Uncancelled zero in den.: vertical asymptote", "Equal degrees axⁿ/(cxⁿ): HA y = a/c", "deg(num) < deg(den): HA y = 0"],
+  },
+  "X-exponentials": {
+    label: "Exponential Functions & Equations",
+    constants: "y = a·b^(x − h) + k has HA y = k",
+    formulas: ["bᵘ = bᵛ  ⇔  u = v  (b > 0, b ≠ 1)", "A(t) = A₀·2^(t / d)  (doubling)", "A(t) = A₀·(½)^(t / h)  (half-life)"],
+  },
+  "X-log-laws": {
+    label: "Logarithm Laws & Evaluation",
+    constants: "Argument > 0 · Base b > 0, b ≠ 1",
+    formulas: ["y = log_b(x)  ⇔  bʸ = x", "log_b(MN) = log_b M + log_b N", "log_b(M/N) = log_b M − log_b N", "log_b(Mᵏ) = k log_b M"],
+  },
+  "X-log-equations": {
+    label: "Logarithmic Equations & Applications",
+    constants: "Check every solution keeps log arguments > 0",
+    formulas: ["log_b(M) = log_b(N)  ⇒  M = N  (M, N > 0)", "log_b(x) = ln(x) / ln(b) = log(x) / log(b)", "Richter: M₂ − M₁ = log(I₂ / I₁)"],
+  },
+  "G-unit-circle": {
+    label: "Angles, Radians & Unit Circle",
+    constants: "π rad = 180° · Exact: π/6=30°, π/4=45°, π/3=60°",
+    formulas: ["a = rθ  (θ in radians)", "cos θ = x / r,  sin θ = y / r,  tan θ = y / x", "x² + y² = r²", "Coterminal: θ ± 360°n  (or θ ± 2πn)"],
+  },
+  "G-trig-graphs": {
+    label: "Sinusoidal Functions & Graphs",
+    constants: "Factor b before reading phase shift c",
+    formulas: ["y = a sin(b(x − c)) + d", "Amplitude = |a| = (max − min) / 2", "Period = 2π / |b|  (or 360° / |b|)", "Midline d = (max + min) / 2"],
+  },
+  "G-trig-equations": {
+    label: "Trigonometric Equations",
+    constants: "CAST: Q1 All, Q2 Sin, Q3 Tan, Q4 Cos",
+    formulas: ["Use reference angle & quadrant signs", "For sin(kx) = c: period is 2π / k", "Factor quadratics in sin θ, cos θ, or tan θ"],
+  },
+  "I-basic-identities": {
+    label: "Fundamental Identities & NPVs",
+    constants: "NPVs occur wherever any denominator = 0",
+    formulas: ["sin²θ + cos²θ = 1", "1 + tan²θ = sec²θ", "1 + cot²θ = csc²θ", "tan θ = sin θ / cos θ,  sec θ = 1 / cos θ"],
+  },
+  "I-sum-double-angle": {
+    label: "Sum, Difference & Double-Angle",
+    constants: "Match exact sum/difference pairs first",
+    formulas: ["sin(A ± B) = sin A cos B ± cos A sin B", "cos(A ± B) = cos A cos B ∓ sin A sin B", "sin(2θ) = 2 sin θ cos θ", "cos(2θ) = cos²θ − sin²θ = 2cos²θ − 1 = 1 − 2sin²θ", "tan(2θ) = 2 tan θ / (1 − tan²θ)"],
+  },
+  "I-equations-identities": {
+    label: "Equations Using Identities",
+    constants: "Rewrite into one trig ratio before solving",
+    formulas: ["sin(2θ) = 2 sin θ cos θ", "Replace cos(2θ) with 1 − 2sin²θ or 2cos²θ − 1", "sec²θ = 1 + tan²θ"],
+  },
+  "C-permutations": {
+    label: "Counting & Permutations",
+    constants: "0! = 1 · Order matters",
+    formulas: ["ₙP_r = n! / (n − r)!", "With repeats: n! / (a! b! c!)", "Grid paths: (r + d)! / (r! d!)"],
+  },
+  "C-combinations-binomial": {
+    label: "Combinations & Binomial Theorem",
+    constants: "Order does NOT matter · Row n has n + 1 terms",
+    formulas: ["ₙC_r = n! / (r!(n − r)!)", "(a + b)ⁿ:  t_{k+1} = ₙC_k a^{n−k} bᵏ", "Polygon diagonals: ₙC₂ − n"],
+  },
+  "C-geometric-series": {
+    label: "Geometric Sequences & Series",
+    constants: "Infinite series converges iff |r| < 1",
+    formulas: ["t_n = a·r^{n−1}", "S_n = a(rⁿ − 1) / (r − 1)  (r ≠ 1)", "S_∞ = a / (1 − r)  (|r| < 1)"],
+  },
 };
 
 export function getFormulasForQuestion(topic, unitKey) {
@@ -169,6 +259,157 @@ export function describeQuestionProcess(question) {
   const lower = prompt.toLowerCase();
   const topic = String(question?.topic || "");
   const answer = formatAnswerValue(question);
+
+  const precalcProcesses = {
+    "T-shifts-reflections": [
+      "y − k = f(x − h)  or  (x, y) → (±x + h, ±y + k)",
+      [
+        "Apply any reflections across the x-axis (y → −y), y-axis (x → −x), or line y = x (swap x and y) before translating.",
+        "Horizontal shift h moves right (+) or left (−) using x − h inside f; vertical shift k moves up (+) or down (−).",
+        `Combine the transformation rules to obtain ${answer}.`,
+      ],
+    ],
+    "T-stretches-inverses": [
+      "y = a·f(b(x − h)) + k  →  (x/b + h, ay + k),   f⁻¹ swaps domain & range",
+      [
+        "Remember horizontal stretches use factor 1/|b| while vertical stretches use factor |a|.",
+        "For inverse functions, swap x and y coordinates (or solve for x in terms of y) and restrict the original domain if needed.",
+        `Evaluate or match the transformed relation to get ${answer}.`,
+      ],
+    ],
+    "T-compositions": [
+      "(f ∘ g)(x) = f(g(x)),   (f/g)(x) = f(x)/g(x) with g(x) ≠ 0",
+      [
+        "For compositions, evaluate the inner function g first and substitute its output into f.",
+        "For domains, intersect both domains and exclude any input that makes a denominator zero or radicand negative.",
+        `The resulting value or domain is ${answer}.`,
+      ],
+    ],
+    "Q-polynomials": [
+      "Remainder = P(a);  Factor ⇔ P(a) = 0",
+      [
+        "Use end behavior (degree parity and leading sign), root multiplicities (odd crosses, even is tangent), or P(a) by Remainder Theorem.",
+        "Substitute known roots or the divisor zero x = a into P(x) to solve for the target coefficient or output.",
+        `Completing the arithmetic yields ${answer}.`,
+      ],
+    ],
+    "Q-radicals": [
+      "y = a√(b(x − h)) + k  (requires radicand ≥ 0)",
+      [
+        "Determine domain from radicand ≥ 0 and range from the vertical direction a√(...) + k.",
+        "When solving an equation, isolate a radical, square both sides, and test every candidate back in the original equation to reject extraneous roots.",
+        `The valid result is ${answer}.`,
+      ],
+    ],
+    "Q-rationals": [
+      "Cancel common factors → holes; remaining denominator zeros → vertical asymptotes",
+      [
+        "Factor both numerator and denominator completely before simplifying.",
+        "Set cancelled factors to zero for the x-coordinate of a hole (evaluate the simplified expression for y); compare degrees for horizontal asymptotes.",
+        `Solving the simplified expression gives ${answer}.`,
+      ],
+    ],
+    "X-exponentials": [
+      "bᵘ = bᵛ ⇒ u = v,   A(t) = A₀·2^(t/d) = A₀·(½)^(t/h)",
+      [
+        "Rewrite both sides using a common base, or substitute the elapsed intervals into the growth/half-life formula.",
+        "For graphs of y = a·b^(x − h) + k, the horizontal asymptote is y = k and range is above or below k according to sign(a).",
+        `Equating exponents or simplifying yields ${answer}.`,
+      ],
+    ],
+    "X-log-laws": [
+      "log_b(MN) = log_b M + log_b N,   log_b(M/N) = log_b M − log_b N,   log_b(Mᵏ) = k log_b M",
+      [
+        "Convert roots and fractions into fractional or negative powers of the base.",
+        "Combine products, quotients, and coefficients with the logarithm laws, and check argument > 0 for domains/asymptotes.",
+        `Simplifying the logarithmic expression gives ${answer}.`,
+      ],
+    ],
+    "X-log-equations": [
+      "log_b(u) = k ⇔ u = bᵏ,   log_b(x) = ln(x)/ln(b)",
+      [
+        "Condense logarithms to a single log on each side (or use change of base / logarithms on bˣ = k).",
+        "Solve the resulting algebraic equation and verify all arguments stay strictly positive.",
+        `Keeping only valid solutions gives ${answer}.`,
+      ],
+    ],
+    "G-unit-circle": [
+      "a = rθ,   sin θ = y/r,  cos θ = x/r,  tan θ = y/x",
+      [
+        "Convert between degrees and radians with π rad = 180°, or find the reference angle and quadrant signs (CAST).",
+        "Use unit circle special triangles or r = √(x² + y²) to write the exact trig ratio.",
+        `Evaluating with the proper quadrant sign gives ${answer}.`,
+      ],
+    ],
+    "G-trig-graphs": [
+      "y = a sin(b(x − c)) + d,   Amplitude = |a|,   Period = 2π/|b|",
+      [
+        "Compute amplitude |a| = (max − min)/2 and midline d = (max + min)/2.",
+        "Factor b out of (bx ± bc) before reading the phase shift, and use 2π/|b| (or 360°/|b|) for period.",
+        `Substituting into the sinusoidal model yields ${answer}.`,
+      ],
+    ],
+    "G-trig-equations": [
+      "Isolate trig ratio → reference angle → quadrant solutions (+ multiple-angle periods)",
+      [
+        "Factor or isolate the trig function (sin θ, cos θ, or tan θ) and identify the reference angle.",
+        "List all coterminal angles in [0, 2π) or [0°, 360°) matching the quadrant signs (for kθ, solve on [0, 2πk) then divide by k).",
+        `This produces ${answer}.`,
+      ],
+    ],
+    "I-basic-identities": [
+      "sin²θ + cos²θ = 1,   1 + tan²θ = sec²θ,   1 + cot²θ = csc²θ",
+      [
+        "Express tangent, cotangent, secant, and cosecant in terms of sin θ and cos θ, or apply a Pythagorean identity.",
+        "Identify any zeros in original denominators (cos θ, sin θ, or factored denominators) for NPVs or use quadrant signs for exact values.",
+        `Simplifying or evaluating yields ${answer}.`,
+      ],
+    ],
+    "I-sum-double-angle": [
+      "sin(2θ) = 2sinθcosθ,   cos(2θ) = cos²θ − sin²θ,   sin(A±B), cos(A±B)",
+      [
+        "Match the expression to the sum, difference, or double-angle formula and find missing sin/cos values via x² + y² = r² and the angle's quadrant.",
+        "Substitute the exact signed fractions into the identity carefully.",
+        `Evaluating the formula gives ${answer}.`,
+      ],
+    ],
+    "I-equations-identities": [
+      "Rewrite double angles and squared trig functions into a single trig ratio",
+      [
+        "Apply sin(2θ) = 2sinθcosθ or replace cos(2θ) / sec²θ using identities so the equation depends on one trig function (or factors cleanly).",
+        "Solve each factor over the requested interval [0, 2π) or [0°, 360°) without dividing away valid roots.",
+        `This leads to ${answer}.`,
+      ],
+    ],
+    "C-permutations": [
+      "ₙP_r = n!/(n − r)!,   repeats: n!/(a! b! ...),   paths: (r + d)!/(r! d!)",
+      [
+        "Use the Fundamental Counting Principle for independent choices, multiplying available options step by step.",
+        "Group 'together' pairs as one block (multiplying by 2! internal order), subtract from n! for 'apart', or divide by factorials of identical objects.",
+        `The total count is ${answer}.`,
+      ],
+    ],
+    "C-combinations-binomial": [
+      "ₙC_r = n!/(r!(n − r)!),   t_{k+1} = ₙC_k a^{n−k} bᵏ",
+      [
+        "Choose combinations (ₙC_r) when selection order does not matter, or sum valid cases for 'at least' constraints.",
+        "For Binomial Theorem terms, match the desired power of x to find k in t_{k+1} = ₙC_k a^{n−k} bᵏ.",
+        `Computing the products and combinations yields ${answer}.`,
+      ],
+    ],
+    "C-geometric-series": [
+      "t_n = a r^{n−1},   S_n = a(rⁿ − 1)/(r − 1),   S_∞ = a/(1 − r) for |r| < 1",
+      [
+        "Identify the first term a (t₁) and common ratio r = t₂/t₁.",
+        "Use t_n for a single term, S_n for a finite sum, or S_∞ = a/(1 − r) when |r| < 1 (doubling rebound distances if tracking up-and-down bounces).",
+        `Evaluating the series formula gives ${answer}.`,
+      ],
+    ],
+  };
+  if (precalcProcesses[topic]) {
+    const [formula, steps] = precalcProcesses[topic];
+    return { formula, steps };
+  }
 
   if (topic === "K-relative" && /walkway/.test(lower)) {
     return {
@@ -524,10 +765,15 @@ export function describeQuestionProcess(question) {
     E: ["W = Fd cos θ = ΔE,   K = ½mv²,   U_g = mgy,   U_s = ½kx²", "Track initial and final mechanical energy (accounting for any work by friction) and solve"],
     P: ["p = mv,   J = FΔt = Δp,   Σp_i = Σp_f", "Keep consistent signs for direction and apply impulse–momentum or conservation of momentum"],
     R: ["τ = rF sin θ = Iα,   K_rot = ½Iω²,   L = Iω,   F_c = mv²/r", "Apply rotational kinematics, torque/angular momentum, or centripetal force"],
+    L: ["K_rot = ½Iω²,   L = Iω,   I₁ω₁ = I₂ω₂", "Apply rolling conditions (v = ωr) and conservation of energy or angular momentum"],
     O: ["T_s = 2π√(m/k),   T_p = 2π√(ℓ/g),   ω = 2πf,   v_max = Aω", "Use the SHM period/frequency or energy relation (½kA² = ½mv² + ½kx²)"],
-    C: ["V = IR,   P = IV = V²/R,   R_series = ΣR,   1/R_parallel = Σ(1/R)", "Simplify the resistor network, find total current via Ohm's law, and solve"],
-    W: ["v = fλ,   P = P₀ + ρgh,   F_b = ρVg,   A₁v₁ = A₂v₂", "Match the wave or fluid relation to the given quantities and solve"],
-    S: ["F = k|q₁q₂|/r²,   E = k|q|/r² = F/q", "Apply Coulomb's law or electric field superposition and solve"],
+    W: ["P = P₀ + ρgh,   F_b = ρVg,   A₁v₁ = A₂v₂,   P + ρgy + ½ρv² = const", "Match the fluid pressure, buoyancy, continuity, or Bernoulli relation to the given quantities and solve"],
+    T: ["y = a·f(b(x − h)) + k  →  (x/b + h, ay + k)", "Apply reflections/stretches before translations or compose functions step by step"],
+    Q: ["P(a) = remainder,   x = h (hole vs VA)", "Factor polynomials/rationals completely and check domain or extraneous roots"],
+    X: ["bᵘ = bᵛ ⇒ u = v,   log_b(MN) = log_b M + log_b N", "Match bases or condense logarithms while ensuring arguments remain positive"],
+    G: ["a = rθ,   y = a sin(b(x − c)) + d,   CAST", "Use reference angles, quadrant signs, and period 2π/|b| to solve"],
+    I: ["sin²θ + cos²θ = 1,   sin(2θ) = 2sinθcosθ,   cos(2θ) = cos²θ − sin²θ", "Simplify or rewrite into a single trig ratio and check NPVs"],
+    C: ["ₙP_r,   ₙC_r,   t_{k+1} = ₙC_k a^{n−k} bᵏ,   S_∞ = a/(1 − r)", "Apply counting principles, binomial expansion, or geometric series formulas"],
   };
   const fallback = fallbacks[unit];
   if (!fallback) {

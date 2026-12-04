@@ -7,7 +7,13 @@
     "R": "Torque & rotational dynamics",
     "L": "Rotational energy & angular momentum",
     "O": "Oscillations",
-    "W": "Fluids"
+    "W": "Fluids",
+    "T": "Transformations & functions",
+    "Q": "Polynomials, radicals & rationals",
+    "X": "Exponentials & logarithms",
+    "G": "Trigonometry & unit circle",
+    "I": "Trig identities & formulas",
+    "C": "Combinatorics & sequences"
   },
   "difficulties": {
     "e": "Easy",

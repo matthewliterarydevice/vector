@@ -1,7 +1,7 @@
 import { createAuthClient } from "@neon/auth";
 import { formatMatchScore } from "../match-history.js";
 import { aggregateTopicPerformance, selectWeakestTopics } from "../topic-performance.js";
-import { TOPICS_BY_UNIT } from "../question-topics.js";
+import { TOPICS_BY_UNIT, UNIT_LABELS } from "../question-topics.js";
 import { PROFILE_FRAMES, SHOP_ITEMS } from "../shop-items.js";
 import { applyThemeCosmetics, renderProfileBadges, setPlayerBanner } from "./cosmetics-fx.js";
 import { describeQuestionProcess } from "./question-process.js";
@@ -86,7 +86,7 @@ function renderTopicPerformance(history) {
   for (const subject of units) {
     const option = document.createElement("option");
     option.value = subject.unit;
-    option.textContent = `${subject.unit} · ${subject.attempted} ${subject.attempted === 1 ? "answer" : "answers"}`;
+    option.textContent = `${UNIT_LABELS[subject.unit] || subject.unit} · ${subject.attempted} ${subject.attempted === 1 ? "answer" : "answers"}`;
     select.append(option);
   }
   select.value = units.reduce((best, subject) => subject.attempted > best.attempted ? subject : best).unit;
@@ -96,7 +96,7 @@ function renderTopicPerformance(history) {
     if (!subject) return;
     const svg = $("topicRadar");
     svg.replaceChildren();
-    svg.setAttribute("aria-label", `${subject.unit} sub-subject accuracy radar chart`);
+    svg.setAttribute("aria-label", `${UNIT_LABELS[subject.unit] || subject.unit} sub-subject accuracy radar chart`);
     const center = { x: 220, y: 190 };
     const radius = 108;
     for (const level of [0.25, 0.5, 0.75, 1]) {

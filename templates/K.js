@@ -1625,17 +1625,22 @@ module.exports = [
   // ------------------------------------------------------------------ Vector magnitude & direction
   { type: "mc", id: "K-vector-displacement-mag-dir-mc", unit: "K", diff: "e",
     gen: r => {
-      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
-      const k = r.pick([5, 10, 20, 30]);
-      return { dx: a * k, dy: b * k, mag: c * k, deg };
+      const dx = r.int(4, 32), dy = r.int(4, 32);
+      return {
+        dx,
+        dy,
+        mag: rnd(Math.hypot(dx, dy), 1),
+        deg: Math.round(Math.atan2(dy, dx) * 180 / Math.PI),
+      };
     },
-    example: { dx: 40, dy: 30, mag: 50, deg: 37 },
-    text: p => `A runner travels ${p.dx} m east and then ${p.dy} m north. What are the magnitude and direction of the runner’s net displacement (angle to the nearest degree)?`,
-    correct: p => `${p.mag} m at ${p.deg}° north of east`,
+    ok: p => p.deg >= 12 && p.deg <= 78 && Math.abs(p.deg - 45) >= 6 && p.mag < p.dx + p.dy - 0.3,
+    example: { dx: 19, dy: 11, mag: 22.0, deg: 30 },
+    text: p => `A runner travels ${p.dx} m east and then ${p.dy} m north. What are the magnitude and direction of the runner’s net displacement (magnitude to one decimal place, angle to the nearest degree)?`,
+    correct: p => `${f1(p.mag)} m at ${p.deg}° north of east`,
     wrong: p => [
-      `${p.mag} m at ${90 - p.deg}° north of east`,
-      `${p.dx + p.dy} m at ${p.deg}° north of east`,
-      `${p.mag} m at ${p.deg}° south of east`,
+      `${f1(p.mag)} m at ${90 - p.deg}° north of east`,
+      `${f1(p.dx + p.dy)} m at ${p.deg}° north of east`,
+      `${f1(p.mag)} m at ${p.deg}° south of east`,
     ],
     diagram: p => ({
       type: "vector-addition",
@@ -1650,22 +1655,30 @@ module.exports = [
 
   { type: "mc", id: "K-vector-two-leg-mag-dir-mc", unit: "K", diff: "h",
     gen: r => {
-      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
-      const k = r.pick([2, 4, 5]);
-      const netX = a * k, netY = b * k, mag = c * k;
-      const w2 = r.pick([10, 15, 20]);
+      const netX = r.int(4, 24);
+      const w2 = r.int(4, 22);
       const e1 = netX + w2;
-      const n1 = Math.floor(netY / 2);
-      const n2 = netY - n1;
-      return { e1, w2, n1, n2, mag, deg, netHDir: r.pick(["east", "west"]) };
+      const n1 = r.int(2, 16);
+      const n2 = r.int(2, 16);
+      const netY = n1 + n2;
+      return {
+        e1,
+        w2,
+        n1,
+        n2,
+        mag: rnd(Math.hypot(netX, netY), 1),
+        deg: Math.round(Math.atan2(netY, netX) * 180 / Math.PI),
+        netHDir: r.pick(["east", "west"]),
+      };
     },
-    example: { e1: 30, w2: 10, n1: 8, n2: 7, mag: 25, deg: 37, netHDir: "east" },
-    text: p => `A car undergoes two consecutive displacements: first ${p.netHDir === "east" ? p.e1 : p.w2} m east and ${p.n1} m north, then ${p.netHDir === "east" ? p.w2 : p.e1} m west and ${p.n2} m north. What are the magnitude and direction of the car’s net displacement (angle to the nearest degree)?`,
-    correct: p => `${p.mag} m at ${p.deg}° north of ${p.netHDir}`,
+    ok: p => p.deg >= 12 && p.deg <= 78 && Math.abs(p.deg - 45) >= 6 && p.mag < p.e1 + p.w2 + p.n1 + p.n2 - 1,
+    example: { e1: 27, w2: 9, n1: 6, n2: 5, mag: 21.1, deg: 31, netHDir: "east" },
+    text: p => `A car undergoes two consecutive displacements: first ${p.netHDir === "east" ? p.e1 : p.w2} m east and ${p.n1} m north, then ${p.netHDir === "east" ? p.w2 : p.e1} m west and ${p.n2} m north. What are the magnitude and direction of the car’s net displacement (magnitude to one decimal place, angle to the nearest degree)?`,
+    correct: p => `${f1(p.mag)} m at ${p.deg}° north of ${p.netHDir}`,
     wrong: p => [
-      `${p.mag} m at ${p.deg}° north of ${p.netHDir === "east" ? "west" : "east"}`,
-      `${p.mag} m at ${90 - p.deg}° north of ${p.netHDir}`,
-      `${p.e1 + p.w2 + p.n1 + p.n2} m at ${p.deg}° north of ${p.netHDir}`,
+      `${f1(p.mag)} m at ${p.deg}° north of ${p.netHDir === "east" ? "west" : "east"}`,
+      `${f1(p.mag)} m at ${90 - p.deg}° north of ${p.netHDir}`,
+      `${f1(p.e1 + p.w2 + p.n1 + p.n2)} m at ${p.deg}° north of ${p.netHDir}`,
     ],
     diagram: p => ({
       type: "vector-addition",
@@ -1680,17 +1693,22 @@ module.exports = [
 
   { type: "mc", id: "K-vector-delta-v-mag-dir-mc", unit: "K", diff: "h",
     gen: r => {
-      const [a, b, c, deg] = r.pick([[3, 4, 5, 53], [4, 3, 5, 37], [5, 12, 13, 67], [12, 5, 13, 23]]);
-      const k = r.pick([1, 2, 3]);
-      return { v1: a * k, v2: b * k, mag: c * k, deg };
+      const v1 = r.int(3, 24), v2 = r.int(3, 24);
+      return {
+        v1,
+        v2,
+        mag: rnd(Math.hypot(v1, v2), 1),
+        deg: Math.round(Math.atan2(v2, v1) * 180 / Math.PI),
+      };
     },
-    example: { v1: 8, v2: 6, mag: 10, deg: 37 },
-    text: p => `A ball initially moves at ${p.v1} m/s east. After colliding with a bumper, it moves at ${p.v2} m/s north. What are the magnitude and direction of the ball’s change in velocity Δv (angle to the nearest degree)?`,
-    correct: p => `${p.mag} m/s at ${p.deg}° north of west`,
+    ok: p => p.deg >= 12 && p.deg <= 78 && Math.abs(p.deg - 45) >= 6,
+    example: { v1: 14, v2: 9, mag: 16.6, deg: 33 },
+    text: p => `A ball initially moves at ${p.v1} m/s east. After colliding with a bumper, it moves at ${p.v2} m/s north. What are the magnitude and direction of the ball’s change in velocity Δv (magnitude to one decimal place, angle to the nearest degree)?`,
+    correct: p => `${f1(p.mag)} m/s at ${p.deg}° north of west`,
     wrong: p => [
-      `${p.mag} m/s at ${p.deg}° north of east`,
-      `${p.mag} m/s at ${90 - p.deg}° north of west`,
-      `${p.mag} m/s at ${p.deg}° south of east`,
+      `${f1(p.mag)} m/s at ${p.deg}° north of east`,
+      `${f1(p.mag)} m/s at ${90 - p.deg}° north of west`,
+      `${f1(p.mag)} m/s at ${p.deg}° south of east`,
     ],
     diagram: p => ({
       type: "vector-addition",

@@ -99,7 +99,7 @@
 <div class="hero">
 <p class="hero-eyebrow">STUDY · COMPETE · REPEAT</p>
 <h1>Are you the lazy genius?</h1>
-<p class="sub">Sharpen your AP Physics 1 skills with quick head-to-head matches, replay past performances, and climb the Ranked leaderboard.</p>
+<p class="sub" id="heroSub">Sharpen your AP Physics 1 skills with quick head-to-head matches, replay past performances, and climb the Ranked leaderboard.</p>
 </div>
 
 <section id="lobby" class="card">
@@ -121,6 +121,10 @@
     <div class="streak-pill" id="lobbyStreakPill" hidden><span aria-hidden="true">🔥</span><strong id="lobbyWinStreak">0</strong><span>win streak</span></div>
   </div>
   <p class="queue-status queue-activity" id="queueActivity" aria-live="polite" hidden></p>
+  <div class="course-switcher" id="courseSwitcher" role="tablist" aria-label="Course">
+    <button id="coursePhysics1" class="course-pill active" type="button" role="tab" aria-selected="true" data-course="physics1">AP Physics 1</button>
+    <button id="coursePrecalc12" class="course-pill" type="button" role="tab" aria-selected="false" data-course="precalc12">Pre-Calc 12</button>
+  </div>
   <div class="lobby-tabs" role="tablist" aria-label="Lobby">
     <button id="onlineTab" class="lobby-tab active" type="button" role="tab" aria-selected="true" aria-controls="onlineSection">Online match</button>
     <button id="botTab" class="lobby-tab" type="button" role="tab" aria-selected="false" aria-controls="botSection">Play a bot</button>

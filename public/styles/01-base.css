@@ -291,6 +291,11 @@ input:focus{outline:2px solid var(--acc);outline-offset:1px}
 .sound-toggle[aria-pressed="false"] .sound-muted{display:block;color:var(--bad)}
 .sound-toggle:hover{border-color:var(--acc);color:var(--acc)}
 .sound-toggle:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.course-switcher{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;margin:0 0 12px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.course-pill{padding:9px 12px;border:0;border-radius:10px;background:transparent;color:var(--mute);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+.course-pill:hover:not(.active):not(:disabled){color:var(--ink)}
+.course-pill.active{background:var(--card);color:var(--acc);box-shadow:0 2px 7px rgba(21,35,67,.1)}
+.course-pill:disabled{opacity:.6;cursor:not-allowed}
 .lobby-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;margin:12px 0 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .lobby-tab{padding:9px 12px;border:0;border-radius:8px;background:transparent;color:var(--mute);font:inherit;font-size:14px;font-weight:700}
 .lobby-tab.active{background:var(--card);color:var(--acc);box-shadow:0 1px 3px rgba(11,27,51,.12)}

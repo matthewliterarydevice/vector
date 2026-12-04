@@ -38,7 +38,7 @@ async function handleProfileShopRoutes(req, res, url, ctx) {
       json(res, 200, {
         run: {
           ...found.summary,
-          subject: bank.units[found.summary.unitKey] || "AP Physics 1",
+          subject: bank.units[found.summary.unitKey] || "study1v1",
           avatar: found.user.avatar || (found.user.isGuest ? "/default-avatar.svg" : null),
           avatarFrame: getProfileFrameState(found.user).equippedFrame,
           badges: getCosmeticsState(found.user).equippedBadges,
@@ -125,7 +125,7 @@ async function handleProfileShopRoutes(req, res, url, ctx) {
           opponentUsername: found.match.opponentUsername || null,
           mode: found.match.mode || "casual",
           unitKey: found.match.unitKey || null,
-          subject: bank.units[found.match.unitKey] || "AP Physics 1",
+          subject: bank.units[found.match.unitKey] || "study1v1",
           result: found.match.result || "draw",
           score: found.match.score ?? 0,
           opponentScore: found.match.opponentScore ?? null,

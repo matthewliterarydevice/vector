@@ -1911,6 +1911,43 @@ input:focus {
   outline: 2px solid var(--acc);
   outline-offset: 2px;
 }
+.course-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  margin: 0 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.course-pill {
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mute);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background .15s,
+    color .15s,
+    box-shadow .15s;
+}
+.course-pill:hover:not(.active):not(:disabled) {
+  color: var(--ink);
+}
+.course-pill.active {
+  background: var(--card);
+  color: var(--acc);
+  box-shadow: 0 2px 7px rgba(21, 35, 67, .1);
+}
+.course-pill:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
 .lobby-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -6315,14 +6352,17 @@ body.theme-card--glass :is(.ch:not(.ok):not(.no), .shop-preview) {
   border-color: rgba(29, 78, 216, .24);
   box-shadow: 0 2px 7px rgba(15, 23, 42, .1);
 }
+body.theme-card--glass .course-switcher,
 body.theme-card--glass .lobby-tabs {
   background: rgba(29, 78, 216, .1);
   border-color: rgba(29, 78, 216, .26);
   box-shadow: inset 0 1px 3px rgba(15, 23, 42, .12), 0 1px 0 rgba(255, 255, 255, .9);
 }
+body.theme-card--glass .course-pill,
 body.theme-card--glass .lobby-tab {
   color: var(--ink);
 }
+body.theme-card--glass .course-pill.active,
 body.theme-card--glass .lobby-tab.active {
   background:
     linear-gradient(
@@ -6333,6 +6373,7 @@ body.theme-card--glass .lobby-tab.active {
   color: var(--acc);
   box-shadow: inset 0 1px 0 #fff, 0 3px 8px rgba(15, 23, 42, .18);
 }
+body.theme-card--glass .course-pill:hover:not(.active):not(:disabled),
 body.theme-card--glass .lobby-tab:hover:not(.active) {
   background: rgba(255, 255, 255, .76);
   color: var(--ink);
@@ -6423,16 +6464,22 @@ body.theme-bg--cosmos.theme-card--glass :is(.ch:not(.ok):not(.no), .shop-preview
   border-color: rgba(199, 210, 254, .38);
   box-shadow: 0 2px 7px rgba(0, 0, 0, .24);
 }
+body.theme-bg--cosmos.theme-card--glass .course-switcher,
+:root[data-theme=dark] body.theme-card--glass .course-switcher,
 body.theme-bg--cosmos.theme-card--glass .lobby-tabs,
 :root[data-theme=dark] body.theme-card--glass .lobby-tabs {
   background: rgba(4, 9, 22, .62);
   border-color: rgba(199, 210, 254, .38);
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, .3), 0 1px 0 rgba(255, 255, 255, .12);
 }
+body.theme-bg--cosmos.theme-card--glass .course-pill,
+:root[data-theme=dark] body.theme-card--glass .course-pill,
 body.theme-bg--cosmos.theme-card--glass .lobby-tab,
 :root[data-theme=dark] body.theme-card--glass .lobby-tab {
   color: var(--ink);
 }
+body.theme-bg--cosmos.theme-card--glass .course-pill.active,
+:root[data-theme=dark] body.theme-card--glass .course-pill.active,
 body.theme-bg--cosmos.theme-card--glass .lobby-tab.active,
 :root[data-theme=dark] body.theme-card--glass .lobby-tab.active {
   background:
@@ -6444,6 +6491,8 @@ body.theme-bg--cosmos.theme-card--glass .lobby-tab.active,
   color: var(--ink);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 3px 9px rgba(0, 0, 0, .3);
 }
+body.theme-bg--cosmos.theme-card--glass .course-pill:hover:not(.active):not(:disabled),
+:root[data-theme=dark] body.theme-card--glass .course-pill:hover:not(.active):not(:disabled),
 body.theme-bg--cosmos.theme-card--glass .lobby-tab:hover:not(.active),
 :root[data-theme=dark] body.theme-card--glass .lobby-tab:hover:not(.active) {
   background: rgba(129, 140, 248, .22);
@@ -7343,11 +7392,13 @@ body.theme-card--liquid-glass .card :is(.shop-loadout:where(:not(.player-banner)
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+body.theme-card--liquid-glass .course-switcher,
 body.theme-card--liquid-glass .lobby-tabs {
   background: rgba(29, 78, 216, .1);
   border: 1px solid rgba(29, 78, 216, .28);
   box-shadow: inset 0 1px 3px rgba(15, 23, 42, .12), 0 1px 0 rgba(255, 255, 255, .86);
 }
+body.theme-card--liquid-glass:not(.theme-bg--cosmos) .course-pill.active,
 body.theme-card--liquid-glass:not(.theme-bg--cosmos) .lobby-tab.active {
   background:
     linear-gradient(
@@ -7468,8 +7519,8 @@ body.theme-bg--cosmos.theme-card--liquid-glass .card :is(.shop-loadout:where(:no
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-body.theme-bg--cosmos.theme-card--liquid-glass :is(.ch:not(.ok):not(.no):not(.sel), .lobby-tabs, .btn.ghost, .shop-preview),
-:root[data-theme=dark] body.theme-card--liquid-glass :is(.ch:not(.ok):not(.no):not(.sel), .lobby-tabs, .btn.ghost, .shop-preview) {
+body.theme-bg--cosmos.theme-card--liquid-glass :is(.ch:not(.ok):not(.no):not(.sel), .course-switcher, .lobby-tabs, .btn.ghost, .shop-preview),
+:root[data-theme=dark] body.theme-card--liquid-glass :is(.ch:not(.ok):not(.no):not(.sel), .course-switcher, .lobby-tabs, .btn.ghost, .shop-preview) {
   background:
     linear-gradient(
       160deg,
@@ -7478,6 +7529,8 @@ body.theme-bg--cosmos.theme-card--liquid-glass :is(.ch:not(.ok):not(.no):not(.se
   border-color: rgba(199, 210, 254, .42);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 4px 12px rgba(0, 0, 0, .3);
 }
+body.theme-bg--cosmos.theme-card--liquid-glass .course-pill.active,
+:root[data-theme=dark] body.theme-card--liquid-glass .course-pill.active,
 body.theme-bg--cosmos.theme-card--liquid-glass .lobby-tab.active,
 :root[data-theme=dark] body.theme-card--liquid-glass .lobby-tab.active {
   background:
